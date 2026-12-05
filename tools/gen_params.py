@@ -421,6 +421,11 @@ P += [readout("pb_pos", "Browser Position")]
 # ends when there are more rows above or below; dragged, it scrolls).
 PB_FOCUS = ["None", "Source", "Type", "Patches"]
 PB_BAR_FRAMES = 32         # a scroll bar's filmstrips: frame 0 nothing (the rows fit), then 31 edge positions
+# MPC turns a knob by a drag over its whole range in the knob's own height, and takes no value from the plugin while the
+# finger is down (measured on a virtual MPC Live III, 2026-12-06). A 51 px pad would run out after ~25 px of finger, so
+# each pad's knob is PB_DRAG_ROWS rows tall (over the pad's neighbours; a touch still lands on the pad itself): pb_nav
+# moves 1 / PB_DRAG_ROWS for each row of finger travel, and a drag has PB_DRAG_ROWS / 2 rows of room either way.
+PB_DRAG_ROWS = 20
 P += [eng_num("pb_nav", "Browser Wheel", 0.0, 1.0, 0.5, reset=False), trigger("pb_push", "Browser Push"),
       eng_opts("pb_focus", "Browser Focus", PB_FOCUS)]
 for x, name in zip(PB_LISTS, ("Source", "Type", "Patch")):
@@ -515,6 +520,7 @@ def main():
         f.write("// the pop-over's browser: rows per list\n#define PB_ROWS %d\n" % PB_ROWS)
         f.write("// the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)\n"
                 "#define PB_BAR_FRAMES %d\n" % PB_BAR_FRAMES)
+        f.write("// a pad's knob: rows of finger travel over pb_nav's whole range\n#define PB_DRAG_ROWS %d\n" % PB_DRAG_ROWS)
         f.write("// the on-screen keyboard's keys (kb_key's options 1..)\n#define KB_KEYS {%s}\n#define KB_KEY_COUNT %d\n" %
                 (", ".join('"%s"' % k.replace("\\", "\\\\").replace('"', '\\"') for k in KB_KEYS), len(KB_KEYS)))
         f.write("// the sources' short names (the list's), for the bar's prompt\n#define MOD_SOURCE_NAMES {%s}\n" %

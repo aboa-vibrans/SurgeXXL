@@ -9,10 +9,21 @@
     TYPE to PATCHES, and on PATCHES loads the selected patch at once. The macros on BROWSE no longer take the wheel
     (VOICE's still do), so tapping one leaves the wheel on the browser.
   - *Drag to scroll.* A finger dragging over a column's rows scrolls them; the row its touch selected is taken back. The
-    engine tells a drag from the wheel by time: `pb_nav` moving within 0.5 s of a pad's touch is the finger.
+    engine tells a drag from the wheel by time: `pb_nav` moving within 0.5 s of a pad's touch is the finger. Measured on
+    a virtual MPC Live III (MPC OS 3.10.1, `../virtual-mpc-gen2`, 2026-12-06): MPC turns a knob over its whole 0..1 in
+    the knob's own height of finger travel (a 51 px row pad: 51 px, so a drag from the middle stopped after ~25 px: the
+    "one row per drag" seen on the Force), and takes no value from the plugin while the finger is down (a reset to
+    the middle mid-drag is ignored; it is taken once the finger is up). So each pad's knob is now 20 rows (1100 px)
+    tall, centred on its row (`PB_DRAG_ROWS`; a touch still lands on the row's own pad): a drag has ~550 px of room
+    either way, and the rows follow the finger 1:1. Once it has had no move for 80 ms, `pb_nav` goes back to the
+    middle and a fast drag glides on (slowing down, time constant 0.5 s) until a touch, the wheel or the scroll bar
+    stops it. `drag_speed`, `drag_speed_up` and `glide` in `browser.conf` tune it; `log_moves = on` logs every move
+    MPC sends. Each drag is logged to `surgexxl.log` (its moves, `pb_nav`'s range, rows, glide speed).
   - *Scroll bars.* Each column has a narrow scroll bar right of its rows, its thumb as long as the share of the list
-    shown and where those rows are (two filmstrips: the thumb's top, `pb<x>_bar`, which can be dragged, and its end,
-    `pb<x>_bar_end`, over it). UP / DOWN stay.
+    shown and where those rows are (two filmstrips: the thumb's end, `pb<x>_bar_end`, and over it the thumb's top,
+    `pb<x>_bar`, which is dragged: the bar's height is its range, so the thumb follows the finger). The end film was
+    first drawn over the top one, which took every touch (also with `ignoreMousePresses`), so the bar could not be
+    dragged (found on the virtual Live III). UP / DOWN stay.
   - *Group by source.* With SOURCE All and a TYPE (or a search), the patches are grouped by source: each source's under
     a title row ("A.Liv   12") in a box (`pbp_kind_<r>`, `pbp_head_<r>`); the wheel steps over the titles. Not with
     SOURCE All, TYPE All and no search (the groups would be the SOURCE list again).
@@ -35,8 +46,9 @@
     bars and the pictures the engine shows, once for every page. `tools/screenshots.py popover` and `browse` show the
     grouping, the frame, the keyboard and a search.
   - To check on a device: that a pad's touch (a film knob whose Mouse Down is a Toggle Switch on its `Tap` handle)
-    sends its trigger and still lets MPC turn it by dragging and by the wheel; how far a drag scrolls (`kDragRows`,
-    1:1 if MPC's drag is ~250 px for the whole range); that a drag on the scroll bar's thumb scrolls (it doesn't take
+    sends its trigger and still lets MPC turn it by dragging and by the wheel; that a drag scrolls with the finger on the
+    Force too (the knob-height rule was measured on the virtual Live III; the `drag:` lines in `surgexxl.log` show what
+    MPC sent); that a drag on the scroll bar's thumb scrolls (it doesn't take
     the focus); a push of the wheel on a pad (Enter Pressed, `Push` handle); that a touch on a BROWSE macro leaves the
     wheel on the browser.
 - **The VOICE / PATCH pop-over, from every page.** An orange triangle in the top left corner of every page opens a

@@ -89,8 +89,10 @@ triangle again, or **CLOSE**, closes it. It stays open when you go to another pa
     column's title (SOURCE, TYPE, PATCHES) gives it the wheel without changing anything. A patch loads only where the
     wheel stops; a push of the wheel loads it at once (on SOURCE and TYPE a push moves the wheel to the next column).
     The macros on BROWSE don't take the wheel.
-  - **Scrolling**: drag the rows with a finger, drag a column's scroll bar (its thumb shows how much of the list the
-    rows are, and where), or UP / DOWN for a page.
+  - **Scrolling**: drag the rows with a finger (they follow it; a quick flick glides on, a touch stops the glide),
+    drag a column's scroll bar (its thumb shows how much of the list the rows are, and where), or UP / DOWN for a page.
+    The feel of a drag can be tuned in `browser.conf` in the SurgeXXL user folder (`drag_speed`, `drag_speed_up`,
+    `glide`).
   - **SEARCH** opens a keyboard: the patch list follows what you type (every word must be in the name, capitals or
     not), within the source and type selected. **DONE** goes back to the lists, **X** clears the search.
   - Each patch row shows its source and type where the lists don't (with SOURCE All and TYPE All: "A.Liv, Winds"), so

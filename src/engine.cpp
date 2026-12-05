@@ -328,7 +328,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   static constexpr uint64_t kAuditionFrames = 44100 * 3 / 10;
   static constexpr uint64_t kTouchFrames = 44100 / 2;   // pb_nav moving this soon after a pad's touch: the finger drags
   static constexpr float kWheelStep = 0.01f;            // a data wheel click (1.28 / 128, docs/NOTES.md "Input probe")
-  static constexpr float kDragRows = 4.5f;              // rows scrolled per unit of pb_nav dragged (~250 px: 1:1)
+  static constexpr uint64_t kDragQuiet = 44100 * 8 / 100;   // a drag without a move this long: the finger has let go
+  static constexpr uint64_t kSpeedFrames = 44100 / 10;  // a drag's speed: over its last moves this long
   static constexpr size_t kKbMax = 40;                  // the keyboard's text, at most
   int vpView = 0, vpPage = 1;
   // the browser: every patch's source and type (per patchOrder position), the lists, what is selected and shown
@@ -346,17 +347,36 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   float pbBarEnd[3] = {0, 0, 0};        // ... and its end (the thumb as long as the share of the list shown)
   bool pbFresh = true;                  // no source or type chosen yet: the browsed patch's, when the pop-over opens
   int pbFocus = 0, pbLastFocus = 3;     // the column the data wheel steps (PB_FOCUS: 0 none shown yet), the last one
-  float navHost = 0.5f;                 // pb_nav as MPC has it (its next move is from there)
+  float navHost = 0.5f;                 // pb_nav as reported to MPC (its next move is from there, or ...)
+  float navMpc = 0.5f;                  // ... from the value MPC set last, when it didn't take the one reported
+  // browser.conf's feel of a drag: the rows' speed (1: they follow the finger; a pad's knob is PB_DRAG_ROWS rows
+  // tall, gen_params), at most this many times that for a fast drag, the glide after it (its time constant in seconds;
+  // 0: none)
+  float dragSpeed = 1.f, dragAccel = 1.f, flingTime = 0.5f;
+  bool logMoves = false;                // browser.conf log_moves: every host set of pb_nav and the scroll bars logged
   struct Touch {                        // a pad's touch: a tap, or the start of a drag
     int col = -1;                       // its column (-1: none)
     uint64_t at = 0;                    // its time, then its last drag move's
+    uint64_t start = 0;                 // its time
     float acc = 0, moved = 0;           // rows dragged not yet scrolled; all rows dragged
+    int moves = 0;                      // the drag's moves of pb_nav (0: a tap so far)
+    bool ended = false;                 // ... none for kDragQuiet: the finger let go (logged, glides on)
+    float v0 = 0, vMin = 0, vMax = 0, maxStep = 0, rows = 0;   // (the log: pb_nav at the start, its range, the
+                                                               // largest move, the rows scrolled)
+    static constexpr int kN = 32;       // the last moves: time, units of pb_nav, rows (the speed, the glide's)
+    uint64_t sAt[kN] = {};
+    float sD[kN] = {}, sRows[kN] = {};
+    int sN = 0;
     bool undo = false;                  // the tap selected a row, which a drag takes back:
     int prevSel = -1, prevBrowse = 0;   // ... the column's selection before it
     std::string prevType;               // ... (SOURCE: the type selected before)
     bool prevDue = false;               // ... (PATCHES: the audition pending before)
     uint64_t prevAt = 0;
   } touch;
+  struct Fling {                        // the glide after a fast drag: rows per second, slowing down
+    int col = -1;                       // its column (-1: none)
+    float speed = 0, acc = 0;           // rows / s; rows not yet scrolled
+  } fling;
   bool pbGroup = true, pbInfo = true, pbOpts = false;   // browser.conf: group by source, source / type on the rows
   std::string pbFind;                   // the search text
   std::vector<std::string> pbWords;     // ... lower case, its words
@@ -1017,7 +1037,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // scrolls the touched column (and takes back the row the touch selected); later, it is the wheel, which steps the
   // selection of the column with the focus (pb_focus, framed: the last one touched). A title's touch only gives its
   // column the wheel. MPC's next move starts from the pb_nav it read, so the engine keeps it (navHost) and puts it back
-  // to the middle near the ends.
+  // to the middle: for the wheel near the ends, for a drag once the finger has let go (pbNav). A fast drag glides on.
   // Grouped (pbGrouped: OPTIONS' group by source, SOURCE All, and a TYPE or a search), the patch list has a title row
   // before each source's patches; the wheel steps over the titles.
   static bool lessNoCase(const std::string &a, const std::string &b) {
@@ -1171,6 +1191,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   // a host set of a scroll bar (a drag on its thumb, or MPC's echo of the value reported): the rows shown follow
   void pbSetBar(int l, float v) {
+    if (logMoves) sxxl::Diag::get().log("move: %.3f s bar %d = %.4f", frames / 44100.0, l + 1, v);
     if (fabsf(v - pbBarV[l]) < 1e-5f) return;
     int m = pbMaxTop(l);
     float lo = 1.f / (PB_BAR_FRAMES - 1);
@@ -1182,6 +1203,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pbBarV[l] = std::max(v, lo);
     }
     pbOpts = false;
+    if (fling.col == l) fling = Fling();     // (a touch on a gliding list stops it)
     bump();
   }
   void pbScroll(int l, int rows) {
@@ -1220,10 +1242,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // back if the touch turns out to be a drag)
   void pbTap(int l, int r) {
     pbFocusOn(l);
+    bool gliding = fling.col == l;             // (a touch on a gliding list stops it, as on a phone: no selection)
     touch = Touch();
-    touch.col = l, touch.at = frames;
+    touch.col = l, touch.at = touch.start = frames, fling = Fling();
     int idx = pbTop[l] + r;
-    if (pbPickable(l, idx) && idx != pbSel(l)) {
+    if (!gliding && pbPickable(l, idx) && idx != pbSel(l)) {
       touch.undo = true;
       touch.prevSel = pbSel(l), touch.prevBrowse = browse, touch.prevType = pbWantType;
       touch.prevDue = auditionDue, touch.prevAt = auditionAt;
@@ -1234,7 +1257,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void pbHead(int l) {                         // a column title's touch: the wheel, nothing else (a drag scrolls)
     pbFocusOn(l);
     touch = Touch();
-    touch.col = l, touch.at = frames;
+    touch.col = l, touch.at = touch.start = frames, fling = Fling();
     bump();
   }
   void pbUntap() {                             // a drag: the selection as before its touch, the rows as dragged
@@ -1273,27 +1296,98 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (idx != sel) pbSelect(l, idx);
     else pbShow(l);
   }
-  // a host set of pb_nav: MPC's read-back plus the wheel's or the drag's move (or its echo of the value reported)
+  // a host set of pb_nav: MPC's read-back plus the wheel's or the drag's move (or its echo of the value reported).
+  // A drag comes as a knob's moves within pb_nav's 0..1, the whole range over the knob's height (PB_DRAG_ROWS rows,
+  // gen_params), and MPC takes no value from the plugin while the finger is down (both measured on a virtual MPC Live
+  // III, 2026-12-06): the drag has the range from where it starts, so pb_nav goes back to the middle only once the
+  // finger has let go (pbTick). The rows follow the finger (dragSpeed; faster for a fast drag: dragAccel), then glide
+  // (flingTime). Should MPC not take the middle, its moves are from its own value (navMpc).
   void pbNav(float v) {
-    float d = v - navHost;
+    if (logMoves)
+      sxxl::Diag::get().log("move: %.3f s pb_nav = %.4f (reported %.4f, touch %.3f s ago)", frames / 44100.0, v, navHost,
+                            touch.col >= 0 ? (frames - touch.at) / 44100.0 : -1.0);
+    float d = v - navHost, dm = v - navMpc;
+    navMpc = v;
+    if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
+    bool drag = touch.col >= 0 && frames - touch.at < kTouchFrames;
     navHost = v;
-    if (v < 0.2f || v > 0.8f) navHost = 0.5f, restDue[P_PB_NAV] = true;   // room both ways for the next moves
-    if (fabsf(d) < 1e-5f || fabsf(d) > 0.3f) return;                       // an echo, or from a value not ours
-    if (touch.col >= 0 && frames - touch.at < kTouchFrames) {               // the finger dragging
-      touch.at = frames;
-      touch.moved += fabsf(d) * kDragRows;
-      if (touch.moved >= 0.5f) pbUntap();
-      touch.acc += d * kDragRows;
-      int rows = (int)(touch.acc + (touch.acc > 0 ? 1e-4f : -1e-4f));   // (toward 0: the rest waits for the next move)
-      if (rows) touch.acc -= rows, pbScroll(touch.col, rows);
+    if (!drag && (v < 0.2f || v > 0.8f)) navHost = 0.5f, restDue[P_PB_NAV] = true;   // the wheel: room both ways
+    if (fabsf(d) < 1e-5f || fabsf(d) > 0.3f) return;                                  // an echo, or not ours
+    if (drag) {
+      pbDragMove(v, d);
     } else {                                   // the wheel
-      touch.col = -1;
+      touch.col = -1, fling = Fling();
       int l = (pbFocus ? pbFocus : pbLastFocus) - 1;
       pbFocusOn(l);
       int steps = (int)lroundf(d / kWheelStep);
       pbStep(l, steps ? steps : (d > 0 ? 1 : -1));
     }
     bump();
+  }
+  // the moves of the drag within the last kSpeedFrames (from its touch for the first ones): units of pb_nav and rows
+  // per second
+  void pbDragSpeed(float *units, float *rows) {
+    uint64_t from = touch.at > kSpeedFrames ? touch.at - kSpeedFrames : 0;
+    uint64_t first = std::max(touch.start, from);   // (all the drag's moves in the window: from its touch)
+    float u = 0, r = 0;
+    int n = std::min(touch.sN, (int)Touch::kN);
+    for (int k = 0; k < n; ++k) {
+      int i = (touch.sN - 1 - k) % Touch::kN;
+      if (touch.sAt[i] < from) {               // (older moves: the whole window)
+        first = from;
+        break;
+      }
+      u += touch.sD[i], r += touch.sRows[i];
+    }
+    float secs = std::max((float)(touch.at - std::min(first, touch.at)), 44100 * 0.02f) / 44100.f;
+    if (units) *units = u / secs;
+    if (rows) *rows = r / secs;
+  }
+  void pbDragMove(float v, float d) {
+    if (!touch.moves) touch.v0 = v - d, touch.vMin = touch.vMax = touch.v0;
+    if (touch.ended) touch.ended = false;      // (moving again: the same drag)
+    fling = Fling();
+    touch.at = frames, ++touch.moves;
+    touch.vMin = std::min(touch.vMin, v), touch.vMax = std::max(touch.vMax, v);
+    touch.maxStep = std::max(touch.maxStep, fabsf(d));
+    int i = touch.sN++ % Touch::kN;
+    touch.sAt[i] = frames, touch.sD[i] = fabsf(d), touch.sRows[i] = 0;
+    float speed = 0;                           // units / s, this move's included
+    pbDragSpeed(&speed, nullptr);
+    speed *= PB_DRAG_ROWS;                     // rows of finger a second (a row is ~55 px)
+    float rows = d * PB_DRAG_ROWS * dragSpeed * std::min(std::max(dragAccel, 1.f), 1 + std::max(0.f, speed - 10) / 20);
+    touch.sRows[i] = rows;
+    touch.moved += fabsf(d) * PB_DRAG_ROWS;
+    if (touch.moved >= 0.25f) pbUntap();       // (a quarter row of finger: a drag, not a tap)
+    touch.acc += rows, touch.rows += rows;
+    int n = (int)(touch.acc + (touch.acc > 0 ? 1e-4f : -1e-4f));   // (toward 0: the rest waits for the next move)
+    if (n) touch.acc -= n, pbScroll(touch.col, n);
+  }
+  // each block: a drag's end (pb_nav back to the middle, its glide, the log), the glide
+  void pbTick(int nFrames) {
+    if (touch.col >= 0 && touch.moves && !touch.ended && frames - touch.at >= kDragQuiet) {
+      touch.ended = true;
+      float speed = 0;
+      pbDragSpeed(nullptr, &speed);
+      int l = touch.col;
+      if (flingTime > 0 && fabsf(speed) >= 5.f && (speed > 0 ? pbTop[l] < pbMaxTop(l) : pbTop[l] > 0))
+        fling.col = l, fling.speed = std::max(-150.f, std::min(150.f, speed)), fling.acc = touch.acc;
+      if (fabsf(navHost - 0.5f) > 1e-4f) navHost = 0.5f, restDue[P_PB_NAV] = true, bump();
+      sxxl::Diag::get().log("drag: column %d, %d moves in %d ms, pb_nav %.3f -> %.3f (%.3f..%.3f, largest move %.3f), "
+                            "%.1f rows, glide %.0f rows/s", l + 1, touch.moves,
+                            (int)((touch.at - touch.start) * 1000 / 44100), touch.v0, navMpc, touch.vMin, touch.vMax,
+                            touch.maxStep, touch.rows, fling.col >= 0 ? fling.speed : 0.f);
+    }
+    if (fling.col < 0) return;
+    float dt = nFrames / 44100.f;
+    fling.acc += fling.speed * dt;
+    fling.speed *= expf(-dt / std::max(flingTime, 0.05f));
+    int n = (int)fling.acc, l = fling.col, top = pbTop[l];
+    if (n) {
+      fling.acc -= n, pbScroll(l, n);
+      bump();
+    }
+    if (fabsf(fling.speed) < 2.f || (n && pbTop[l] == top)) fling = Fling();   // slow, or at the end
   }
   // a push of the wheel: SOURCE and TYPE give it to the next column, PATCHES loads the selected patch now
   void pbPush() {
@@ -1361,13 +1455,18 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   // browser.conf (the user folder): the options, the same for every instance
   void pbLoadConf() {
-    if (FILE *f = fopen((userDir + "/browser.conf").c_str(), "r")) {
+    if (FILE *f_ = fopen((userDir + "/browser.conf").c_str(), "r")) {
       char line[128], v[16];
-      while (fgets(line, sizeof line, f)) {
+      float f;
+      while (fgets(line, sizeof line, f_)) {
         if (sscanf(line, " group_by_source = %15s", v) == 1) pbGroup = !strcmp(v, "on");
         else if (sscanf(line, " source_and_type = %15s", v) == 1) pbInfo = !strcmp(v, "on");
+        else if (sscanf(line, " drag_speed = %f", &f) == 1) dragSpeed = std::max(0.1f, std::min(10.f, f));
+        else if (sscanf(line, " drag_speed_up = %f", &f) == 1) dragAccel = std::max(1.f, std::min(10.f, f));
+        else if (sscanf(line, " glide = %f", &f) == 1) flingTime = std::max(0.f, std::min(3.f, f));
+        else if (sscanf(line, " log_moves = %15s", v) == 1) logMoves = !strcmp(v, "on");
       }
-      fclose(f);
+      fclose(f_);
     }
   }
   void pbSaveConf() {
@@ -1376,7 +1475,14 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
                  "# group_by_source: with SOURCE All and a TYPE or a search, each source's patches under its name\n"
                  "group_by_source = %s\n"
                  "# source_and_type: on each patch's row, its source and type where the lists don't say them\n"
-                 "source_and_type = %s\n", pbGroup ? "on" : "off", pbInfo ? "on" : "off");
+                 "source_and_type = %s\n"
+                 "# a drag in a list: drag_speed 1 moves the rows with the finger (2: twice as far), at most\n"
+                 "# drag_speed_up times that when the finger is fast, then the rows glide on, slowing down in about\n"
+                 "# glide seconds (0: no glide)\n"
+                 "drag_speed = %g\ndrag_speed_up = %g\nglide = %g\n"
+                 "# log_moves: every move MPC sends for a drag or the wheel goes to surgexxl.log (to tune the above)\n"
+                 "log_moves = %s\n",
+              pbGroup ? "on" : "off", pbInfo ? "on" : "off", dragSpeed, dragAccel, flingTime, logMoves ? "on" : "off");
       fclose(f);
     }
   }
@@ -1419,7 +1525,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void vpToggle(bool open) {
     if (open == (vpView != 0)) return;
     vpView = open ? vpPage : 0;
-    pbFocus = 0, pbOpts = false, touch = Touch();   // the wheel's column framed again once a pad has the focus
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();   // the wheel's column framed again once a pad has the focus
     if (open) {
       revertArmed = true, armBrowse = browse;  // the next patch loaded keeps the sound (and selection) before it
       if (pbFresh || pbSel(2) < 0) pbFromBrowse();
@@ -2605,6 +2711,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if ((int)bufL.size() < n) bufL.resize(n), bufR.resize(n);
     finishLoad(false);
     auditionTick();
+    pbTick(n);
     if (loading) {                             // silence while the patch loads
       memset(out, 0, sizeof(int16_t) * 2 * n);
       frames += n;

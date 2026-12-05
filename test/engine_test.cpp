@@ -886,6 +886,9 @@ void nav(void *s, double d) {                  // a move of pb_nav from what MPC
 void wheel(void *s, int clicks) {
   for (int i = 0; i < abs(clicks); ++i) nav(s, clicks > 0 ? 0.01 : -0.01);
 }
+void drag(void *s, double d, int moves) {      // a finger's drag: a move of pb_nav each 20 ms
+  for (int i = 0; i < moves; ++i) render(s, 44100 / 50), nav(s, d);
+}
 void settle(void *s) { render(s, 44100 * 6 / 10); }   // past a touch: pb_nav's next move is the wheel's
 int kbKey(const char *name) {
   static const char *keys[] = KB_KEYS;
@@ -965,16 +968,54 @@ void testPopover(void *s) {
   render(s, 44100 / 2);
   waitLoaded(s);
   CHECK(get(s, "patch_name") == first[1], "browser: only where the wheel stopped loads (%s)", get(s, "patch_name").c_str());
-  // a drag: a touch on row 4 and the finger moving up at once: the rows scroll, row 4 isn't selected after all
+  // a drag: a touch on row 4 and the finger moving up at once (a move each 20 ms): the rows scroll, more than one
+  // per move's units as a slow drag would, row 4 isn't selected after all; pb_nav stays where MPC dragged it while
+  // the finger is down
   touchRow(s, 'p', 4);
   CHECK(get(s, "pbp_sel") == "4", "browser: the drag's touch selects at first");
-  for (int i = 0; i < 3; ++i) nav(s, 0.1);
-  CHECK(row(s, 'p', 1) == first[2] && get(s, "pbp_sel") == "0", "browser: the drag scrolls one row, takes the touch's "
-        "selection back (row 1 %s, lit %s)", row(s, 'p', 1).c_str(), get(s, "pbp_sel").c_str());
-  for (int i = 0; i < 3; ++i) nav(s, -0.1);
-  CHECK(row(s, 'p', 1) == first[1] && get(s, "pbp_sel") == "1", "browser: dragged back (%s)", row(s, 'p', 1).c_str());
+  double nav0 = atof(get(s, "pb_nav").c_str());
+  drag(s, 0.03, 5);
+  int k = 0;
+  while (k < PB_ROWS && row(s, 'p', 1) != first[k + 1]) ++k;
+  CHECK(k >= 2 && k < PB_ROWS && get(s, "pbp_sel") == "0", "browser: the drag scrolls %d rows, takes the touch's "
+        "selection back (lit %s)", k, get(s, "pbp_sel").c_str());
+  CHECK(fabs(atof(get(s, "pb_nav").c_str()) - nav0 - 0.15) < 0.001, "browser: pb_nav as dragged while the finger is down (%s)",
+        get(s, "pb_nav").c_str());
+  // the finger lets go: pb_nav back to the middle, the list glides on and stops; should MPC keep its own value, its
+  // next move is still the drag's (no selection, as the wheel would make)
+  std::string atRelease = row(s, 'p', 1);
+  render(s, 44100 * 3 / 10);
+  CHECK(get(s, "pb_nav") == "0.500000", "browser: pb_nav to the middle once the finger let go (%s)",
+        get(s, "pb_nav").c_str());
+  CHECK(row(s, 'p', 1) != atRelease, "browser: the list glides on after a fast drag (%s)", row(s, 'p', 1).c_str());
+  setf(s, "pb_nav", nav0 + 0.18);
+  reportedKeys(s, 1);
+  CHECK(get(s, "pbp_sel") == "0", "browser: a move from MPC's own value is the drag's (lit %s)", get(s, "pbp_sel").c_str());
+  render(s, 44100 * 2);
+  std::string glided = row(s, 'p', 1);
   render(s, 44100 / 2);
+  CHECK(row(s, 'p', 1) == glided, "browser: the glide stops");
   CHECK(get(s, "patch_name") == first[1], "browser: the dragged-over row didn't load (%s)", get(s, "patch_name").c_str());
+  // a touch on a gliding list stops it and selects nothing
+  tap(s, "pbp_head");
+  drag(s, 0.03, 5);
+  render(s, 44100 / 10);
+  touchRow(s, 'p', 3);
+  glided = row(s, 'p', 1);
+  render(s, 44100);
+  CHECK(row(s, 'p', 1) == glided && get(s, "pbp_sel") != "3", "browser: a touch stops the glide, selects nothing (%s)",
+        get(s, "pbp_sel").c_str());
+  // a long drag (from the title: nothing selected) has pb_nav's half range: it scrolls the whole page
+  settle(s);
+  setf(s, "pbp_bar", 0.9999);
+  tap(s, "pbp_head");
+  drag(s, 0.033, 15);
+  int r6 = rowOf(s, 'p', first[6]);
+  CHECK(r6 <= 1, "browser: a long drag scrolls 5 rows or more (row 6 at %d)", r6);
+  settle(s);
+  setf(s, "pbp_bar", 0.9999);
+  CHECK(row(s, 'p', 1) == first[1] && get(s, "pbp_sel") == "1", "browser: dragged back (%s)", row(s, 'p', 1).c_str());
+  settle(s);
   // a column's title: the wheel's column, nothing selected; a push of the wheel hands it to the next column
   std::string srcSel = get(s, "pbs_sel");
   tap(s, "pbs_head");

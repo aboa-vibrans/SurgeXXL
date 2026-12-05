@@ -744,6 +744,8 @@
 #define PB_ROWS 7
 // the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)
 #define PB_BAR_FRAMES 32
+// a pad's knob: rows of finger travel over pb_nav's whole range
+#define PB_DRAG_ROWS 20
 // the on-screen keyboard's keys (kb_key's options 1..)
 #define KB_KEYS {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "DEL", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "-", "A", "S", "D", "F", "G", "H", "J", "K", "L", "'", "&", "SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "_", "CLEAR", "SPACE", "DONE"}
 #define KB_KEY_COUNT 47

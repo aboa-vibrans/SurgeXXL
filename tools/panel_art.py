@@ -1084,10 +1084,11 @@ def film_def(sk, dk, frames, w, h, actions, focus):
 
 
 def bar_frames(w, h):
-    """a scroll bar's two filmstrips (gen_params.PB_BAR_FRAMES each, frame 0 nothing: the rows fit): (top: the track,
-    the thumb from its top edge (frame n - 1 at the bar's top .. 1 at its bottom) down to the bar's end; end: the track
-    again from the thumb's end (frame 1 at the top .. n - 1 at the bottom) down, over the thumb), so the two show a
-    thumb as long as the share of the list shown (src/engine.cpp pbBarSync)"""
+    """a scroll bar's two filmstrips (gen_params.PB_BAR_FRAMES each, frame 0 nothing: the rows fit): (top: the track
+    above the thumb's top edge (frame n - 1 at the bar's top .. 1 at its bottom), over the thumb; end: the track and the
+    thumb from the bar's top down to the thumb's end (frame 1 at the top .. n - 1 at the bottom)), so the two show a
+    thumb as long as the share of the list shown (src/engine.cpp pbBarSync). The top is drawn over the end because it
+    is the one a finger drags: MPC gives a touch to the component on top, also one that ignores mouse presses."""
     n = gen_params.PB_BAR_FRAMES
     q = n - 2
     cx, tw, kw = w / 2, 3, 7                     # the track's and the thumb's half widths
@@ -1100,15 +1101,18 @@ def bar_frames(w, h):
     def track(d, y0):
         d.rounded_rectangle(((cx - tw) * SS, y0 * SS, (cx + tw) * SS, h * SS - 1), radius=3 * SS, fill=BAR_TRACK)
 
+    def track_to(d, y1):
+        d.rounded_rectangle(((cx - tw) * SS, 0, (cx + tw) * SS, y1 * SS), radius=3 * SS, fill=BAR_TRACK)
+
     top, end = [Image.new("RGBA", (w, h), (0, 0, 0, 0))], [Image.new("RGBA", (w, h), (0, 0, 0, 0))]
     for i in range(1, n):
         ya = (n - 1 - i) / q * h
-        top.append(frame(lambda d: (track(d, 0), d.rounded_rectangle(((cx - kw) * SS, ya * SS, (cx + kw) * SS,
-                                                                       h * SS - 1), radius=5 * SS, fill=ORANGE)
-                                    if ya < h - 2 else None)))
+        top.append(frame(lambda d: (d.rectangle(((cx - kw - 1) * SS, 0, (cx + kw + 1) * SS, ya * SS), fill=BG + (255,)),
+                                    track_to(d, ya + 3)) if ya > 0.5 else None))
         yb = (i - 1) / q * h
-        end.append(frame(lambda d: (d.rectangle(((cx - kw - 1) * SS, yb * SS, (cx + kw + 1) * SS, h * SS - 1),
-                                                fill=BG + (255,)), track(d, yb)) if yb < h - 1 else None))
+        end.append(frame(lambda d: (track(d, 0), d.rounded_rectangle(((cx - kw) * SS, 0, (cx + kw) * SS, yb * SS),
+                                                                       radius=5 * SS, fill=ORANGE)
+                                    if yb > 2 else None)))
     return top, end
 
 
@@ -1198,25 +1202,28 @@ def vp_pads(sk):
         for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x) + [panel.vp_head(x)]):
             dk = "sx_vp_pad_%dx%d" % (bw, bh)
             if dk not in sk.defs:
-                film_def(sk, dk, [Image.new("RGBA", (bw, bh), (0, 0, 0, 1))] * 2, bw, bh,
-                         [act("Mouse Down", "Toggle Switch", "Tap"), act("Enter Pressed", "Toggle Switch", "Push")],
-                         focus=True)
+                d = film_def(sk, dk, [Image.new("RGBA", (bw, bh), (0, 0, 0, 1))] * 2, bw, bh,
+                             [act("Mouse Down", "Toggle Switch", "Tap"), act("Enter Pressed", "Toggle Switch", "Push")],
+                             focus=True)
+                # the knob PB_DRAG_ROWS rows tall, centred on the pad (gen_params): a drag's room and scale
+                kh = gen_params.PB_DRAG_ROWS * panel.VP_ROW_P
+                sub_bounds(find_sub(d, "Knob"), 0, -(kh - bh) // 2, bw, kh)
             tap = "pb%s_tap_%d" % (x, r + 1) if r < rows else "pb%s_head" % x
             c = placed_comp(dk, "Browser pad %s" % tap, bx, by, bw, bh, data=sk.index["pb_nav"], handles=[browse_h])
             c["handle remapping"]["map"] += [{"key": "Tap", "value": "Parameter %d" % sk.index[tap]},
                                             {"key": "Push", "value": "Parameter %d" % push}]
             over.append(c)
-        # the scroll bar: the thumb's top (dragged), its end over it (display only: a touch goes through)
+        # the scroll bar: the thumb's end (display only), the thumb's top over it (dragged)
         bx, by, bw, bh = panel.vp_bar(x)
         dk = "sx_vp_bar_%dx%d" % (bw, bh)
         if dk not in sk.defs:
             top, end = bar_frames(bw, bh)
             film_def(sk, dk, top, bw, bh, [], focus=False)
             film_def(sk, dk + "_end", end, bw, bh, [], focus=False)["value"]["ignoreMousePresses"] = True
-        over.append(placed_comp(dk, "Browser scroll bar %s" % x, bx, by, bw, bh, data=sk.index["pb%s_bar" % x],
-                                handles=[browse_h]))
         over.append(placed_comp(dk + "_end", "Browser scroll bar end %s" % x, bx, by, bw, bh,
                                 data=sk.index["pb%s_bar_end" % x], handles=[browse_h]))
+        over.append(placed_comp(dk, "Browser scroll bar %s" % x, bx, by, bw, bh, data=sk.index["pb%s_bar" % x],
+                                handles=[browse_h]))
     # OPTIONS
     ox, oy, ow, oh = panel.VP_OPTS
     picture_def(sk, "sx_vp_opts", sk.save(opts_image(ow, oh), "sx_vp_opts.png"), ow, oh, touch=True)
