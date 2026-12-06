@@ -79,6 +79,7 @@
 #include "audio_link.h"
 #include "denormals.h"
 #include "diag.h"
+#include "filmstrip_purge.h"
 #include "limiter.h"
 #include "param_ids.h"
 
@@ -324,7 +325,6 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   bool restDue[P_COUNT];                // ... and is to be reported there (changed())
   // The pop-over (see "The pop-over" below): the sub-page shown (0: closed, 1 BROWSE, 2 VOICE, 3 the keyboard over
   // BROWSE), the one its tabs chose
-  static constexpr int kPbRows = PB_ROWS;
   static constexpr uint64_t kAuditionFrames = 44100 * 3 / 10;
   static constexpr uint64_t kTouchFrames = 44100 / 2;   // pb_nav moving this soon after a pad's touch: the finger drags
   static constexpr float kWheelStep = 0.01f;            // a data wheel click (1.28 / 128, docs/NOTES.md "Input probe")
@@ -377,7 +377,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int col = -1;                       // its column (-1: none)
     float speed = 0, acc = 0;           // rows / s; rows not yet scrolled
   } fling;
-  bool pbGroup = true, pbInfo = true, pbOpts = false;   // browser.conf: group by source, source / type on the rows
+  bool pbGroup = true, pbInfo = true, pbMacros = true, pbOpts = false;   // browser.conf: group by source, source / type on the rows
   std::string pbFind;                   // the search text
   std::vector<std::string> pbWords;     // ... lower case, its words
   std::string kbText;                   // the keyboard's text
@@ -502,6 +502,22 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
 
   // ---- create ----
+  // Gen2: the decoded skin images earlier MPC apps left in RAM (filmstrip_purge.h), once per process, on a thread of
+  // its own (it reads every process's open files)
+  static void *purgeMain(void *) {
+    time_t start = sxxl::processStart();
+    if (!start) return nullptr;
+    sxxl::PurgeResult r = sxxl::purgeFilmstrips("/var/volatile/tmp/filmstrips", start - 1);
+    sxxl::Diag::get().log("filmstrips: %d left over by earlier MPC apps deleted (%.0f MB), %d kept, %d failed",
+                          r.deleted, r.bytes / 1048576.0, r.kept, r.failed);
+    return nullptr;
+  }
+  static void purgeOnce() {
+    static std::atomic<bool> done{false};
+    if (!sxxl::insideGen2Mpc() || done.exchange(true)) return;
+    pthread_t t;
+    if (pthread_create(&t, nullptr, purgeMain, nullptr) == 0) pthread_detach(t);
+  }
   bool init(const char *dataDir) {
     std::string data = dataDir ? dataDir : "";
     // the user folder: "SurgeXXL" next to the folder the plugin's folder is in (<card>/Synths/<plugin>/data)
@@ -515,6 +531,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     sxxl::Diag::get().open(userDir);
     sxxl::Diag::get().install();
     sxxl::Diag::get().log("SurgeXXL %s: new instance, data %s", kVersion, data.c_str());
+    purgeOnce();
     synth = new SurgeSynthesizer(this, data);
     synth->setSamplerate(kSampleRate);
     synth->time_data.tempo = 120;
@@ -1028,7 +1045,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // does.
   // The browser: SOURCE (All, Factory, User, each third-party author), TYPE (All, then the patch folders' names the
   // source has: Basses, Leads...) and the patches of both (and of the search's words), in Surge's order, each list
-  // kPbRows rows at a time from pbTop. The patch list's selection is the browse position (the PATCH page's too): a patch
+  // pbRows() rows at a time from pbTop. The patch list's selection is the browse position (the PATCH page's too): a patch
   // selected loads once the selection has rested kAuditionFrames (the wheel can run through a list loading only where
   // it stops). The first load since the pop-over opened keeps the sound before it (revertState), which REVERT puts back.
   // Touch: every row and column title is a pad (gen_params: pb<x>_tap_<r>, pb<x>_head), whose touch gives it MPC's
@@ -1151,7 +1168,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     pbFresh = false;
   }
   int pbCount(int l) { return l == 0 ? (int)pbSources.size() : l == 1 ? (int)pbTypes.size() : (int)pbList.size(); }
-  int pbMaxTop(int l) { return std::max(0, pbCount(l) - kPbRows); }
+  int pbRows() const { return pbMacros ? PB_ROWS : PB_ROWS_MAX; }   // the rows each list shows (OPTIONS: macro knobs)
+  int pbMaxTop(int l) { return std::max(0, pbCount(l) - pbRows()); }
   bool pbPickable(int l, int idx) { return idx >= 0 && idx < pbCount(l) && (l < 2 || pbList[idx] >= 0); }
   int pbSel(int l) {
     if (l == 0) return pbSrc;
@@ -1160,17 +1178,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return it == pbList.end() ? -1 : (int)(it - pbList.begin());
   }
   bool browsing() const { return vpView == 1; }
-  // the row lit for list l: the selection's (1..kPbRows), none (0) if it is not among the rows shown (or BROWSE isn't)
+  // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or BROWSE isn't)
   int pbRow(int l) {
     int sel = pbSel(l);
-    if (!browsing() || sel < pbTop[l] || sel >= pbTop[l] + kPbRows) return 0;
+    if (!browsing() || sel < pbTop[l] || sel >= pbTop[l] + pbRows()) return 0;
     return sel - pbTop[l] + 1;
   }
   void pbShow(int l) {                         // the rows shown so that the selection is among them (and its title)
     int sel = pbSel(l);
     if (sel < 0) return;
     if (sel < pbTop[l]) pbTop[l] = sel;
-    else if (sel >= pbTop[l] + kPbRows) pbTop[l] = sel - kPbRows + 1;
+    else if (sel >= pbTop[l] + pbRows()) pbTop[l] = sel - pbRows() + 1;
     if (l == 2 && sel == pbTop[2] && sel > 0 && pbList[sel - 1] < 0) pbTop[2] = sel - 1;
     pbBarSync(l);
   }
@@ -1184,7 +1202,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pbBarV[l] = pbBarEnd[l] = 0;
       return;
     }
-    int qb = clampi((int)lroundf((float)(pbTop[l] + kPbRows) / cnt * kBarQ), 2, kBarQ);
+    int qb = clampi((int)lroundf((float)(pbTop[l] + pbRows()) / cnt * kBarQ), 2, kBarQ);
     int qa = std::min((int)lroundf((float)pbTop[l] / cnt * kBarQ), qb - 2);
     pbBarV[l] = (float)(PB_BAR_FRAMES - 1 - qa) / (PB_BAR_FRAMES - 1);
     pbBarEnd[l] = (float)(qb + 1) / (PB_BAR_FRAMES - 1);
@@ -1220,6 +1238,26 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // the pads' parameters: per column (s, t, p) its rows' taps, its title's, its scroll bar
   static constexpr int kPadStride = P_PBT_TAP_1 - P_PBS_TAP_1;
   static constexpr int kRowKindStride = P_PBP_KIND_2 - P_PBP_KIND_1;
+  // the rows past PB_ROWS (appended to the params): per list its rows' texts then taps, then the patch rows' kinds
+  static constexpr int kExtra = PB_ROWS_MAX - PB_ROWS;
+  static constexpr int kExtraStride = P_PBT_8 - P_PBS_8;
+  static_assert(kExtraStride == 2 * kExtra && P_PBP_KIND_8 == P_PBS_8 + 3 * kExtraStride, "the extra rows' params");
+  // i one of the extra rows' texts or taps: its list, row (0-based, from PB_ROWS) and whether a tap
+  static bool pbExtraRow(int i, int &l, int &r, bool &tap) {
+    if (i < P_PBS_8 || i >= P_PBS_8 + 3 * kExtraStride) return false;
+    l = (i - P_PBS_8) / kExtraStride;
+    int k = (i - P_PBS_8) % kExtraStride;
+    tap = k >= kExtra, r = PB_ROWS + k % kExtra;
+    return true;
+  }
+  // i a patch row's kind, group title or info: the row (0-based) and which (k: 0 kind, 1 title, 2 info); -1: not one
+  static int pbKindRow(int i, int &k) {
+    if (i >= P_PBP_KIND_1 && i < P_PBP_KIND_1 + PB_ROWS * kRowKindStride)
+      return k = (i - P_PBP_KIND_1) % kRowKindStride, (i - P_PBP_KIND_1) / kRowKindStride;
+    if (i >= P_PBP_KIND_8 && i < P_PBP_KIND_8 + kExtra * kRowKindStride)
+      return k = (i - P_PBP_KIND_8) % kRowKindStride, PB_ROWS + (i - P_PBP_KIND_8) / kRowKindStride;
+    return -1;
+  }
   void pbSelect(int l, int idx) {
     if (l == 0) {
       pbSrc = idx;
@@ -1404,7 +1442,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   void pbPage(int l, int dir) {
     pbFocusOn(l);
-    pbScroll(l, dir * kPbRows);
+    pbScroll(l, dir * pbRows());
     bump();
   }
   std::string pbRowText(int l, int r) {
@@ -1461,6 +1499,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       while (fgets(line, sizeof line, f_)) {
         if (sscanf(line, " group_by_source = %15s", v) == 1) pbGroup = !strcmp(v, "on");
         else if (sscanf(line, " source_and_type = %15s", v) == 1) pbInfo = !strcmp(v, "on");
+        else if (sscanf(line, " macro_knobs = %15s", v) == 1) pbMacros = !strcmp(v, "on");
         else if (sscanf(line, " drag_speed = %f", &f) == 1) dragSpeed = std::max(0.1f, std::min(10.f, f));
         else if (sscanf(line, " drag_speed_up = %f", &f) == 1) dragAccel = std::max(1.f, std::min(10.f, f));
         else if (sscanf(line, " glide = %f", &f) == 1) flingTime = std::max(0.f, std::min(3.f, f));
@@ -1476,13 +1515,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
                  "group_by_source = %s\n"
                  "# source_and_type: on each patch's row, its source and type where the lists don't say them\n"
                  "source_and_type = %s\n"
+                 "# macro_knobs: the macro knobs under the pop-over (off: two rows more in each list)\n"
+                 "macro_knobs = %s\n"
                  "# a drag in a list: drag_speed 1 moves the rows with the finger (2: twice as far), at most\n"
                  "# drag_speed_up times that when the finger is fast, then the rows glide on, slowing down in about\n"
                  "# glide seconds (0: no glide)\n"
                  "drag_speed = %g\ndrag_speed_up = %g\nglide = %g\n"
                  "# log_moves: every move MPC sends for a drag or the wheel goes to surgexxl.log (to tune the above)\n"
                  "log_moves = %s\n",
-              pbGroup ? "on" : "off", pbInfo ? "on" : "off", dragSpeed, dragAccel, flingTime, logMoves ? "on" : "off");
+              pbGroup ? "on" : "off", pbInfo ? "on" : "off", pbMacros ? "on" : "off", dragSpeed, dragAccel, flingTime, logMoves ? "on" : "off");
       fclose(f);
     }
   }
@@ -1579,8 +1620,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PB_FIND_OPEN: if (fires(i, v)) kbOpen(); return true;
       case P_PB_FIND_CLEAR: if (fires(i, v)) pbOpts = false, pbSetFind(""), bump(); return true;
       case P_PB_OPTS_TAP: if (fires(i, v)) pbOpts = !pbOpts && browsing(), bump(); return true;
-      case P_PB_GROUP: case P_PB_INFO: {
-        bool &opt = i == P_PB_GROUP ? pbGroup : pbInfo;
+      case P_PB_GROUP: case P_PB_INFO: case P_PB_MACROS: {
+        bool &opt = i == P_PB_GROUP ? pbGroup : i == P_PB_INFO ? pbInfo : pbMacros;
         if (opt != (n != 0)) {
           opt = n != 0;
           pbFilter(pbTypeName(pbType));
@@ -1599,11 +1640,19 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (i >= P_PBS_TAP_1 && i < P_PBS_TAP_1 + 3 * kPadStride) {
       int l = (i - P_PBS_TAP_1) / kPadStride, k = (i - P_PBS_TAP_1) % kPadStride;
-      if (k == kPbRows + 1) pbSetBar(l, v);
-      else if (fires(i, v)) k < kPbRows ? pbTap(l, k) : pbHead(l);
+      if (k == PB_ROWS + 1) pbSetBar(l, v);
+      else if (fires(i, v)) k < PB_ROWS ? pbTap(l, k) : pbHead(l);
       return true;
     }
-    if (i >= P_PBP_KIND_1 && i < P_PBP_KIND_1 + kPbRows * kRowKindStride) return true;   // the engine's to report
+    {
+      int l, r, k;
+      bool tap;
+      if (pbExtraRow(i, l, r, tap)) {
+        if (tap && fires(i, v) && r < pbRows()) pbTap(l, r);
+        return true;                           // (a row's text: the engine's to report)
+      }
+      if (pbKindRow(i, k) >= 0) return true;   // the engine's to report
+    }
     int l = pbListOf(i);
     if (l < 0) return false;
     if (i == pbSelParam(l) + 1 && fires(i, v)) pbPage(l, -1);
@@ -1628,6 +1677,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PB_OPTS: return snprintf(buf, len, "%d", browsing() && pbOpts ? 1 : 0);
       case P_PB_GROUP: return snprintf(buf, len, "%d", pbGroup ? 1 : 0);
       case P_PB_INFO: return snprintf(buf, len, "%d", pbInfo ? 1 : 0);
+      case P_PB_MACROS: return snprintf(buf, len, "%d", pbMacros ? 1 : 0);
       case P_KB_TEXT: return put(buf, len, kbText + "|");
       case P_KB_INFO: return put(buf, len, kbInfo());
       case P_KB_SHIFT: return snprintf(buf, len, "%d", vpView == 3 ? kbShift + 1 : 0);
@@ -1637,11 +1687,20 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (i >= P_PBS_TAP_1 && i < P_PBS_TAP_1 + 3 * kPadStride) {
       int l = (i - P_PBS_TAP_1) / kPadStride, k = (i - P_PBS_TAP_1) % kPadStride;
-      if (k == kPbRows + 1) return snprintf(buf, len, "%.6f", pbBarV[l]);
+      if (k == PB_ROWS + 1) return snprintf(buf, len, "%.6f", pbBarV[l]);
       return snprintf(buf, len, "0");
     }
-    if (i >= P_PBP_KIND_1 && i < P_PBP_KIND_1 + kPbRows * kRowKindStride) {
-      int r = (i - P_PBP_KIND_1) / kRowKindStride, k = (i - P_PBP_KIND_1) % kRowKindStride;
+    {
+      int l, r, k;
+      bool tap;
+      if (pbExtraRow(i, l, r, tap)) {
+        if (tap) return snprintf(buf, len, "0");
+        return put(buf, len, r < pbRows() ? pbRowText(l, r) : "");
+      }
+    }
+    int k, r = pbKindRow(i, k);
+    if (r >= 0) {
+      if (r >= pbRows()) return k ? put(buf, len, "") : snprintf(buf, len, "0");
       if (k == 0) return snprintf(buf, len, "%d", pbKind(r));
       return put(buf, len, k == 1 ? pbHeadText(r) : pbInfoText(r));
     }
@@ -1652,7 +1711,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       return snprintf(buf, len, "%d", pbRow(l));
     }
     if (i > pbSelParam(l)) return snprintf(buf, len, "0");      // up, down
-    return put(buf, len, pbRowText(l, i - (pbSelParam(l) - kPbRows)));
+    return put(buf, len, pbRowText(l, i - (pbSelParam(l) - PB_ROWS)));
   }
 
   // ---- wavetables ----

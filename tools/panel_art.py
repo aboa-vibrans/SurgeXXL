@@ -22,6 +22,7 @@ Filmstrips follow mpc-vst-plugins' device-checked layouts (docs/NOTES.md), as In
 numFrames 127 (stock), any other strip numFrames = its frame count (MPC slices height / numFrames), at most 12288 px tall.
 """
 import copy
+import hashlib
 import io
 import json
 import math
@@ -590,12 +591,23 @@ class Skin:
         self.index = {k: i for i, k in enumerate(self.order)}
         self.new_defs = []
         self.written = set()
+        self.same = {}              # (mode, size, pixels' hash) -> the image's name (save)
+        self.shared = 0
         self.wheel = set()          # the definitions that take the data wheel (build_page)
         self.vp_done = {}           # the pop-over's controls made so far (the same on every page): their placements
 
     def save(self, img, name):
+        """img as name, or the name of an image with the same pixels saved before: MPC keeps every image of the skin
+        decoded in RAM while the plugin is loaded (on Gen2 in /var/volatile/tmp/filmstrips, a RAM disk), one copy per
+        file, and most controls' films are the same as others' (all the knobs of a size; ~3/4 of the decoded bytes
+        were copies, 2026-12-06)"""
+        key = (img.mode, img.size, hashlib.sha1(img.tobytes()).digest())
+        if key in self.same:
+            self.shared += 1
+            return self.same[key]
         img.save(os.path.join(self.skin, name), optimize=True)
         self.written.add(name)
+        self.same[key] = name
         return name
 
     def tabs_of(self, t):
@@ -1015,7 +1027,7 @@ def vp_pictures(sk):
         return sk.vp
     sk.vp = {}
     page0 = PAGE[0]
-    for view in ("browse", "voice", "keys"):
+    for view in ("browse", "rows", "voice", "keys"):
         PAGE[0] = "pop-over " + view
         img = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -1032,7 +1044,8 @@ def vp_pictures(sk):
         dim = button_image(rw, rh, "REVERT", 26, DIM_FILL, DIM_INK).convert("RGBA")
         paste(img, dim.resize((rw * SS, rh * SS), Image.LANCZOS), rx * SS, ry * SS)
         for c in panel.controls(0):
-            if c.get("vp") and c.get("view") in (view, None) and c["kind"] == "knob" and c.get("label"):
+            if c.get("vp") and c.get("view") in (view, None) and view != "rows" and c["kind"] == "knob" and \
+                    c.get("label"):
                 text_at(d, c["cx"] - 80, c["cy"] + c["s"] / 2 + 4, 160, c["label"], c["fs"], INK, kind="control name")
         sk.vp[view] = img
         dk = "sx_vp_%s" % view
@@ -1161,29 +1174,38 @@ def vp_pads(sk):
     def shown(key, state, n):
         return ["IndexedEnabling/%d/%d/Parameter %d" % (state, n, sk.index[key])]
 
+    # OPTIONS' macro knobs: on, VP_ROWS rows; off, VP_ROWS_MAX (the rows past VP_ROWS, the longer bars and frames)
+    macros = {True: shown("pb_macros", 1, 2), False: shown("pb_macros", 0, 2)}
+
+    def rowh(r):
+        return macros[False] if r >= panel.VP_ROWS else []
+
     under, over = [], []
-    rows = panel.VP_ROWS
+    rows = panel.VP_ROWS_MAX
     kinds = len(gen_params.PB_KINDS)
     # the patch rows' boxes, then every row's selection frame
     rx, ry, rw, rh = panel.vp_rows("p")[0]
     for k, img in enumerate(group_images(rw, rh, panel.VP_ROW_P), 1):
         name = sk.save(img, "sx_vp_group_%d.png" % k)
         for r, (x, y, w, h) in enumerate(panel.vp_rows("p")):
-            under.append(image_comp(name, x, y, img.size[0], img.size[1], shown("pbp_kind_%d" % (r + 1), k, kinds)))
+            under.append(image_comp(name, x, y, img.size[0], img.size[1],
+                                    shown("pbp_kind_%d" % (r + 1), k, kinds) + rowh(r)))
     for x in gen_params.PB_LISTS:
         for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x)):
             name = sk.save(select_images(bw, bh)[1], "sx_vp_sel_%dx%d.png" % (bw, bh))
-            under.append(image_comp(name, bx, by, bw, bh, shown("pb%s_sel" % x, r + 1, rows + 1)))
+            under.append(image_comp(name, bx, by, bw, bh, shown("pb%s_sel" % x, r + 1, rows + 1) + rowh(r)))
     # the frame round the column with the wheel
     nf = len(gen_params.PB_FOCUS)
     for i, x in enumerate(gen_params.PB_LISTS, 1):
         cx0, cw, _ = panel.VP_COLS[x]
-        fx, fy, fw, fh = cx0 - 5, panel.VP_HEAD + 2, cw + 10, panel.VP_MACRO_Y - 2 - panel.VP_HEAD - 3
-        big = Image.new("RGBA", (fw * SS, fh * SS), (0, 0, 0, 0))
-        ImageDraw.Draw(big).rounded_rectangle((SS, SS, fw * SS - SS - 1, fh * SS - SS - 1), radius=7 * SS,
-                                              outline=ORANGE, width=3 * SS)
-        under.append(image_comp(sk.save(down_a(big, fw, fh), "sx_vp_focus_%s.png" % x), fx, fy, fw, fh,
-                                shown("pb_focus", i, nf)))
+        for on, bottom in ((True, panel.VP_MACRO_Y - 2), (False, panel.H)):
+            fx, fy, fw, fh = cx0 - 5, panel.VP_HEAD + 2, cw + 10, bottom - panel.VP_HEAD - 3
+            big = Image.new("RGBA", (fw * SS, fh * SS), (0, 0, 0, 0))
+            ImageDraw.Draw(big).rounded_rectangle((SS, SS, fw * SS - SS - 1, fh * SS - SS - 1), radius=7 * SS,
+                                                  outline=ORANGE, width=3 * SS)
+            name = "sx_vp_focus_%s%s.png" % (x, "" if on else "_rows")
+            under.append(image_comp(sk.save(down_a(big, fw, fh), name), fx, fy, fw, fh,
+                                    shown("pb_focus", i, nf) + macros[on]))
     # the search field's placeholder
     fx, fy, fw, fh = panel.VP_FIND
     big = Image.new("RGBA", ((fw - 44) * SS, fh * SS), (0, 0, 0, 0))
@@ -1209,21 +1231,23 @@ def vp_pads(sk):
                 kh = gen_params.PB_DRAG_ROWS * panel.VP_ROW_P
                 sub_bounds(find_sub(d, "Knob"), 0, -(kh - bh) // 2, bw, kh)
             tap = "pb%s_tap_%d" % (x, r + 1) if r < rows else "pb%s_head" % x
-            c = placed_comp(dk, "Browser pad %s" % tap, bx, by, bw, bh, data=sk.index["pb_nav"], handles=[browse_h])
+            c = placed_comp(dk, "Browser pad %s" % tap, bx, by, bw, bh, data=sk.index["pb_nav"],
+                            handles=[browse_h] + (rowh(r) if r < rows else []))
             c["handle remapping"]["map"] += [{"key": "Tap", "value": "Parameter %d" % sk.index[tap]},
                                             {"key": "Push", "value": "Parameter %d" % push}]
             over.append(c)
-        # the scroll bar: the thumb's end (display only), the thumb's top over it (dragged)
-        bx, by, bw, bh = panel.vp_bar(x)
-        dk = "sx_vp_bar_%dx%d" % (bw, bh)
-        if dk not in sk.defs:
-            top, end = bar_frames(bw, bh)
-            film_def(sk, dk, top, bw, bh, [], focus=False)
-            film_def(sk, dk + "_end", end, bw, bh, [], focus=False)["value"]["ignoreMousePresses"] = True
-        over.append(placed_comp(dk + "_end", "Browser scroll bar end %s" % x, bx, by, bw, bh,
-                                data=sk.index["pb%s_bar_end" % x], handles=[browse_h]))
-        over.append(placed_comp(dk, "Browser scroll bar %s" % x, bx, by, bw, bh, data=sk.index["pb%s_bar" % x],
-                                handles=[browse_h]))
+        # the scroll bar: the thumb's end (display only), the thumb's top over it (dragged); with the macros or not
+        for on, n in ((True, panel.VP_ROWS), (False, panel.VP_ROWS_MAX)):
+            bx, by, bw, bh = panel.vp_bar(x, n)
+            dk = "sx_vp_bar_%dx%d" % (bw, bh)
+            if dk not in sk.defs:
+                top, end = bar_frames(bw, bh)
+                film_def(sk, dk, top, bw, bh, [], focus=False)
+                film_def(sk, dk + "_end", end, bw, bh, [], focus=False)["value"]["ignoreMousePresses"] = True
+            over.append(placed_comp(dk + "_end", "Browser scroll bar end %s" % x, bx, by, bw, bh,
+                                    data=sk.index["pb%s_bar_end" % x], handles=[browse_h] + macros[on]))
+            over.append(placed_comp(dk, "Browser scroll bar %s" % x, bx, by, bw, bh, data=sk.index["pb%s_bar" % x],
+                                    handles=[browse_h] + macros[on]))
     # OPTIONS
     ox, oy, ow, oh = panel.VP_OPTS
     picture_def(sk, "sx_vp_opts", sk.save(opts_image(ow, oh), "sx_vp_opts.png"), ow, oh, touch=True)
@@ -1552,10 +1576,15 @@ def build_page(sk, t):
     lrects = mod_list_rects() if grids else None
     # the pop-over's pictures, over the page and pick mode's bar, under its controls; they take every other touch
     nviews = len(gen_params.VP_VIEWS)
+    # (BROWSE's two: with the macro strip, or every row's band: OPTIONS' macro knobs, pb_macros)
+    pbm = sk.index["pb_macros"]
     vp_comps = [placed_comp("sx_vp_%s" % v, "Pop-over %s" % v, 0, 0, panel.W, panel.H,
-                            handles=["IndexedEnabling/%d/%d/Parameter %d" % (gen_params.VP_VIEWS.index(v.title()), nviews,
-                                                                             sk.index["vp_view"])])
-                for v in ("browse", "voice", "keys")]
+                            handles=["IndexedEnabling/%d/%d/Parameter %d" % (
+                                gen_params.VP_VIEWS.index("Browse" if v == "rows" else v.title()), nviews,
+                                sk.index["vp_view"])] +
+                            (["IndexedEnabling/%d/2/Parameter %d" % (v == "browse", pbm)] if v in ("browse", "rows")
+                             else []))
+                for v in ("browse", "rows", "voice", "keys")]
 
     def placement(key, child, occ):
         """the placement of key this child of the framework's is: a key on the page and in the pop-over has a child (a
@@ -1642,6 +1671,11 @@ def build_page(sk, t):
                 out.append(child)        # popup panels/options, anything we don't restyle
                 continue
             pc, pl = placement(key, child, occ)
+            if pc.get("also"):           # a second condition (panel.vp_also: BROWSE's rows past VP_ROWS, its macros)
+                ak, _, ao = pc["also"].partition(":")
+                aopts = [str(o).lower() for o in panel.P[ak]["options"]]
+                child["bounds"].setdefault("additionalInvalidatingHandles", []).append(
+                    "IndexedEnabling/%d/%d/Parameter %d" % (aopts.index(ao.lower()), len(aopts), sk.index[ak]))
             if pl[0] == "seg":
                 if not ctype.startswith("shSeg_"):
                     out.append(child)
@@ -1881,8 +1915,8 @@ def main():
     json.dump(sk.tui, open(os.path.join(skin, "TUI.json"), "w"), indent=1)
     os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
     json.dump(TEXTS, open(os.path.join(ROOT, "build", "skin_texts.json"), "w"), indent=0)
-    print("panel_art: %d controls on %d pages drawn, %d images written, %d unused removed" %
-          (n, len(panel.TABS), len(sk.written), removed))
+    print("panel_art: %d controls on %d pages drawn, %d images written (%d more shared), %d unused removed" %
+          (n, len(panel.TABS), len(sk.written), sk.shared, removed))
 
 
 if __name__ == "__main__":

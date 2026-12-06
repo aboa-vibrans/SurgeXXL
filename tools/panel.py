@@ -469,10 +469,14 @@ for _t in gen_params.MOD_PAGES:
 # (pb_focus), the search's placeholder (pb_find_state), the OPTIONS panel (pb_opts, VP_OPTS) under its two switches.
 # The keyboard (vp_view Keys, the search field's tap): the text, a line about it, the keys (kb_key; SHIFT's look by
 # kb_shift, panel_art). The macros along the bottom of BROWSE and VOICE: BROWSE's don't take the data wheel (nofocus),
-# so a tap on one leaves it on the browser.
+# so a tap on one leaves it on the browser. OPTIONS' macro knobs Off (pb_macros) gives BROWSE's lists their place: rows
+# VP_ROWS + 1 .. VP_ROWS_MAX, shown only then (a control's also=: a second condition, panel_art adds it), and a picture
+# of its own (VP_ART "rows": BROWSE without the macro strip, every row's band).
 VP_TRI = 56
 VP_HEAD = 60                  # the header's height
 VP_ROWS = gen_params.PB_ROWS
+VP_ROWS_MAX = gen_params.PB_ROWS_MAX
+VP_MACROS_ON, VP_MACROS_OFF = "pb_macros:On", "pb_macros:Off"
 VP_COLS = {"s": (12, 286, "SOURCE"), "t": (308, 270, "TYPE"), "p": (588, 680, "PATCHES")}
 VP_ROW_Y, VP_ROW_P, VP_ROW_H = 114, 55, 51
 VP_BAR_W = 34                 # a column's scroll bar, right of its rows
@@ -482,23 +486,31 @@ VP_FIND = (704, 66, 260, 40)  # the search field
 VP_INFO_W = 206               # a patch row's source / type, at its right
 VP_MACRO_Y = 500              # the macro strip: from here to the bottom
 VP_REVERT = (868, 8, 150, 44)
-VP_OPTS = (628, 62, 640, 180)                 # the OPTIONS panel
-VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch")]
+VP_OPTS = (628, 62, 640, 236)                 # the OPTIONS panel
+VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch"),
+                ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
 VP_ART = {"head": [], "browse": [], "voice": [], "keys": []}
 VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", None: "vp_shown:On"}
 
 
-def vp_rows(x):
-    """the rows of column x: [(x, y, w, h)] (left of its scroll bar)"""
+def vp_rows(x, n=VP_ROWS_MAX):
+    """the first n rows of column x: [(x, y, w, h)] (left of its scroll bar)"""
     cx0, cw, _ = VP_COLS[x]
-    return [(cx0, VP_ROW_Y + r * VP_ROW_P, cw - VP_BAR_W - 4, VP_ROW_H) for r in range(VP_ROWS)]
+    return [(cx0, VP_ROW_Y + r * VP_ROW_P, cw - VP_BAR_W - 4, VP_ROW_H) for r in range(n)]
 
 
-def vp_bar(x):
-    """column x's scroll bar (x, y, w, h)"""
+def vp_bar(x, n=VP_ROWS):
+    """column x's scroll bar (x, y, w, h) along n rows"""
     cx0, cw, _ = VP_COLS[x]
-    return (cx0 + cw - VP_BAR_W, VP_ROW_Y, VP_BAR_W, (VP_ROWS - 1) * VP_ROW_P + VP_ROW_H)
+    return (cx0 + cw - VP_BAR_W, VP_ROW_Y, VP_BAR_W, (n - 1) * VP_ROW_P + VP_ROW_H)
+
+
+def vp_also(c, r):
+    """row r's (0-based) controls past VP_ROWS: only without the macros"""
+    if r >= VP_ROWS:
+        c["also"] = VP_MACROS_OFF
+    return c
 
 
 def vp_head(x):
@@ -538,13 +550,15 @@ def vp_corner(tab):
         vp(button(tab, "pb%s_dn" % x, cx0 + cw - 64, ty, 64, th, "DOWN", fs=22), "browse")
         for r, (rx, ry, rw, rh) in enumerate(vp_rows(x)):
             if x == "p":
-                vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - VP_INFO_W, rh, size=36, colour="ffffff"),
-                   "browse")
-                vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - VP_INFO_W, ry, VP_INFO_W, rh, size=26,
-                           colour="9a9a9a", align="right"), "browse")
-                vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"), "browse")
+                vp_also(vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - VP_INFO_W, rh, size=36,
+                                   colour="ffffff"), "browse"), r)
+                vp_also(vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - VP_INFO_W, ry, VP_INFO_W, rh, size=26,
+                                   colour="9a9a9a", align="right"), "browse"), r)
+                vp_also(vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"),
+                           "browse"), r)
             else:
-                vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=34, colour="e8e8e8"), "browse")
+                vp_also(vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=34, colour="e8e8e8"),
+                           "browse"), r)
     # the patches' title row: the search field (a tap: the keyboard), its X, the count
     fx, fy, fw, fh = VP_FIND
     vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"), "browse")
@@ -562,10 +576,11 @@ def vp_corner(tab):
     for view in ("browse", "voice"):
         for i in range(8):
             x0 = 12 + i * 157
+            also = {"also": VP_MACROS_ON} if view == "browse" else {}
             vp(readout(tab, "macro_%d_name" % (i + 1), x0 + 4, VP_MACRO_Y + 8, 149, 32, size=30, colour="ffffff",
-                       align="center"), view)
+                       align="center"), view).update(also)
             vp(knob(tab, "macro_%d" % (i + 1), x0 + 40, VP_MACRO_Y + 74, 60, "", value=True, value_side="right", vw=86,
-                    value_size=32, nofocus=view == "browse"), view)
+                    value_size=32, nofocus=view == "browse"), view).update(also)
     # VOICE: the scenes, play mode (as PATCH's VOICE frame)
     vp(seg(tab, "scene", [(32, 134, 120, 60), (160, 134, 120, 60)], fs=36), "voice")
     vp(knob(tab, "split_key", 368, 160, 64, "Split Point", fs=24, value_size=32), "voice")
@@ -586,13 +601,14 @@ def vp_corner(tab):
 
 # the pop-over's pictures (panel_art draws them under its controls)
 VP_ART["head"] += [("line", 0, VP_HEAD, W, 2, (0x4a, 0x4a, 0x4a))]
-for _v in ("browse", "voice"):
-    VP_ART[_v] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a))]
+VP_ART["voice"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a))]
 for _x, (_cx, _cw, _title) in VP_COLS.items():
     VP_ART["browse"].append(("text", _cx + 4, 72, 200, _title, 24, (0xcf, 0xcf, 0xcf), "left"))
-    for _r in vp_rows(_x):
-        VP_ART["browse"].append(("band",) + _r)
 VP_ART["browse"].append(("field",) + VP_FIND)
+# BROWSE without the macros (pb_macros Off): its own picture, every row's band and no macro strip
+VP_ART["rows"] = list(VP_ART["browse"]) + [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x)]
+VP_ART["browse"] = [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a))] + VP_ART["browse"] + \
+    [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x, VP_ROWS)]
 VP_ART["voice"] += [("frame", 12, 76, 424, 414, "SCENE"), ("frame", 452, 76, 816, 414, "PLAY"),
                     ("header", 32, 96, 248, "EDIT SCENE"), ("header", 32, 262, 388, "SCENE MODE"),
                     ("header", 472, 98, 776, "PLAY MODE")]

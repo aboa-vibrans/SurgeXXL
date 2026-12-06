@@ -7201,7 +7201,9 @@
     "4",
     "5",
     "6",
-    "7"
+    "7",
+    "8",
+    "9"
    ],
    "default": 0
   },
@@ -7297,7 +7299,9 @@
     "4",
     "5",
     "6",
-    "7"
+    "7",
+    "8",
+    "9"
    ],
    "default": 0
   },
@@ -7393,7 +7397,9 @@
     "4",
     "5",
     "6",
-    "7"
+    "7",
+    "8",
+    "9"
    ],
    "default": 0
   },
@@ -8082,6 +8088,181 @@
    "default": 0.0,
    "dynamic_display": true,
    "reset": false
+  },
+  {
+   "key": "pb_macros",
+   "name": "Browser Macros",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 1
+  },
+  {
+   "key": "pbs_8",
+   "name": "Browser Source 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbs_9",
+   "name": "Browser Source 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbs_tap_8",
+   "name": "Browser Source Tap 8",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbs_tap_9",
+   "name": "Browser Source Tap 9",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbt_8",
+   "name": "Browser Type 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbt_9",
+   "name": "Browser Type 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbt_tap_8",
+   "name": "Browser Type Tap 8",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbt_tap_9",
+   "name": "Browser Type Tap 9",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbp_8",
+   "name": "Browser Patch 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbp_9",
+   "name": "Browser Patch 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbp_tap_8",
+   "name": "Browser Patch Tap 8",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbp_tap_9",
+   "name": "Browser Patch Tap 9",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "pbp_kind_8",
+   "name": "Browser Row 8 Kind",
+   "options": [
+    "Plain",
+    "Title",
+    "Member",
+    "Last"
+   ],
+   "default": 0
+  },
+  {
+   "key": "pbp_head_8",
+   "name": "Browser Group 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbp_info_8",
+   "name": "Browser Patch Info 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbp_kind_9",
+   "name": "Browser Row 9 Kind",
+   "options": [
+    "Plain",
+    "Title",
+    "Member",
+    "Last"
+   ],
+   "default": 0
+  },
+  {
+   "key": "pbp_head_9",
+   "name": "Browser Group 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "pbp_info_9",
+   "name": "Browser Patch Info 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
   }
  ]
 }

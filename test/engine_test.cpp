@@ -12,6 +12,7 @@
 // type plays; wavetables (factory picture numbers, a user wavetable added and rescanned); SAVE writes a patch the
 // browser then lists; the state chunk restores a second instance exactly; LEARN routes a modulation; the OSC page's
 // waveform follows every oscillator type and its parameters, swept a few columns a block, quiet at rest.
+#include <fcntl.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,11 +22,13 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "audio_link.h"
 #include "param_ids.h"
+#include "filmstrip_purge.h"
 extern "C" {
 #include "engine.h"
 }
@@ -1110,6 +1113,28 @@ void testPopover(void *s) {
   touchRow(s, 'p', 1);
   CHECK(get(s, "pb_opts") == "0", "browser: a touch elsewhere closes OPTIONS");
   seti(s, "pb_group", 1);
+  // OPTIONS: no macro knobs, two rows more (rows 8 and 9, their taps and kinds); back on, rows 8 and 9 empty
+  setf(s, "pbp_bar", 0.9999);   // (a drag to the top)
+  std::string row8 = row(s, 'p', PB_ROWS + 1);
+  CHECK(row8.empty() && get(s, "pbp_kind_8") == "0", "browser: with the macros, no row 8 (%s)", row8.c_str());
+  seti(s, "pb_macros", 0);
+  int r9 = PB_ROWS + 1;                          // (a patch's row of the two: grouped, either can be a source's title)
+  if (kind(s, r9) == 1) ++r9;
+  CHECK(kind(s, 1) == 1 && (!row(s, 'p', PB_ROWS_MAX).empty() || !get(s, "pbp_head_9").empty()) &&
+        !row(s, 'p', r9).empty(), "browser: without the macros, rows 8 and 9 (%s, %s)", row(s, 'p', PB_ROWS + 1).c_str(),
+        row(s, 'p', PB_ROWS_MAX).c_str());
+  auto line = [&](int r) { return row(s, 'p', r) + "|" + get(s, ("pbp_head_" + std::to_string(r)).c_str()); };
+  std::set<std::string> page1;
+  for (int r = 1; r <= PB_ROWS_MAX; ++r) page1.insert(line(r));
+  tap(s, ("pbp_tap_" + std::to_string(r9)).c_str());
+  settle(s);
+  CHECK(get(s, "pbp_sel") == std::to_string(r9), "browser: a tap on row %d selects it (%s)", r9,
+        get(s, "pbp_sel").c_str());
+  tap(s, "pbp_dn");
+  CHECK(!page1.count(line(1)) && !page1.count(line(PB_ROWS_MAX)), "browser: DOWN a page of 9 rows (%s)",
+        line(1).c_str());
+  seti(s, "pb_macros", 1);
+  CHECK(row(s, 'p', PB_ROWS + 1).empty() && get(s, "pb_macros") == "1", "browser: the macros back, no row 8");
   // the search: the keyboard over BROWSE, the list following the typing (TYPE All: the four Clarinets)
   setf(s, "pbt_bar", 0.9999);   // (a drag to the top)
   touchRow(s, 't', 1);
@@ -1359,6 +1384,37 @@ void testWave(void *s) {
 }
 }  // namespace
 
+// Gen2's decoded skin images (src/filmstrip_purge.h): an earlier app's that no one holds go; the running app's (newer
+// than its start), one a process holds open and files of other names stay
+void testFilmstripPurge() {
+  char tmpl[] = "/tmp/sxxl_filmstrips_XXXXXX";
+  std::string dir = mkdtemp(tmpl);
+  auto make = [&](const char *name, time_t mtime) {
+    std::string p = dir + "/" + name;
+    FILE *f = fopen(p.c_str(), "w");
+    fputs("pixels", f);
+    fclose(f);
+    struct timespec ts[2] = {{mtime, 0}, {mtime, 0}};
+    utimensat(AT_FDCWD, p.c_str(), ts, 0);
+    return p;
+  };
+  time_t now = time(nullptr);
+  std::string old = make("temp_18eead785eea60b0.img", now - 3600), fresh = make("temp_18eead78264bbd04.img", now),
+              held = make("temp_18eead7800000001.img", now - 3600), other = make("other.img", now - 3600);
+  FILE *h = fopen(held.c_str(), "r");
+  sxxl::PurgeResult r = sxxl::purgeFilmstrips(dir, now - 60);
+  fclose(h);
+  bool gone = access(old.c_str(), F_OK) != 0, stay = !access(fresh.c_str(), F_OK) && !access(held.c_str(), F_OK) &&
+                                                      !access(other.c_str(), F_OK);
+  CHECK(r.deleted == 1 && r.bytes == 6 && r.kept == 2 && gone && stay, "filmstrips: deleted %d (%lld bytes), kept %d",
+        r.deleted, r.bytes, r.kept);
+  CHECK(sxxl::processStart() > now - 86400 * 365 && sxxl::processStart() <= now + 1, "filmstrips: the process's start");
+  for (const char *n : {"temp_18eead78264bbd04.img", "temp_18eead7800000001.img", "other.img"})
+    unlink((dir + "/" + n).c_str());
+  rmdir(dir.c_str());
+  printf("ok   Gen2 filmstrip leftovers: an earlier app's unused ones deleted, the running app's and held ones kept\n");
+}
+
 int main(int argc, char **argv) {
   if (argc < 2) {
     fprintf(stderr, "usage: engine_test <stage dir> [--patches all|N] [--fx] [--quick]\n");
@@ -1424,6 +1480,7 @@ int main(int argc, char **argv) {
   testPick(s);
   testModList(s);
   testPopover(s);
+  testFilmstripPurge();
   testState(s, data.c_str());
   testAudioIn(s);
   E->destroy(s);

@@ -398,6 +398,7 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 # search text). Per list x in s, t, p: pb<x>_<r> the row's text, pb<x>_sel the row lit as selected (None: none shown;
 # the engine's to report), pb<x>_up / pb<x>_dn a page of rows up / down. pb_pos: how many patches the list has.
 PB_ROWS = 7
+PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
 VP_VIEWS = ["Closed", "Browse", "Voice", "Keys"]
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
@@ -408,7 +409,7 @@ P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Pat
       trigger("vp_revert", "Patch Revert")]
 for x, name in zip(PB_LISTS, ("Source", "Type", "Patch")):
     P += [readout("pb%s_%d" % (x, r), "Browser %s %d" % (name, r)) for r in range(1, PB_ROWS + 1)]
-    P += [eng_opts("pb%s_sel" % x, "Browser %s Row" % name, ["None"] + [str(r) for r in range(1, PB_ROWS + 1)]),
+    P += [eng_opts("pb%s_sel" % x, "Browser %s Row" % name, ["None"] + [str(r) for r in range(1, PB_ROWS_MAX + 1)]),
           trigger("pb%s_up" % x, "Browser %s Up" % name), trigger("pb%s_dn" % x, "Browser %s Down" % name)]
 P += [readout("pb_pos", "Browser Position")]
 # The rows and the columns' titles are touch pads (panel_art: a film knob with nothing to see, over the row's text):
@@ -471,6 +472,15 @@ P += [eng_opts("kb_key", "Keyboard Key", ["None"] + KB_KEYS), readout("kb_text",
 # down to the bar's end, pb<x>_bar_end's (over it, display only) the track again from the thumb's bottom down
 P += [eng_num("pb%s_bar_end" % x, "Browser %s Scroll End" % name, 0.0, 1.0, 0.0, reset=False)
       for x, name in zip(PB_LISTS, ("Source", "Type", "Patch"))]
+# OPTIONS: pb_macros, the macro knobs under the pop-over (Off: the lists take their place, PB_ROWS_MAX rows each). The
+# rows past PB_ROWS, appended (params.lock): per list its rows' texts and taps, then the patch list's rows' kinds.
+P += [eng_opts("pb_macros", "Browser Macros", ["Off", "On"], 1)]
+for x, name in zip(PB_LISTS, ("Source", "Type", "Patch")):
+    P += [readout("pb%s_%d" % (x, r), "Browser %s %d" % (name, r)) for r in range(PB_ROWS + 1, PB_ROWS_MAX + 1)]
+    P += [trigger("pb%s_tap_%d" % (x, r), "Browser %s Tap %d" % (name, r)) for r in range(PB_ROWS + 1, PB_ROWS_MAX + 1)]
+for r in range(PB_ROWS + 1, PB_ROWS_MAX + 1):
+    P += [eng_opts("pbp_kind_%d" % r, "Browser Row %d Kind" % r, PB_KINDS),
+          readout("pbp_head_%d" % r, "Browser Group %d" % r), readout("pbp_info_%d" % r, "Browser Patch Info %d" % r)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
@@ -517,7 +527,8 @@ def main():
         f.write("// the MOD list's rows on the page\n#define ML_ROWS %d\n" % ML_ROWS)
         f.write("// pick mode's second rest (UNDO_REST): a trigger's; a list's and mod_pick's is their last option, \"Rest\"\n")
         f.write("#define UNDO_REST %gf\n" % UNDO_REST)
-        f.write("// the pop-over's browser: rows per list\n#define PB_ROWS %d\n" % PB_ROWS)
+        f.write("// the pop-over's browser: rows per list (with the macro knobs shown, without)\n#define PB_ROWS %d\n"
+                "#define PB_ROWS_MAX %d\n" % (PB_ROWS, PB_ROWS_MAX))
         f.write("// the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)\n"
                 "#define PB_BAR_FRAMES %d\n" % PB_BAR_FRAMES)
         f.write("// a pad's knob: rows of finger travel over pb_nav's whole range\n#define PB_DRAG_ROWS %d\n" % PB_DRAG_ROWS)

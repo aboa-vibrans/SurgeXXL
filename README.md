@@ -98,12 +98,12 @@ triangle again, or **CLOSE**, closes it. It stays open when you go to another pa
   - Each patch row shows its source and type where the lists don't (with SOURCE All and TYPE All: "A.Liv, Winds"), so
     four patches called "Clarinet" can be told apart. With SOURCE All and a TYPE, or with a search, the patches are
     grouped by source, each source in a box under its name and number of patches.
-  - **OPTIONS**: *Group the patches by source*, *Source and type on each patch*. They are kept for every instance in
-    `/sdcard/SurgeXXL/browser.conf`.
+  - **OPTIONS**: *Group the patches by source*, *Source and type on each patch*, *Macro knobs under the lists* (off:
+    9 rows in each list instead of 7). They are kept for every instance in `/sdcard/SurgeXXL/browser.conf`.
 - **VOICE**: the edited scene (A / B), Scene Mode, Split Point, Play Mode, Poly Limit, Portamento, Bend Up / Down,
   Volume and PANIC.
 
-Both have the patch's 8 macros along the bottom. The page's Q-Links stay the page's while the pop-over is open (MPC
+Both have the patch's 8 macros along the bottom (BROWSE's can be turned off in OPTIONS). The page's Q-Links stay the page's while the pop-over is open (MPC
 fixes them per page); the PATCH page has the same controls on its Q-Links.
 
 ## Modulation from a page

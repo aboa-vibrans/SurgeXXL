@@ -728,7 +728,26 @@
 #define P_PBS_BAR_END 725
 #define P_PBT_BAR_END 726
 #define P_PBP_BAR_END 727
-#define P_COUNT 728
+#define P_PB_MACROS 728
+#define P_PBS_8 729
+#define P_PBS_9 730
+#define P_PBS_TAP_8 731
+#define P_PBS_TAP_9 732
+#define P_PBT_8 733
+#define P_PBT_9 734
+#define P_PBT_TAP_8 735
+#define P_PBT_TAP_9 736
+#define P_PBP_8 737
+#define P_PBP_9 738
+#define P_PBP_TAP_8 739
+#define P_PBP_TAP_9 740
+#define P_PBP_KIND_8 741
+#define P_PBP_HEAD_8 742
+#define P_PBP_INFO_8 743
+#define P_PBP_KIND_9 744
+#define P_PBP_HEAD_9 745
+#define P_PBP_INFO_9 746
+#define P_COUNT 747
 // the modulation targets (MOD_TARGETS, mod_pick's options 1..): their marks mm_<key> are in the same order
 #define MOD_TARGET_COUNT 73
 #define P_MM_FIRST P_MM_OSC_P1
@@ -740,8 +759,9 @@
 #define ML_ROWS 7
 // pick mode's second rest (UNDO_REST): a trigger's; a list's and mod_pick's is their last option, "Rest"
 #define UNDO_REST 0.25f
-// the pop-over's browser: rows per list
+// the pop-over's browser: rows per list (with the macro knobs shown, without)
 #define PB_ROWS 7
+#define PB_ROWS_MAX 9
 // the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)
 #define PB_BAR_FRAMES 32
 // a pad's knob: rows of finger travel over pb_nav's whole range

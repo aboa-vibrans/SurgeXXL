@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **Less RAM on Gen2 MPCs (MPC OS 3.x: Live III, XL, One / Key G2), and the leftovers of earlier MPC sessions
+  cleaned up.** Gen2 MPC decodes every image of a plugin's skin into a RAM disk (`/var/volatile/tmp/filmstrips`, one
+  raw file per PNG, 3 or 4 bytes a pixel) at each load and never deletes those files; those of an MPC app that has since
+  been restarted stay until a reboot (measured on a virtual MPC Live III, MPC OS 3.10.1, 2026-12-06; Gen1, the Force,
+  keeps no such files). Two changes:
+  - *The skin's images are shared.* Three quarters of what MPC decoded for SurgeXXL were pixel-identical copies under
+    different file names (each control's filmstrip cut from its own page's background, the pop-over's controls on every
+    page, the same switch on several pages). `panel_art` now writes each distinct image once and points every use at
+    it: 1047 images instead of 3446, 111 MB decoded instead of 422 MB, the skin folder 26 MB.
+  - *The plugin deletes what earlier MPC sessions left.* On loading in MPC on a 64-bit device, a background thread
+    deletes the `temp_*.img` files in that folder that are older than the running MPC process and that no process has
+    open or mapped (the files of the app that is running are kept; `src/filmstrip_purge.h`, the same rule as
+    lichthaus/mpc-vst-mem-purge). `surgexxl.log` says how much it freed. Unlike mem-purge, it doesn't raise MPC's
+    memory limit (which MPC sets from the free RAM at its start); it only frees the RAM disk for the next start.
 - **The patch browser reworked after its first uses on devices (Force and MPC Live III)**.
   - *The data wheel's column is framed.* The rows and the column titles are touch pads that all give the wheel the same
     parameter (`pb_nav`), and the engine steps the column touched last: SOURCE, TYPE or PATCHES has an orange frame
@@ -34,8 +48,10 @@
     `kb_info`, `kb_shift`). The list follows the typing ("13 patches found"): every word typed must be in the patch's
     name, upper or lower case alike, within the selected source and type. X clears it. The keyboard is written to be
     used again for SAVE AS and the patch's name and notes.
-  - *OPTIONS* in the header opens a panel with *Group the patches by source* and *Source and type on each patch* (both
-    on at first), kept for every instance in the user folder's `browser.conf`.
+  - *OPTIONS* in the header opens a panel with *Group the patches by source*, *Source and type on each patch* and
+    *Macro knobs under the lists* (all on at first), kept for every instance in the user folder's `browser.conf`.
+    Without the macro knobs each list shows 9 rows instead of 7 (`pb_macros`; rows 8 and 9 are new parameters at the
+    end of the list, `pb<x>_8/9`, `pb<x>_tap_8/9`, `pbp_kind/head/info_8/9`; `pb<x>_sel` has options up to 9).
   - The chosen TYPE stays chosen while SOURCE changes, wherever the source has it (stepping SOURCE with the wheel
     through a source without Leads lost Leads). The patch count beside the search is the number of patches ("131").
   - New parameters (appended): `pb_nav`, `pb_push`, `pb_focus`, per column `pb<x>_tap_1`..`7`, `pb<x>_head`,
