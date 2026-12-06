@@ -1,6 +1,35 @@
 # Changelog
 
 ## Unreleased
+- **A wavetable browser on the OSC page.** BROWSE WAVETABLES (in place of `<` `>`, `< FOLDER`, `FOLDER >` and
+  RESCAN, which stay parameters) opens the pop-over's new view Tables over the OSC page, for the selected oscillator:
+  SOURCE (All, Factory, User, the third-party authors), FOLDER (All and the source's folders) and the TABLES, seven
+  rows each, with everything the patch browser has (touch, data wheel and its frame, drag and glide, scroll bars,
+  UP / DOWN, the search with the keyboard, grouping by source, the source and folder on each row, OPTIONS, REVERT). A
+  table selected loads into the oscillator once the selection rests (an oscillator of a type that plays no table
+  becomes a Wavetable one); otherwise the list lights the oscillator's own table, so it follows OSC 1 / 2 / 3 (in the
+  header) and a patch load. Right of the lists, the table's name, folder and live waveform; along the bottom, the
+  oscillator's seven parameters (named for its type, `osc_pname_<n>`) and Pitch as knobs: the OSC page's first eight
+  Q-Links, so a Q-Link turned while browsing changes the waveform shown. RESCAN is in its header. The triangle in the
+  corner shows the VOICE / PATCH pop-over (also on another page, where the wavetable browser isn't drawn); CLOSE
+  closes it.
+  - *The data wheel on the OSC page.* The wavetable's name and folder are touch pads (`wt_tap`, `wt_cat_tap` on
+    `wt_nav`, with MPC's focus ring): after a touch the wheel (and +/-) steps one table or one folder, a drag steps one
+    every 40 px (`WT_DRAG_STEPS`, `WT_DRAG_PX`), and a push of the wheel (`wt_push`) opens the browser. Only while the
+    oscillator plays a table (its name and folder are shown).
+  - *One browser, two catalogs.* The engine's browser state is now per catalog (`Cat`: patches, wavetables), and the
+    Tables view places the patch browser's own parameters (rows, pads, scroll bars, `pb_nav`, the search) again on the
+    OSC page, so a list, a drag or a search works the same in both. `tools/panel.py` `wb_view()` lays it out,
+    `tools/panel_art.py` `list_parts()` makes either view's pads, frames and boxes; a control placed twice now gets
+    its own definition per view (`sx_wb_...`), and a key that is a slider on the page and a knob in the pop-over is
+    matched by kind (the strip's knobs had taken the page's sliders' places).
+  - REVERT keeps the oscillator, LFO and FX slot shown (it had put back the ones selected when the sound was kept).
+  - New parameters (appended): `wt_browse`, `wt_nav`, `wt_tap`, `wt_cat_tap`, `wt_push`, `osc_pname_1`..`7`.
+    Changed (not released yet): `vp_view` has Tables, `vp_shown` is the patch pop-over's (Off over the wavetable
+    browser). `tools/screenshots.py tables` renders `docs/img/wavetables.png`.
+  - To check on a device: that the name and folder pads show MPC's focus ring and that the wheel and +/- step them; a
+    push of the wheel on them; a drag on the name; the Q-Links turning the strip's knobs while the browser is open; the
+    browser's lists as BROWSE's (a drag, the wheel's frame).
 - **Less RAM on Gen2 MPCs (MPC OS 3.x: Live III, XL, One / Key G2), and the leftovers of earlier MPC sessions
   cleaned up.** Gen2 MPC decodes every image of a plugin's skin into a RAM disk (`/var/volatile/tmp/filmstrips`, one
   raw file per PNG, 3 or 4 bytes a pixel) at each load and never deletes those files; those of an MPC app that has since

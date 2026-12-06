@@ -7096,7 +7096,8 @@
     "Closed",
     "Browse",
     "Voice",
-    "Keys"
+    "Keys",
+    "Tables"
    ],
    "default": 0
   },
@@ -8258,6 +8259,114 @@
   {
    "key": "pbp_info_9",
    "name": "Browser Patch Info 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "wt_browse",
+   "name": "Wavetable Browser",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "wt_nav",
+   "name": "Wavetable Wheel",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.5,
+   "dynamic_display": true,
+   "reset": false
+  },
+  {
+   "key": "wt_tap",
+   "name": "Wavetable Name Touch",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "wt_cat_tap",
+   "name": "Wavetable Folder Touch",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "wt_push",
+   "name": "Wavetable Push",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "osc_pname_1",
+   "name": "Osc Param 1 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_2",
+   "name": "Osc Param 2 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_3",
+   "name": "Osc Param 3 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_4",
+   "name": "Osc Param 4 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_5",
+   "name": "Osc Param 5 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_6",
+   "name": "Osc Param 6 Name",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "osc_pname_7",
+   "name": "Osc Param 7 Name",
    "min": 0.0,
    "max": 1.0,
    "default": 0.0,

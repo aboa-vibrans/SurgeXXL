@@ -938,7 +938,7 @@ def pop_overs(sk, t, c, cs, vrects):
     import gen_params
     w = c["w"]
     tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith("shReadout"))
-    by = {o["key"]: o for o in cs}
+    by = {o["key"]: o for o in cs if not o.get("vp")}      # (the page's control, not its copy in the pop-over)
     n, pidx = len(gen_params.POP_KEYS) + 1, sk.index[c["key"]]
     comps = []
     for key in c["keys"]:
@@ -1027,7 +1027,7 @@ def vp_pictures(sk):
         return sk.vp
     sk.vp = {}
     page0 = PAGE[0]
-    for view in ("browse", "rows", "voice", "keys"):
+    for view in ("browse", "rows", "voice", "keys", "tables"):
         PAGE[0] = "pop-over " + view
         img = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -1164,64 +1164,67 @@ def opts_image(w, h):
     return down_a(big, w, h)
 
 
-def vp_pads(sk):
-    """(under, over, opts): the browser's components made by panel_art, the same on every page (see above)"""
-    if getattr(sk, "vp_parts", None):
-        return sk.vp_parts
+def list_parts(sk, view):
+    """(under, over): a browser's components made by panel_art (see above) for BROWSE (view "browse", the same on every
+    page) or the wavetable browser ("tables", the OSC page's, panel.wb_view): the same parameters in that view's
+    columns, each part shown only in its view"""
     nviews = len(gen_params.VP_VIEWS)
-    browse_h = "IndexedEnabling/%d/%d/Parameter %d" % (gen_params.VP_VIEWS.index("Browse"), nviews, sk.index["vp_view"])
+    view_h = ["IndexedEnabling/%d/%d/Parameter %d" % (gen_params.VP_VIEWS.index(view.title()), nviews,
+                                                      sk.index["vp_view"])]
 
     def shown(key, state, n):
-        return ["IndexedEnabling/%d/%d/Parameter %d" % (state, n, sk.index[key])]
+        return ["IndexedEnabling/%d/%d/Parameter %d" % (state, n, sk.index[key])] + view_h
 
-    # OPTIONS' macro knobs: on, VP_ROWS rows; off, VP_ROWS_MAX (the rows past VP_ROWS, the longer bars and frames)
-    macros = {True: shown("pb_macros", 1, 2), False: shown("pb_macros", 0, 2)}
+    if view == "browse":
+        cols, head_w, find, rows, pfx = panel.VP_COLS, panel.VP_HEAD_W, panel.VP_FIND, panel.VP_ROWS_MAX, "sx_vp"
+        # OPTIONS' macro knobs: on, VP_ROWS rows; off, VP_ROWS_MAX (the rows past VP_ROWS, the longer bars and frames)
+        macros = {True: shown("pb_macros", 1, 2)[:1], False: shown("pb_macros", 0, 2)[:1]}
+        variants = ((True, panel.VP_ROWS), (False, panel.VP_ROWS_MAX))
+    else:
+        cols, head_w, find, rows, pfx = panel.WB_COLS, panel.WB_HEAD_W, panel.WB_FIND, panel.WB_ROWS, "sx_wb"
+        macros = {True: []}                       # (its knobs are always there)
+        variants = ((True, panel.WB_ROWS),)
 
     def rowh(r):
         return macros[False] if r >= panel.VP_ROWS else []
 
     under, over = [], []
-    rows = panel.VP_ROWS_MAX
     kinds = len(gen_params.PB_KINDS)
-    # the patch rows' boxes, then every row's selection frame
-    rx, ry, rw, rh = panel.vp_rows("p")[0]
+    # the item rows' boxes, then every row's selection frame
+    rx, ry, rw, rh = panel.vp_rows("p", rows, cols)[0]
     for k, img in enumerate(group_images(rw, rh, panel.VP_ROW_P), 1):
-        name = sk.save(img, "sx_vp_group_%d.png" % k)
-        for r, (x, y, w, h) in enumerate(panel.vp_rows("p")):
+        name = sk.save(img, "%s_group_%d.png" % (pfx, k))
+        for r, (x, y, w, h) in enumerate(panel.vp_rows("p", rows, cols)):
             under.append(image_comp(name, x, y, img.size[0], img.size[1],
                                     shown("pbp_kind_%d" % (r + 1), k, kinds) + rowh(r)))
     for x in gen_params.PB_LISTS:
-        for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x)):
+        for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x, rows, cols)):
             name = sk.save(select_images(bw, bh)[1], "sx_vp_sel_%dx%d.png" % (bw, bh))
-            under.append(image_comp(name, bx, by, bw, bh, shown("pb%s_sel" % x, r + 1, rows + 1) + rowh(r)))
+            under.append(image_comp(name, bx, by, bw, bh, shown("pb%s_sel" % x, r + 1, panel.VP_ROWS_MAX + 1) + rowh(r)))
     # the frame round the column with the wheel
     nf = len(gen_params.PB_FOCUS)
     for i, x in enumerate(gen_params.PB_LISTS, 1):
-        cx0, cw, _ = panel.VP_COLS[x]
-        for on, bottom in ((True, panel.VP_MACRO_Y - 2), (False, panel.H)):
+        cx0, cw, _ = cols[x]
+        for on, _n in variants:
+            bottom = panel.VP_MACRO_Y - 2 if on else panel.H
             fx, fy, fw, fh = cx0 - 5, panel.VP_HEAD + 2, cw + 10, bottom - panel.VP_HEAD - 3
             big = Image.new("RGBA", (fw * SS, fh * SS), (0, 0, 0, 0))
             ImageDraw.Draw(big).rounded_rectangle((SS, SS, fw * SS - SS - 1, fh * SS - SS - 1), radius=7 * SS,
                                                   outline=ORANGE, width=3 * SS)
-            name = "sx_vp_focus_%s%s.png" % (x, "" if on else "_rows")
+            name = "%s_focus_%s%s.png" % (pfx, x, "" if on else "_rows")
             under.append(image_comp(sk.save(down_a(big, fw, fh), name), fx, fy, fw, fh,
                                     shown("pb_focus", i, nf) + macros[on]))
     # the search field's placeholder
-    fx, fy, fw, fh = panel.VP_FIND
+    fx, fy, fw, fh = find
     big = Image.new("RGBA", ((fw - 44) * SS, fh * SS), (0, 0, 0, 0))
-    PAGE[0] = "pop-over browse"
+    PAGE[0] = "pop-over " + view
     text_at(ImageDraw.Draw(big), 6, fh / 2 - 26 * 0.65, fw - 60, "SEARCH", 26, (0x8a, 0x8a, 0x8a), "left", kind="text")
-    under.append(image_comp(sk.save(down_a(big, fw - 44, fh), "sx_vp_find_empty.png"), fx + 40, fy, fw - 44, fh,
+    under.append(image_comp(sk.save(down_a(big, fw - 44, fh), "%s_find_empty.png" % pfx), fx + 40, fy, fw - 44, fh,
                             shown("pb_find_state", 1, 3)))
-    # SHIFT as it stands
-    kr = panel.vp_keys()[gen_params.KB_KEYS.index("SHIFT")]
-    for k, img in enumerate(kb_shift_images(kr[2], kr[3]), 1):
-        under.append(image_comp(sk.save(img, "sx_vp_shift_%d.png" % k), kr[0], kr[1], kr[2], kr[3],
-                                shown("kb_shift", k, 4)))
     # the pads: each row's and each title's
     push = sk.index["pb_push"]
     for x in gen_params.PB_LISTS:
-        for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x) + [panel.vp_head(x)]):
+        for r, (bx, by, bw, bh) in enumerate(panel.vp_rows(x, rows, cols) + [panel.vp_head(x, cols, head_w)]):
             dk = "sx_vp_pad_%dx%d" % (bw, bh)
             if dk not in sk.defs:
                 d = film_def(sk, dk, [Image.new("RGBA", (bw, bh), (0, 0, 0, 1))] * 2, bw, bh,
@@ -1232,28 +1235,71 @@ def vp_pads(sk):
                 sub_bounds(find_sub(d, "Knob"), 0, -(kh - bh) // 2, bw, kh)
             tap = "pb%s_tap_%d" % (x, r + 1) if r < rows else "pb%s_head" % x
             c = placed_comp(dk, "Browser pad %s" % tap, bx, by, bw, bh, data=sk.index["pb_nav"],
-                            handles=[browse_h] + (rowh(r) if r < rows else []))
+                            handles=view_h + (rowh(r) if r < rows else []))
             c["handle remapping"]["map"] += [{"key": "Tap", "value": "Parameter %d" % sk.index[tap]},
                                             {"key": "Push", "value": "Parameter %d" % push}]
             over.append(c)
         # the scroll bar: the thumb's end (display only), the thumb's top over it (dragged); with the macros or not
-        for on, n in ((True, panel.VP_ROWS), (False, panel.VP_ROWS_MAX)):
-            bx, by, bw, bh = panel.vp_bar(x, n)
+        for on, n in variants:
+            bx, by, bw, bh = panel.vp_bar(x, n, cols)
             dk = "sx_vp_bar_%dx%d" % (bw, bh)
             if dk not in sk.defs:
                 top, end = bar_frames(bw, bh)
                 film_def(sk, dk, top, bw, bh, [], focus=False)
                 film_def(sk, dk + "_end", end, bw, bh, [], focus=False)["value"]["ignoreMousePresses"] = True
             over.append(placed_comp(dk + "_end", "Browser scroll bar end %s" % x, bx, by, bw, bh,
-                                    data=sk.index["pb%s_bar_end" % x], handles=[browse_h] + macros[on]))
+                                    data=sk.index["pb%s_bar_end" % x], handles=view_h + macros[on]))
             over.append(placed_comp(dk, "Browser scroll bar %s" % x, bx, by, bw, bh, data=sk.index["pb%s_bar" % x],
-                                    handles=[browse_h] + macros[on]))
+                                    handles=view_h + macros[on]))
+    return under, over
+
+
+def vp_pads(sk):
+    """(under, over, opts): BROWSE's components made by panel_art (list_parts), the keyboard's SHIFT and the OPTIONS
+    panel (BROWSE's and the wavetable browser's), the same on every page"""
+    if getattr(sk, "vp_parts", None):
+        return sk.vp_parts
+    under, over = list_parts(sk, "browse")
+    # SHIFT as it stands
+    kr = panel.vp_keys()[gen_params.KB_KEYS.index("SHIFT")]
+    for k, img in enumerate(kb_shift_images(kr[2], kr[3]), 1):
+        under.append(image_comp(sk.save(img, "sx_vp_shift_%d.png" % k), kr[0], kr[1], kr[2], kr[3],
+                                ["IndexedEnabling/%d/4/Parameter %d" % (k, sk.index["kb_shift"])]))
     # OPTIONS
     ox, oy, ow, oh = panel.VP_OPTS
     picture_def(sk, "sx_vp_opts", sk.save(opts_image(ow, oh), "sx_vp_opts.png"), ow, oh, touch=True)
-    opts = [placed_comp("sx_vp_opts", "Browser options", ox, oy, ow, oh, handles=shown("pb_opts", 1, 2))]
+    opts = [placed_comp("sx_vp_opts", "Browser options", ox, oy, ow, oh,
+                        handles=["IndexedEnabling/1/2/Parameter %d" % sk.index["pb_opts"]])]
     sk.vp_parts = (under, over, opts)
     return sk.vp_parts
+
+
+def wb_pads(sk):
+    """(under, over): the wavetable browser's lists' components (list_parts), the OSC page's"""
+    if not getattr(sk, "wb_parts", None):
+        sk.wb_parts = list_parts(sk, "tables")
+    return sk.wb_parts
+
+
+def pad_def(sk, dk, w, h, kh, ring):
+    """a touch pad: a film knob with nothing to see, kh px tall (its drag's scale) and centred on the pad, the
+    framework's focus ring round the pad (shown: ring); its touch sets Tap, a push of the wheel Push"""
+    tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith("shKnob"))
+    m = FOCUS_MARGIN
+    film = copy.deepcopy(find_sub(tmpl, "Knob"))
+    img = [Image.new("RGBA", (w, h), (0, 0, 0, 1))] * 2
+    film["componentData"]["data"].update({"filmStrip": sk.save(strip(img, alpha=True), dk + ".png"), "numFrames": 2,
+                                          "dragOrientation": "Vertical"})
+    sub_bounds(film, m, m - (kh - h) // 2, w, kh)
+    foc = copy.deepcopy(find_sub(tmpl, "Focus"))
+    focus_ring(foc, 0, 0, w + 2 * m, h + 2 * m)
+    if not ring:
+        foc["componentData"]["data"]["outlineColour"] = "00000000"
+    d = sk.add_def(dk, [foc, film], tmpl)
+    d["value"]["actions"] = [act("Mouse Down", "Toggle Switch", "Tap"), act("Enter Pressed", "Toggle Switch", "Push")]
+    d["value"]["ignoreMousePresses"] = False
+    sk.wheel.add(dk)
+    return d
 
 
 def build_page(sk, t):
@@ -1310,12 +1356,15 @@ def build_page(sk, t):
         placed.setdefault(c["key"], []).append((c, entry))
 
     def pfx(c):
-        """a definition's and image's name: the page's own, or the pop-over's (the same on every page, made once)"""
-        return "sx_vp" if c.get("vp") else "sx_%d" % t
+        """a definition's and image's name: the page's own, or the pop-over's (the same on every page, made once; the
+        wavetable browser's own, as its copies of BROWSE's and the page's controls have other sizes)"""
+        return ("sx_wb" if c.get("view") == "tables" else "sx_vp") if c.get("vp") else "sx_%d" % t
     wheel = sk.wheel          # the definitions that take the data wheel (FOCUS_RING): the film controls, option fields
     pics = []          # Image components added to every sub-page: (image, x, y, w, h, handles)
     pics_after = []    # components added to every sub-page as they are (the live waveform's columns)
     on_top = []        # components added last to every sub-page, over everything (the value pop-overs)
+    page_pads = []     # the page's touch pads (the OSC page's wavetable name and folder), over its controls
+    vp_waves = []      # the wavetable browser's live waveform, over its picture
     vrects = {}        # key -> its value text's box (page px)
 
     def centre_x(o):
@@ -1484,25 +1533,41 @@ def build_page(sk, t):
             on = button_image(c["w"], c["h"], c["text"], c["fs"], fill_on, ink_on)
             put(c, ("trig", (sk.save(off, "%s_%s_off.png" % (pfx(c), c["key"])),
                              sk.save(on, "%s_%s_on.png" % (pfx(c), c["key"]))), (c["x"], c["y"], c["w"], c["h"])))
+        elif k == "pad":                    # the OSC page's wavetable name and folder: its ring shows the wheel's
+            kh = gen_params.WT_DRAG_STEPS * gen_params.WT_DRAG_PX
+            dk = "sx_%d_pad_%dx%d" % (t, c["w"], c["h"])
+            if dk not in sk.defs:
+                pad_def(sk, dk, c["w"], c["h"], kh, ring=True)
+            m = FOCUS_MARGIN
+            pc = placed_comp(dk, "Pad %s" % c["tap"], c["x"] - m, c["y"] - m, c["w"] + 2 * m, c["h"] + 2 * m,
+                             data=sk.index[c["key"]])
+            pc["handle remapping"]["map"] += [{"key": "Tap", "value": "Parameter %d" % sk.index[c["tap"]]},
+                                             {"key": "Push", "value": "Parameter %d" % sk.index[c["push"]]}]
+            page_pads.append(pc)
         elif k == "wave":
             levels = int(p["max"]) + 1
             imgs = wave_strips(c["col_w"], c["h"], levels)
             tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith(("shKnob", "shSlider")))
             wdefs = []
             for part, img in zip(("top", "bot"), imgs):
-                name = sk.save(img, "sx_wave_%d_%s.png" % (t, part))
+                name = sk.save(img, "sx_wave_%s_%s.png" % (pfx(c)[3:], part))
                 film = copy.deepcopy(find_sub(tmpl, "Knob"))
                 film["componentData"]["data"].update({"filmStrip": name, "numFrames": levels,
                                                       "dragOrientation": "Vertical"})
                 sub_bounds(film, 0, 0, c["col_w"], c["h"])
-                wdef = sk.add_def("sx_%d_wave_%s" % (t, part), [film], tmpl)
+                wdef = sk.add_def("%s_wave_%s" % (pfx(c), part), [film], tmpl)
                 wdef["value"]["actions"] = []          # display only: a touch does nothing
                 wdef["value"]["ignoreMousePresses"] = True
                 wdefs.append(wdef["key"])
             first = {"top": sk.index["wf_1"], "bot": sk.index["wb_1"]}
+            # the pop-over's (the wavetable browser's): over its picture, shown with it; the page's: always
+            dest = vp_waves if c.get("vp") else pics_after
+            hnds = ["IndexedEnabling/%d/%d/Parameter %d" % (gen_params.VP_VIEWS.index(c["view"].title()),
+                                                            len(gen_params.VP_VIEWS), sk.index["vp_view"])] \
+                if c.get("vp") else []
             for i in range(c["cols"]):
                 for part, dk in zip(("top", "bot"), wdefs):     # the bottom strip over the top one
-                    pics_after.append({"version": 2, "componentData": {"version": 1, "name": "Wave %s %d" % (part, i + 1),
+                    dest.append({"version": 2, "componentData": {"version": 1, "name": "Wave %s %d" % (part, i + 1),
                                                                        "type": dk,
                                                                        "data": {"version": 1, "handleName": "Data"}},
                                        "handle remapping": {"version": 1, "map": [
@@ -1511,7 +1576,7 @@ def build_page(sk, t):
                                                   "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
                                                   "boundsType": "Absolute",
                                                   "bounds": bstr(c["x"] + i * c["col_w"], c["y"], c["col_w"], c["h"]),
-                                                  "additionalInvalidatingHandles": []}})
+                                                  "additionalInvalidatingHandles": list(hnds)}})
         elif k == "pop":
             on_top += pop_overs(sk, t, c, cs, vrects)
         elif k == "modbar":
@@ -1573,6 +1638,9 @@ def build_page(sk, t):
     vp_hnds = tuple("Parameter %d" % sk.index[k] for k in ("vp_view", "vp_shown", "vp_back", "pb_find_state"))
     opts_hnd = "Parameter %d" % sk.index["pb_opts"]
     vp_under, vp_over, vp_opts = vp_pads(sk)
+    if any(c.get("view") == "tables" for c in cs):     # the wavetable browser (the OSC page's)
+        wb_under, wb_over = wb_pads(sk)
+        vp_under, vp_over = vp_under + wb_under, vp_over + wb_over
     lrects = mod_list_rects() if grids else None
     # the pop-over's pictures, over the page and pick mode's bar, under its controls; they take every other touch
     nviews = len(gen_params.VP_VIEWS)
@@ -1584,14 +1652,18 @@ def build_page(sk, t):
                                 sk.index["vp_view"])] +
                             (["IndexedEnabling/%d/2/Parameter %d" % (v == "browse", pbm)] if v in ("browse", "rows")
                              else []))
-                for v in ("browse", "rows", "voice", "keys")]
+                for v in ("browse", "rows", "voice", "keys") + (("tables",) if any(c.get("view") == "tables" for c in cs)
+                                                                else ())]
 
     def placement(key, child, occ):
         """the placement of key this child of the framework's is: a key on the page and in the pop-over has a child (a
         button per option) for each, in layout order (the page's controls first), so the n-th of its kind is the n-th"""
-        cands = placed[key]
         ct = child["componentData"]["type"]
         kind = ("seg", ct.rsplit("_", 1)[1]) if ct.startswith("shSeg_") else ct[:6]
+        # (a key can be a slider on the page and a knob in the pop-over: the framework's child is the one of its type)
+        same = {"shKnob": ("knob",), "shSlid": ("slider", "fader", "hslider")}.get(kind)
+        cands = [pc for pc in placed[key] if pc[0]["kind"] in same] if same else placed[key]
+        cands = cands or placed[key]
         n = occ.get((key, kind), 0)
         occ[(key, kind)] = n + 1
         return cands[min(n, len(cands) - 1)]
@@ -1759,10 +1831,10 @@ def build_page(sk, t):
             return 1 if any(h.endswith(bar_hnds) for h in hs) else 0
         rest = out[1:]
         tab_def["value"]["componentsData"] = (out[:1] + pic_comps + [c for c in rest if tier(c) == 0] +
-                                              copy.deepcopy(marks + plates + veils + on_top + bar) +
+                                              copy.deepcopy(page_pads + marks + plates + veils + on_top + bar) +
                                               [c for c in rest if tier(c) == 1] + copy.deepcopy(ask) +
                                               [c for c in rest if tier(c) == 2] + copy.deepcopy(vp_comps) +
-                                              copy.deepcopy(vp_under) + [c for c in rest if tier(c) == 4] +
+                                              copy.deepcopy(vp_waves + vp_under) + [c for c in rest if tier(c) == 4] +
                                               copy.deepcopy(vp_over + vp_opts) + [c for c in rest if tier(c) == 6] +
                                               [c for c in rest if tier(c) == 3] +
                                               copy.deepcopy(src_cells) + [c for c in rest if tier(c) == 5])

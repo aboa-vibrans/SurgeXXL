@@ -747,7 +747,19 @@
 #define P_PBP_KIND_9 744
 #define P_PBP_HEAD_9 745
 #define P_PBP_INFO_9 746
-#define P_COUNT 747
+#define P_WT_BROWSE 747
+#define P_WT_NAV 748
+#define P_WT_TAP 749
+#define P_WT_CAT_TAP 750
+#define P_WT_PUSH 751
+#define P_OSC_PNAME_1 752
+#define P_OSC_PNAME_2 753
+#define P_OSC_PNAME_3 754
+#define P_OSC_PNAME_4 755
+#define P_OSC_PNAME_5 756
+#define P_OSC_PNAME_6 757
+#define P_OSC_PNAME_7 758
+#define P_COUNT 759
 // the modulation targets (MOD_TARGETS, mod_pick's options 1..): their marks mm_<key> are in the same order
 #define MOD_TARGET_COUNT 73
 #define P_MM_FIRST P_MM_OSC_P1
@@ -766,6 +778,8 @@
 #define PB_BAR_FRAMES 32
 // a pad's knob: rows of finger travel over pb_nav's whole range
 #define PB_DRAG_ROWS 20
+// the OSC page's wavetable name and folder pads: wt_nav's whole range is this many steps of a drag
+#define WT_DRAG_STEPS 20
 // the on-screen keyboard's keys (kb_key's options 1..)
 #define KB_KEYS {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "DEL", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "-", "A", "S", "D", "F", "G", "H", "J", "K", "L", "'", "&", "SHIFT", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "_", "CLEAR", "SPACE", "DONE"}
 #define KB_KEY_COUNT 47

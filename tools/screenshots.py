@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The README's pictures, rendered from the plugin itself: no Force needed, so they follow every change to the pages.
 
-    python3 tools/screenshots.py [all|osc|pages|popover|browse|anim|mod|check]... [--out DIR] [--keep] [--rebuild]
+    python3 tools/screenshots.py [all|osc|pages|popover|browse|tables|anim|mod|check]... [--out DIR] [--keep] [--rebuild]
                                                                                                     [--patch NAME]
                                                                                      (after ./build.sh --skin-only)
 
@@ -17,6 +17,8 @@ around the plugin (the track and plugin bar above, the page tabs below) come fro
   popover docs/img/popover.png: the VOICE / PATCH pop-over's BROWSE and VOICE over the OSC page (half size)
   browse  docs/img/popover.gif: the pop-over used step by step, as mod's: opened from the OSC page, a type and a patch
           picked, the data wheel stepping through the patches, REVERT, VOICE, CLOSE
+  tables  docs/img/wavetables.png: the OSC page's wavetable browser (BROWSE WAVETABLES): opened on a Wavetable
+          oscillator's table, then a third-party author's folder and a table picked and Morph turned (half size)
   anim    docs/img/waveform.gif: the OSC page while its controls turn, the live waveform redrawn as on the device
   mod     docs/img/mod-pick.gif and mod-edit.gif: the MOD corner used step by step (a tap marker where the finger goes,
           the step under the page): routing LFO 1 from the OSC page; editing and clearing routings on FILTER
@@ -324,6 +326,69 @@ def do_popover(skin, out, patch=PAGES_PATCH):
     if "--keep" in sys.argv:          # full size, to look at closely
         for name, st in zip(("browse", "keys", "voice"), states):
             skin.page("OSC", st).save(os.path.join(WORK, "popover-%s.png" % name))
+    print(path)
+
+
+# wavetables.png: the wavetable browser over the OSC page, as one picture at half size: opened on OSC 1's table (a
+# Wavetable oscillator), then SOURCE All with a search (grouped by source), then an author's folder, a table picked and
+# Morph turned with its Q-Link
+TABLES_STATE = """
+wait
+pick osc_type Wavetable
+pick wt Sine To Sawtooth HQ
+run 200
+tap wt_browse
+run 10
+snap opened
+tap pbs_tap_1
+run 10
+tap pbt_tap_1
+run 10
+tap pb_find_open
+{typing}
+set kb_key {done}
+run 10
+snap search
+tap pb_find_clear
+{source}
+run 10
+{folder}
+run 10
+tap pbp_tap_3
+run 200
+set osc_p1 0.62
+run 400
+snap picked
+"""
+TABLES_SEARCH = "vocal"
+TABLES_SOURCE, TABLES_FOLDER = "Layzer", "Vocal"
+
+
+def do_tables(skin, out):
+    """docs/img/wavetables.png (see TABLES_STATE)"""
+    def row_of(state, x, text):
+        for r in range(1, panel.WB_ROWS + 1):
+            if state.display[sp.param_order().index("pb%s_%d" % (x, r))] == text:
+                return r
+        sys.exit("tables: %s is not in list %s" % (text, x))
+    script = TABLES_STATE.format(typing=typing(TABLES_SEARCH), done=0, source="", folder="")
+    probe = run_script(script.replace("tap pbp_tap_3", "snap probe\ntap pbp_tap_3", 1))
+    src = "tap pbs_tap_%d" % row_of(probe[2], "s", TABLES_SOURCE)
+    probe = run_script(TABLES_STATE.format(typing=typing(TABLES_SEARCH), done=0, source=src, folder="")
+                       .replace("tap pbp_tap_3", "snap probe\ntap pbp_tap_3", 1))
+    folder = "tap pbt_tap_%d" % row_of(probe[2], "t", TABLES_FOLDER)
+    done = "%.6f" % ((gen_params.KB_KEYS.index("DONE") + 1) / (len(panel.options("kb_key")) - 1))
+    states = run_script(TABLES_STATE.format(typing=typing(TABLES_SEARCH), done=done, source=src, folder=folder))
+    gap, w, h = 12, 640, 314
+    sheet = Image.new("RGB", (w, len(states) * h + (len(states) - 1) * gap), (24, 24, 24))
+    for i, st in enumerate(states):
+        page = skin.page("OSC", st)
+        sheet.paste(page.resize((w, h), Image.LANCZOS), (0, i * (h + gap)))
+        if "--keep" in sys.argv:
+            os.makedirs(WORK, exist_ok=True)
+            page.save(os.path.join(WORK, "tables-%d.png" % (i + 1)))
+    path = os.path.join(out, "wavetables.png")
+    sheet.save(path, optimize=True)
     print(path)
 
 
@@ -635,7 +700,7 @@ def main():
     keep = "--keep" in args
     what = [a for a in args if not a.startswith("--")] or ["all"]
     if "all" in what:
-        what = ["osc", "pages", "popover", "browse", "anim", "mod", "check"]
+        what = ["osc", "pages", "popover", "browse", "tables", "anim", "mod", "check"]
     if not os.path.exists(os.path.join(sp.SKIN, "TUI.json")):
         sys.exit("no skin: ./build.sh --skin-only first")
     build_driver()
@@ -651,6 +716,8 @@ def main():
     if "browse" in what:
         os.makedirs(WORK, exist_ok=True)
         do_story(skin, out, popover_story(patch), keep, panel_art.ORANGE)
+    if "tables" in what:
+        do_tables(skin, out)
     if "anim" in what:
         do_anim(skin, out, keep)
     if "mod" in what:

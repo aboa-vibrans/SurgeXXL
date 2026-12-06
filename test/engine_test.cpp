@@ -1180,6 +1180,135 @@ void testPopover(void *s) {
   printf("ok   the VOICE / PATCH pop-over: touch, wheel, drag, scroll bars, groups, search, OPTIONS\n");
 }
 
+// The wavetable browser (the pop-over's Tables view, the OSC page's): the OSC page's name and folder pads and the data
+// wheel (wt_nav), BROWSE, the lists filled with the wavetables (SOURCE, FOLDER, the tables) on the patch browser's
+// parameters, a table loading into the selected oscillator once the selection rests (a Classic one becomes Wavetable),
+// the selection following OSC 1 / 2, the search, the parameters' names, REVERT, and the patch browser afterwards
+void wtWheel(void *s, int clicks) {
+  for (int i = 0; i < abs(clicks); ++i) {
+    setf(s, "wt_nav", atof(get(s, "wt_nav").c_str()) + (clicks > 0 ? 0.01 : -0.01));
+    render(s, 256);
+  }
+}
+void testWavetableBrowser(void *s) {
+  seti(s, "osc_sel", 0);
+  seti(s, "osc_type", 0);                        // Classic: no table shown, the wheel steps nothing
+  render(s, 512);
+  tap(s, "wt_tap");
+  settle(s);
+  wtWheel(s, 1);
+  CHECK(get(s, "wt_name") == "Classic", "wt wheel: a Classic oscillator's table doesn't step (%s)", get(s, "wt_name").c_str());
+  seti(s, "osc_type", 2);                        // Wavetable
+  render(s, 512);
+  int pos0 = atoi(get(s, "wt").c_str());
+  std::string name0 = get(s, "wt_name"), folder0 = get(s, "wt_folder");
+  tap(s, "wt_tap");
+  settle(s);
+  wtWheel(s, 1);
+  CHECK(atoi(get(s, "wt").c_str()) == pos0 + 1 && get(s, "wt_name") != name0, "wt wheel: the next table (%s, %s)",
+        get(s, "wt").c_str(), get(s, "wt_name").c_str());
+  wtWheel(s, -1);
+  CHECK(atoi(get(s, "wt").c_str()) == pos0 && get(s, "wt_name") == name0, "wt wheel: back (%s)", get(s, "wt_name").c_str());
+  tap(s, "wt_cat_tap");
+  settle(s);
+  wtWheel(s, 1);
+  CHECK(get(s, "wt_folder") != folder0, "wt wheel: the next folder (%s)", get(s, "wt_folder").c_str());
+  wtWheel(s, -1);
+  // a drag on the name: a step for each 1 / WT_DRAG_STEPS of wt_nav; wt_nav back to the middle once it ends
+  seti(s, "wt", pos0);
+  render(s, 512);
+  tap(s, "wt_tap");
+  for (int i = 0; i < 5; ++i) render(s, 44100 / 50), setf(s, "wt_nav", atof(get(s, "wt_nav").c_str()) + 0.03);
+  render(s, 512);
+  CHECK(atoi(get(s, "wt").c_str()) == pos0 + 3, "wt drag: 3 steps (%d from %d)", atoi(get(s, "wt").c_str()), pos0);
+  render(s, 44100 * 3 / 10);
+  CHECK(get(s, "wt_nav") == "0.500000", "wt drag: wt_nav to the middle once the finger let go (%s)",
+        get(s, "wt_nav").c_str());
+  seti(s, "wt", pos0);
+  render(s, 512);
+  // BROWSE: the Tables view on the oscillator's table
+  tap(s, "wt_browse");
+  CHECK(get(s, "vp_view") == "4" && get(s, "vp_shown") == "0", "wt browser: open (view %s, shown %s)",
+        get(s, "vp_view").c_str(), get(s, "vp_shown").c_str());
+  CHECK(row(s, 's', 1) == "All" && row(s, 's', 2) == "Factory", "wt browser: sources %s, %s", row(s, 's', 1).c_str(),
+        row(s, 's', 2).c_str());
+  int lit = atoi(get(s, "pbp_sel").c_str());
+  CHECK(lit > 0 && row(s, 'p', lit) == name0, "wt browser: opens on %s (row %d: %s)", name0.c_str(), lit,
+        lit > 0 ? row(s, 'p', lit).c_str() : "");
+  CHECK(get(s, "osc_pname_1") == "Morph", "wt browser: the first knob's name (%s)", get(s, "osc_pname_1").c_str());
+  // SOURCE Factory, FOLDER Basic: its 13 tables
+  int r = rowOf(s, 's', "Factory");
+  touchRow(s, 's', r);
+  r = rowOf(s, 't', "Basic");
+  CHECK(r > 0, "wt browser: Basic in Factory's folders");
+  touchRow(s, 't', r);
+  CHECK(get(s, "pb_pos") == "13", "wt browser: Factory Basic has 13 tables (%s)", get(s, "pb_pos").c_str());
+  setf(s, "pbp_bar", 0.9999);
+  std::string pick = row(s, 'p', 3);
+  touchRow(s, 'p', 3);
+  CHECK(get(s, "pbp_sel") == "3" && get(s, "wt_name") != pick, "wt browser: row 3 selected, not loaded yet (%s)",
+        get(s, "wt_name").c_str());
+  render(s, 44100 / 2);
+  CHECK(get(s, "wt_name") == pick && get(s, "vp_back") == "1", "wt browser: %s loaded once it rests (%s, back %s)",
+        pick.c_str(), get(s, "wt_name").c_str(), get(s, "vp_back").c_str());
+  // the wheel down the list (the focus is on the tables): only where it stops loads
+  settle(s);
+  wheel(s, 2);
+  std::string fifth = row(s, 'p', 5);
+  CHECK(get(s, "pbp_sel") == "5" && get(s, "wt_name") == pick, "wt browser: the wheel to row 5 (%s)",
+        get(s, "pbp_sel").c_str());
+  render(s, 44100 / 2);
+  CHECK(get(s, "wt_name") == fifth, "wt browser: row 5 loaded (%s)", get(s, "wt_name").c_str());
+  // OSC 2 (Classic): its own selection; a table picked makes it a Wavetable oscillator
+  seti(s, "osc_sel", 1);
+  render(s, 512);
+  CHECK(get(s, "wt_name") == "Classic", "wt browser: OSC 2 is Classic (%s)", get(s, "wt_name").c_str());
+  CHECK(get(s, "pbp_sel") == "0" || row(s, 'p', atoi(get(s, "pbp_sel").c_str())) != fifth,
+        "wt browser: OSC 2 doesn't show OSC 1's table lit");
+  touchRow(s, 'p', 2);
+  render(s, 44100 / 2);
+  CHECK(get(s, "wt_name") == row(s, 'p', 2) && get(s, "osc_type") == "2", "wt browser: OSC 2 plays %s (%s, type %s)",
+        row(s, 'p', 2).c_str(), get(s, "wt_name").c_str(), get(s, "osc_type").c_str());
+  // the search: the keyboard over the browser and back
+  tap(s, "pb_find_open");
+  CHECK(get(s, "vp_view") == "3", "wt search: the keyboard (%s)", get(s, "vp_view").c_str());
+  type(s, "sine");
+  CHECK(get(s, "kb_info").find("wavetables found") != std::string::npos, "wt search: %s", get(s, "kb_info").c_str());
+  seti(s, "kb_key", kbKey("DONE"));
+  CHECK(get(s, "vp_view") == "4" && get(s, "pb_find") == "sine", "wt search: DONE, back to the tables (%s, %s)",
+        get(s, "vp_view").c_str(), get(s, "pb_find").c_str());
+  bool allSine = true;
+  for (int i = 1; i <= PB_ROWS; ++i) {
+    std::string t = row(s, 'p', i);
+    std::string lt = t;
+    for (auto &c : lt) c = (char)tolower((unsigned char)c);
+    if (kind(s, i) != 1 && !t.empty() && lt.find("sine") == std::string::npos) allSine = false;
+  }
+  CHECK(allSine, "wt search: every table shown has sine in its name");
+  tap(s, "pb_find_clear");
+  // REVERT: OSC 2 Classic again, OSC 1 its first table
+  tap(s, "vp_revert");
+  render(s, 512);
+  CHECK(get(s, "wt_name") == "Classic", "wt browser: REVERT puts OSC 2 back (%s)", get(s, "wt_name").c_str());
+  seti(s, "osc_sel", 0);
+  render(s, 512);
+  CHECK(get(s, "wt_name") == name0, "wt browser: REVERT puts OSC 1's table back (%s)", get(s, "wt_name").c_str());
+  // the corner's triangle over it (or on a page without it): the patch pop-over; CLOSE; the patches again
+  tap(s, "wt_browse");
+  tap(s, "vp_open");
+  CHECK(get(s, "vp_view") == "1" && get(s, "vp_shown") == "1", "wt browser: the triangle shows the patch pop-over (%s)",
+        get(s, "vp_view").c_str());
+  tap(s, "vp_close");
+  tap(s, "wt_browse");
+  tap(s, "vp_close");
+  CHECK(get(s, "vp_view") == "0", "wt browser: CLOSE");
+  tap(s, "vp_open");
+  CHECK(get(s, "vp_view") == "1" && get(s, "vp_shown") == "1" && atoi(get(s, "pb_pos").c_str()) > 100,
+        "pop-over: the patches again after the wavetables (%s, %s)", get(s, "vp_view").c_str(), get(s, "pb_pos").c_str());
+  tap(s, "vp_close");
+  printf("ok   the wavetable browser: the OSC page's wheel and drag, the lists, loading, OSC 2, search, REVERT\n");
+}
+
 int waveRun(void *s, int blocks, int *maxPerBlock, bool *order) {
   int total = 0;
   char key[64];
@@ -1480,6 +1609,7 @@ int main(int argc, char **argv) {
   testPick(s);
   testModList(s);
   testPopover(s);
+  testWavetableBrowser(s);
   testFilmstripPurge();
   testState(s, data.c_str());
   testAudioIn(s);

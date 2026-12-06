@@ -59,6 +59,9 @@ def options(key):
 #           button (no value text); field="row": its box is part of the field, shown and hidden with it (when=)
 #   readout live text: x, y, w, h, size, colour, align
 #   wave    the live waveform: x, y, cols columns of col_w px, h tall (wf_1..wf_<cols>, one level per px)
+#   pad     a touch pad over a readout (panel_art): a film knob on key with nothing to see, x, y, w, h; its touch sets
+#           tap (a trigger), a push of the data wheel push; it takes MPC's focus (its ring shows) and the wheel turns
+#           key (the OSC page's wavetable name and folder: wt_nav)
 #   modbar  pick mode's prompt bar (modulation from the page, gen_params mod_pick): x, y, w, h, texts [(x, y, w, s,
 #           size, colour, align)], dims [("knob", cx, cy, s) | ("button", x, y, w, h, text)]: the dimmed stand-ins
 #           drawn in its picture for controls shown only sometimes, ask (x, y, w, h): the panel over them while
@@ -221,11 +224,12 @@ add(T, "wave", "wf_1", x=692, y=58, col_w=2, cols=gen_params.WAVE_COLS, h=gen_pa
 # a tap on it steps its speed (a clear button over it); the line under it: the speed and the plugin's timing
 button(T, "wave_tap", 692, 58, 2 * gen_params.WAVE_COLS, gen_params.WAVE_LEVELS, "", style="clear")
 readout(T, "wave_info", 692, 166, 2 * gen_params.WAVE_COLS, 25, size=28, colour="8a6a3a")
-button(T, "wt_prev", 292, 202, 60, 44, "<", fs=30)
-button(T, "wt_next", 358, 202, 60, 44, ">", fs=30)
-button(T, "wt_cat_prev", 424, 202, 132, 44, "< FOLDER", fs=24)
-button(T, "wt_cat_next", 562, 202, 132, 44, "FOLDER >", fs=24)
-button(T, "wt_rescan", 700, 202, 120, 44, "RESCAN", fs=24)
+# the name and folder are pads (panel_art): a touch gives one the data wheel (MPC's focus ring round it), which then
+# steps the table or the folder; a push of the wheel opens the browser. BROWSE WAVETABLES opens it too (the pop-over's
+# Tables view, WB_ below); the < > and FOLDER buttons it replaced stay parameters (wt_prev...).
+add(T, "pad", "wt_nav", x=296, y=56, w=390, h=62, tap="wt_tap", push="wt_push")
+add(T, "pad", "wt_nav", x=296, y=120, w=390, h=40, tap="wt_cat_tap", push="wt_push")
+button(T, "wt_browse", 292, 202, 528, 44, "BROWSE WAVETABLES", fs=26)
 knob(T, "wt", 932, 224, 44, "", value=False)
 text(T, 830, 213, 72, "TABLE", 22, (0xcf, 0xcf, 0xcf), align="right")
 # the type's seven parameters (their names per type, two lines: panel_art's per-type strips)
@@ -490,19 +494,20 @@ VP_OPTS = (628, 62, 640, 236)                 # the OPTIONS panel
 VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch"),
                 ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
-VP_ART = {"head": [], "browse": [], "voice": [], "keys": []}
-VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", None: "vp_shown:On"}
+VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": []}
+VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", "tables": "vp_view:Tables",
+                None: "vp_shown:On"}
 
 
-def vp_rows(x, n=VP_ROWS_MAX):
-    """the first n rows of column x: [(x, y, w, h)] (left of its scroll bar)"""
-    cx0, cw, _ = VP_COLS[x]
+def vp_rows(x, n=VP_ROWS_MAX, cols=None):
+    """the first n rows of column x (of BROWSE, or of cols): [(x, y, w, h)] (left of its scroll bar)"""
+    cx0, cw, _ = (cols or VP_COLS)[x]
     return [(cx0, VP_ROW_Y + r * VP_ROW_P, cw - VP_BAR_W - 4, VP_ROW_H) for r in range(n)]
 
 
-def vp_bar(x, n=VP_ROWS):
+def vp_bar(x, n=VP_ROWS, cols=None):
     """column x's scroll bar (x, y, w, h) along n rows"""
-    cx0, cw, _ = VP_COLS[x]
+    cx0, cw, _ = (cols or VP_COLS)[x]
     return (cx0 + cw - VP_BAR_W, VP_ROW_Y, VP_BAR_W, (n - 1) * VP_ROW_P + VP_ROW_H)
 
 
@@ -513,9 +518,9 @@ def vp_also(c, r):
     return c
 
 
-def vp_head(x):
+def vp_head(x, cols=None, head_w=None):
     """column x's title pad (x, y, w, h)"""
-    return (VP_COLS[x][0], VP_TITLE[0], VP_HEAD_W[x], VP_TITLE[1])
+    return ((cols or VP_COLS)[x][0], VP_TITLE[0], (head_w or VP_HEAD_W)[x], VP_TITLE[1])
 
 
 def vp_keys():
@@ -563,7 +568,8 @@ def vp_corner(tab):
     fx, fy, fw, fh = VP_FIND
     vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"), "browse")
     vp(button(tab, "pb_find_open", fx, fy, fw, fh, "", style="clear"), "browse")
-    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 44, fh, "X", fs=24), "browse").update(when="pb_find_state:Text")
+    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 44, fh, "X", fs=24), "browse").update(when="pb_find_state:Text",
+                                                                                         also="vp_view:Browse")
     vp(readout(tab, "pb_pos", fx + fw + 50, ty, 1132 - (fx + fw + 50) - 4, th, size=30, colour="cfcfcf", align="right"),
        "browse")
     # OPTIONS: its panel (panel_art) and its switches
@@ -616,6 +622,85 @@ VP_ART["keys"] += [("lcd", 12, 70, W - 24, 68)]
 
 for _t in range(len(TABS)):
     vp_corner(_t)
+
+# ---------------------------------------------------------------------------------------------------------- WAVETABLES
+# The wavetable browser (src/engine.cpp, The wavetable browser): the pop-over's view Tables, on the OSC page only (its
+# BROWSE WAVETABLES, or a push of the wheel on the name or folder). Its own header: WAVETABLES, the oscillator (OSC 1
+# 2 3: osc_sel again), RESCAN, then REVERT, OPTIONS and CLOSE where the patch pop-over has them. The patch browser's
+# lists on the same parameters (the engine fills them with the wavetables) in WB_COLS: SOURCE, FOLDER, TABLES (with the
+# search and the count), WB_ROWS rows each (the knobs under them are always there); panel_art adds their pads, scroll
+# bars, frames and boxes as for BROWSE (vp_pads). Right of them the oscillator's table as the OSC page's LCD shows it:
+# name, folder, the live waveform (wf_ / wb_ again). Along the bottom where BROWSE has the macros: the oscillator's
+# seven parameters and Pitch, each under its name for the type (osc_pname_<n>), as the OSC page's first eight Q-Links.
+WB_COLS = {"s": (12, 214, "SOURCE"), "t": (234, 250, "FOLDER"), "p": (492, 500, "TABLES")}
+WB_HEAD_W = {"s": 150, "t": 140, "p": 92}
+WB_ROWS = VP_ROWS
+WB_FIND = (588, 66, 180, 40)
+WB_INFO_W = 170
+WB_LCD = (1002, 64, 266, 432)
+WB_WAVE = (1007, 214)          # the waveform's top left (gen_params.WAVE_COLS columns of 2 px, WAVE_LEVELS tall)
+WB_HEADER = [(70, 30, "WAVETABLES"), (262, 22, "OSC")]   # (x, size, text) left in the header
+WB_OSC = [(306 + i * 66, 6, 60, 48) for i in range(3)]
+WB_RESCAN = (528, 8, 132, 44)
+
+
+def wb_view(tab):
+    """the wavetable browser on page tab (the OSC page)"""
+    def vp(c):
+        c.update(vp=True, view="tables", when=VP_VIEW_WHEN["tables"])
+        return c
+
+    vp(seg(tab, "osc_sel", WB_OSC, fs=30))
+    vp(button(tab, "wt_rescan", *WB_RESCAN, "RESCAN", fs=24))
+    vp(button(tab, "pb_opts_tap", 1026, 8, 102, 44, "OPTIONS", fs=22))
+    vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
+    ty, th = VP_TITLE
+    for x, (cx0, cw, title) in WB_COLS.items():
+        vp(button(tab, "pb%s_up" % x, cx0 + cw - 112, ty, 56, th, "UP", fs=22))
+        vp(button(tab, "pb%s_dn" % x, cx0 + cw - 56, ty, 56, th, "DOWN", fs=22))
+        for r, (rx, ry, rw, rh) in enumerate(vp_rows(x, WB_ROWS, WB_COLS)):
+            if x == "p":
+                vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - WB_INFO_W, rh, size=34, colour="ffffff"))
+                vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - WB_INFO_W, ry, WB_INFO_W, rh, size=24,
+                           colour="9a9a9a", align="right"))
+                vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"))
+            else:
+                vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="e8e8e8"))
+    fx, fy, fw, fh = WB_FIND
+    vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"))
+    vp(button(tab, "pb_find_open", fx, fy, fw, fh, "", style="clear"))
+    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 40, fh, "X", fs=24)).update(when="pb_find_state:Text",
+                                                                                also="vp_view:Tables")
+    up = WB_COLS["p"][0] + WB_COLS["p"][1] - 112
+    vp(readout(tab, "pb_pos", fx + fw + 48, VP_TITLE[0], up - (fx + fw + 48) - 6, VP_TITLE[1], size=28, colour="cfcfcf",
+               align="right"))
+    # the oscillator's table, as on the OSC page
+    lx, ly, lw, lh = WB_LCD
+    vp(readout(tab, "wt_name", lx + 10, ly + 8, lw - 20, 56, size=40))
+    vp(readout(tab, "wt_folder", lx + 10, ly + 66, lw - 20, 40, size=28, colour="c97a1c"))
+    vp(add(tab, "wave", "wf_1", x=WB_WAVE[0], y=WB_WAVE[1], col_w=2, cols=gen_params.WAVE_COLS,
+           h=gen_params.WAVE_LEVELS))
+    # the oscillator's parameters and Pitch: the page's first eight Q-Links; a touch leaves the wheel on the lists
+    for i in range(8):
+        x0 = 12 + i * 157
+        if i < 7:
+            vp(readout(tab, "osc_pname_%d" % (i + 1), x0 + 4, VP_MACRO_Y + 8, 149, 32, size=30, colour="ffffff",
+                       align="center"))
+        key = "osc_p%d" % (i + 1) if i < 7 else "osc_pitch"
+        vp(knob(tab, key, x0 + 40, VP_MACRO_Y + 74, 60, "", value=True, value_side="right", vw=86, value_size=32,
+                nofocus=True))
+
+
+wb_view(0)
+VP_ART["tables"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("lcd",) + WB_LCD, ("field",) + WB_FIND]
+VP_ART["tables"] += [("text", x, 14 if size > 24 else 18, 200, t, size, (0xff, 0xff, 0xff) if size > 24 else
+                      (0xcf, 0xcf, 0xcf), "left") for x, size, t in WB_HEADER]
+for _x, (_cx, _cw, _title) in WB_COLS.items():
+    VP_ART["tables"].append(("text", _cx + 4, 72, 200, _title, 24, (0xcf, 0xcf, 0xcf), "left"))
+VP_ART["tables"] += [("band",) + _r for _x in WB_COLS for _r in vp_rows(_x, WB_ROWS, WB_COLS)]
+VP_ART["tables"] += [("text", 12 + 7 * 157 + 4, VP_MACRO_Y + 11, 149, "Pitch", 20, (0xff, 0xff, 0xff), "center"),
+                     ("text", WB_LCD[0] + 10, WB_WAVE[1] + gen_params.WAVE_LEVELS + 24, WB_LCD[2] - 20,
+                      "Q-Links: the knobs below", 22, (0x8a, 0x8a, 0x8a), "center")]
 
 # ---------------------------------------------------------------------------------------------------------- Q-Links
 # The first order of each page's knobs (16 per Q-Link page, two banks of 8); qlinks.json (the Q-Link Map) replaces it. "-": empty knob.
@@ -671,7 +756,7 @@ def controls(tab):
 
 def qlink_order(tab):
     """the page's knob order (keys, "-" for an empty knob): qlinks.json, else the default"""
-    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop",
+    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop", "pad",
                                                                          "modbar") and (not c.get("when") or c.get("qlink"))
                   and not c.get("tri") and not c.get("face") and c["key"] not in gen_params.ML_SRC_KEYS)
     if os.path.exists(QLINK_FILE):
@@ -723,7 +808,7 @@ def touch_box(c):
         return (c["x"], c["y"], int(14 * c["k"]), int(20.64 * c["k"]))
     if k == "lit":
         return (c["x"], c["y"], c["size"], c["size"])
-    if k in ("button", "popup", "readout", "picture", "hslider"):
+    if k in ("button", "popup", "readout", "picture", "hslider", "pad"):
         return (c["x"], c["y"], c["w"], c["h"])
     if k == "wave":
         return (c["x"], c["y"], c["cols"] * c["col_w"], c["h"])
@@ -744,7 +829,7 @@ def layout_lines():
         L.append("[tab %s]" % name)
         for c in controls(t):
             k = c["kind"]
-            if k in ("picture", "wave", "pop", "modbar"):
+            if k in ("picture", "wave", "pop", "modbar", "pad"):
                 continue
             n0 = len(L)
             if k == "seg":

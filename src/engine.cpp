@@ -332,20 +332,27 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   static constexpr uint64_t kSpeedFrames = 44100 / 10;  // a drag's speed: over its last moves this long
   static constexpr size_t kKbMax = 40;                  // the keyboard's text, at most
   int vpView = 0, vpPage = 1;
-  // the browser: every patch's source and type (per patchOrder position), the lists, what is selected and shown
-  std::vector<std::string> pbSources, pbTypeNames;
-  std::vector<int> posSource, posType;
-  std::vector<std::string> nameLower;   // every patch's name in lower case (the search)
-  std::vector<int> pbTypes;             // the selected source's types: -1 (All), then indices into pbTypeNames
-  std::vector<int> pbList;              // the patch list's rows: patchOrder positions, or a source's title (-1 - source)
-  std::vector<int> pbInGroup;           // per source: its patches in the list (a title's count)
-  int pbPatches = 0;                    // patches in the list (its titles not counted)
-  int pbSrc = 0, pbType = 0;            // the selected rows of SOURCE (pbSources) and TYPE (pbTypes)
-  std::string pbWantType = "All";       // the type last chosen: selected again in every source that has it
-  int pbTop[3] = {0, 0, 0};             // each list's first row shown
-  float pbBarV[3] = {0, 0, 0};          // each scroll bar's thumb top, as reported (pbBarSync) or as MPC set it (a drag)
-  float pbBarEnd[3] = {0, 0, 0};        // ... and its end (the thumb as long as the share of the list shown)
-  bool pbFresh = true;                  // no source or type chosen yet: the browsed patch's, when the pop-over opens
+  // A browser's catalog (see "The pop-over" and "The wavetable browser" below): 0 the patches (BROWSE), 1 the
+  // wavetables (the OSC page's browser). Every item's source and type (per position in patchOrder or wtOrder), the
+  // lists, what is selected and shown; the same lists, pads and parameters show whichever catalog's view is up.
+  struct Cat {
+    std::vector<std::string> sources, typeNames;
+    std::vector<int> posSource, posType;
+    std::vector<std::string> nameLower;   // every item's name in lower case (the search)
+    std::vector<int> types;               // the selected source's types: -1 (All), then indices into typeNames
+    std::vector<int> list;                // the item list's rows: positions, or a source's title (-1 - source)
+    std::vector<int> inGroup;             // per source: its items in the list (a title's count)
+    int items = 0;                        // items in the list (its titles not counted)
+    int src = 0, type = 0;                // the selected rows of SOURCE (sources) and TYPE (types)
+    std::string wantType = "All";         // the type last chosen: selected again in every source that has it
+    int top[3] = {0, 0, 0};               // each list's first row shown
+    float barV[3] = {0, 0, 0};            // each scroll bar's thumb top, as reported (pbBarSync) or as MPC set it
+    float barEnd[3] = {0, 0, 0};          // ... and its end (the thumb as long as the share of the list shown)
+    bool fresh = true;                    // no source or type chosen yet: the selected item's, when the view opens
+    std::string find;                     // the search text
+    std::vector<std::string> words;       // ... lower case, its words
+  };
+  Cat cats[2];
   int pbFocus = 0, pbLastFocus = 3;     // the column the data wheel steps (PB_FOCUS: 0 none shown yet), the last one
   float navHost = 0.5f;                 // pb_nav as reported to MPC (its next move is from there, or ...)
   float navMpc = 0.5f;                  // ... from the value MPC set last, when it didn't take the one reported
@@ -372,18 +379,26 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     std::string prevType;               // ... (SOURCE: the type selected before)
     bool prevDue = false;               // ... (PATCHES: the audition pending before)
     uint64_t prevAt = 0;
+    int prevCat = 0;
   } touch;
   struct Fling {                        // the glide after a fast drag: rows per second, slowing down
     int col = -1;                       // its column (-1: none)
     float speed = 0, acc = 0;           // rows / s; rows not yet scrolled
   } fling;
   bool pbGroup = true, pbInfo = true, pbMacros = true, pbOpts = false;   // browser.conf: group by source, source / type on the rows
-  std::string pbFind;                   // the search text
-  std::vector<std::string> pbWords;     // ... lower case, its words
+  int kbBack = 1;                       // the view the keyboard goes back to (BROWSE or the wavetable browser)
   std::string kbText;                   // the keyboard's text
   int kbShift = 0;                      // 0 off, 1 the next letter a capital, 2 every letter
-  bool auditionDue = false;             // a patch was selected: load it at auditionAt (once the selection rests)
+  bool auditionDue = false;             // an item was selected: load it at auditionAt (once the selection rests)
   uint64_t auditionAt = 0;
+  int auditionCat = 0;                  // ... a patch (0) or a wavetable (1)
+  int wtBrowse = -1;                    // the wavetable selected in the browser while it waits to load (wtOrder)
+  // the OSC page's wavetable name and folder pads (wt_tap, wt_cat_tap on wt_nav): the one touched last has the wheel
+  int wtFocus = 0;                      // 1 the name (steps the table), 2 the folder
+  bool wtTouched = false;               // a pad was touched: wt_nav moving soon after it is a drag
+  uint64_t wtTouchAt = 0;               // the touch's time, then the drag's last move's
+  int wtMoves = 0;                      // the drag's moves
+  float wtNavHost = 0.5f, wtNavMpc = 0.5f, wtDragAcc = 0;
   std::string revertState;              // the sound before the first patch the browser loaded (REVERT)
   bool haveRevert = false, revertArmed = false;
   int armBrowse = 0, revertBrowse = 0;  // the browse position when REVERT was armed; the one REVERT puts back
@@ -912,7 +927,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (st.wt_list[id].category >= st.firstUserWTCategory) wtOrder.push_back(id);
     for (int id : st.wtOrdering)
       if (st.wt_list[id].category < st.firstUserWTCategory) wtOrder.push_back(id);
-    pbBuild();
+    pbBuild(0), pbBuild(1);
   }
   int numPatches() { return (int)patchOrder.size(); }
   int patchAt(int pos) {
@@ -1040,14 +1055,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // ---- The pop-over ----
   // The VOICE / PATCH pop-over covers any page from the triangle in its top left corner (vp_open; CLOSE). Its tabs
   // (vp_page) show BROWSE, the patch browser, or VOICE (the scenes, play mode; both have the macros). The engine reports
-  // vp_view (Closed, Browse, Voice, Keys: the keyboard over BROWSE), vp_shown and vp_back, which the skin's parts are
-  // shown by; MPC can't tell the plugin a page change, so the pop-over stays open over the next page as pick mode's bar
-  // does.
+  // vp_view (Closed, Browse, Voice, Keys: the keyboard over BROWSE or the wavetable browser, Tables: the wavetable
+  // browser), vp_shown (the patch pop-over's header) and vp_back, which the skin's parts are shown by; MPC can't tell
+  // the plugin a page change, so the pop-over stays open over the next page as pick mode's bar does.
   // The browser: SOURCE (All, Factory, User, each third-party author), TYPE (All, then the patch folders' names the
   // source has: Basses, Leads...) and the patches of both (and of the search's words), in Surge's order, each list
-  // pbRows() rows at a time from pbTop. The patch list's selection is the browse position (the PATCH page's too): a patch
-  // selected loads once the selection has rested kAuditionFrames (the wheel can run through a list loading only where
-  // it stops). The first load since the pop-over opened keeps the sound before it (revertState), which REVERT puts back.
+  // pbRows() rows at a time from its top. The patch list's selection is the browse position (the PATCH page's too): a
+  // patch selected loads once the selection has rested kAuditionFrames (the wheel can run through a list loading only
+  // where it stops). The first load since the pop-over opened keeps the sound before it (revertState), which REVERT puts
+  // back.
   // Touch: every row and column title is a pad (gen_params: pb<x>_tap_<r>, pb<x>_head), whose touch gives it MPC's
   // focus, and the data wheel then moves pb_nav, the pads' shared value. The engine tells a wheel click from a drag by
   // time: pb_nav moving within kTouchFrames of a pad's touch (or of the drag's last move) is that finger dragging, which
@@ -1057,6 +1073,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // to the middle: for the wheel near the ends, for a drag once the finger has let go (pbNav). A fast drag glides on.
   // Grouped (pbGrouped: OPTIONS' group by source, SOURCE All, and a TYPE or a search), the patch list has a title row
   // before each source's patches; the wheel steps over the titles.
+  // The wavetable browser (vp_view Tables, the OSC page's; see "The wavetable browser" below) is the same lists on the
+  // same parameters, filled from the wavetables' catalog (cats[1]) while it is shown: catIdx() says which.
   static bool lessNoCase(const std::string &a, const std::string &b) {
     return std::lexicographical_compare(a.begin(), a.end(), b.begin(), b.end(),
                                         [](char x, char y) { return tolower((unsigned char)x) < tolower((unsigned char)y); });
@@ -1065,168 +1083,207 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (auto &c : s) c = (char)tolower((unsigned char)c);
     return s;
   }
-  // a patch category's source and type: a factory category is its type ("Basses"; "Tutorials/Formula Modulator":
-  // Tutorials), a third-party one "<author>/<type>", a user one the folder under the user's Patches
-  void sourceAndType(int cat, std::string &src, std::string &type) {
+  // the catalog the lists show: the wavetables' while the wavetable browser (or the keyboard over it) is up
+  int catIdx() const { return vpView == 4 || (vpView == 3 && kbBack == 4) ? 1 : 0; }
+  Cat &cur() { return cats[catIdx()]; }
+  int itemCount(int k) { return k ? (int)wtOrder.size() : numPatches(); }
+  std::string itemName(int k, int pos) {
     auto &st = synth->storage;
-    std::string name = cat >= 0 && cat < (int)st.patch_category.size() ? st.patch_category[cat].name : "";
+    if (pos < 0 || pos >= itemCount(k)) return "";
+    return k ? st.wt_list[wtOrder[pos]].name : st.patch_list[patchAt(pos)].name;
+  }
+  // an item's source and type: a factory category is its type ("Basses"; "Tutorials/Formula Modulator": Tutorials;
+  // a wavetable's "Basic"), a third-party one "<author>/<type>" (an author's files outside a folder: Unsorted), a user
+  // one the folder under the user's Patches (Wavetables)
+  void sourceAndType(int k, int pos, std::string &src, std::string &type) {
+    auto &st = synth->storage;
+    int cat = k ? st.wt_list[wtOrder[pos]].category : st.patch_list[patchAt(pos)].category;
+    auto &cats_ = k ? st.wt_category : st.patch_category;
+    int user = k ? st.firstUserWTCategory : st.firstUserCategory;
+    int third = k ? st.firstThirdPartyWTCategory : st.firstThirdPartyCategory;
+    std::string name = cat >= 0 && cat < (int)cats_.size() ? cats_[cat].name : "";
     std::string first = name.substr(0, name.find('/')), rest;
     if (name.find('/') != std::string::npos) rest = name.substr(name.find('/') + 1), rest = rest.substr(0, rest.find('/'));
-    if (cat >= st.firstUserCategory) src = "User", type = first;
-    else if (cat >= st.firstThirdPartyCategory) src = first, type = rest;
+    if (cat >= user) src = "User", type = first;
+    else if (cat >= third) src = first, type = rest;
     else src = "Factory", type = first;
     if (type.empty() || type == "_Unsorted") type = "Unsorted";
-    if (type == "Bass") type = "Basses";       // one author's single "Bass" among 30 "Basses"
+    if (!k && type == "Bass") type = "Basses";   // one author's single "Bass" among 30 "Basses"
   }
-  // every patch's source and type, the lists anew (after a rescan, a SAVE): the same source and type stay selected
-  void pbBuild() {
-    std::string keepS = pbSrc < (int)pbSources.size() ? pbSources[pbSrc] : "", keepT = pbTypeName(pbType);
-    auto &pl = synth->storage.patch_list;
+  // catalog k's items' sources and types, its lists anew (after a rescan, a SAVE): the same source and type stay
+  // selected
+  void pbBuild(int k) {
+    Cat &c = cats[k];
+    int n = itemCount(k);
+    std::string keepS = c.src < (int)c.sources.size() ? c.sources[c.src] : "", keepT = pbTypeName(k, c.type);
     std::vector<std::string> authors, types;
     bool user = false;
-    std::vector<std::string> ps(numPatches()), pt(numPatches());
-    nameLower.assign(numPatches(), "");
-    for (int pos = 0; pos < numPatches(); ++pos) {
-      sourceAndType(pl[patchAt(pos)].category, ps[pos], pt[pos]);
-      nameLower[pos] = lower(pl[patchAt(pos)].name);
+    std::vector<std::string> ps(n), pt(n);
+    c.nameLower.assign(n, "");
+    for (int pos = 0; pos < n; ++pos) {
+      sourceAndType(k, pos, ps[pos], pt[pos]);
+      c.nameLower[pos] = lower(itemName(k, pos));
       if (ps[pos] == "User") user = true;
       else if (ps[pos] != "Factory" && std::find(authors.begin(), authors.end(), ps[pos]) == authors.end()) authors.push_back(ps[pos]);
       if (std::find(types.begin(), types.end(), pt[pos]) == types.end()) types.push_back(pt[pos]);
     }
     std::sort(authors.begin(), authors.end(), lessNoCase);
     std::sort(types.begin(), types.end(), lessNoCase);
-    pbSources = {"All", "Factory"};
-    if (user) pbSources.push_back("User");
-    pbSources.insert(pbSources.end(), authors.begin(), authors.end());
-    pbTypeNames = types;
-    posSource.assign(numPatches(), 0), posType.assign(numPatches(), 0);
-    for (int pos = 0; pos < numPatches(); ++pos) {
-      posSource[pos] = (int)(std::find(pbSources.begin(), pbSources.end(), ps[pos]) - pbSources.begin());
-      posType[pos] = (int)(std::find(types.begin(), types.end(), pt[pos]) - types.begin());
+    c.sources = {"All", "Factory"};
+    if (user) c.sources.push_back("User");
+    c.sources.insert(c.sources.end(), authors.begin(), authors.end());
+    c.typeNames = types;
+    c.posSource.assign(n, 0), c.posType.assign(n, 0);
+    for (int pos = 0; pos < n; ++pos) {
+      c.posSource[pos] = (int)(std::find(c.sources.begin(), c.sources.end(), ps[pos]) - c.sources.begin());
+      c.posType[pos] = (int)(std::find(types.begin(), types.end(), pt[pos]) - types.begin());
     }
-    auto s = std::find(pbSources.begin(), pbSources.end(), keepS);
-    pbSrc = s == pbSources.end() ? 0 : (int)(s - pbSources.begin());
-    pbFilter(keepT);
+    auto s = std::find(c.sources.begin(), c.sources.end(), keepS);
+    c.src = s == c.sources.end() ? 0 : (int)(s - c.sources.begin());
+    pbFilter(k, keepT);
   }
-  std::string pbTypeName(int t) {
-    if (t < 0 || t >= (int)pbTypes.size()) return "";
-    return pbTypes[t] < 0 ? "All" : pbTypeNames[pbTypes[t]];
+  std::string pbTypeName(int k, int t) {
+    Cat &c = cats[k];
+    if (t < 0 || t >= (int)c.types.size()) return "";
+    return c.types[t] < 0 ? "All" : c.typeNames[c.types[t]];
   }
-  bool pbGrouped() {
-    return pbGroup && pbSrc == 0 && pbType < (int)pbTypes.size() && (pbTypes[pbType] >= 0 || !pbWords.empty());
+  bool pbGrouped(int k) {
+    Cat &c = cats[k];
+    return pbGroup && c.src == 0 && c.type < (int)c.types.size() && (c.types[c.type] >= 0 || !c.words.empty());
   }
-  bool pbMatch(int pos) {                      // every word of the search in the patch's name
-    for (auto &w : pbWords)
-      if (nameLower[pos].find(w) == std::string::npos) return false;
+  bool pbMatch(int k, int pos) {               // every word of the search in the item's name
+    for (auto &w : cats[k].words)
+      if (cats[k].nameLower[pos].find(w) == std::string::npos) return false;
     return true;
   }
-  // the selected source's types and the patches of its selected type and the search (keepType still selected if the
+  // the selected source's types and the items of its selected type and the search (keepType still selected if the
   // source has it), grouped by source if pbGrouped()
-  void pbFilter(const std::string &keepType) {
+  void pbFilter(int k, const std::string &keepType) {
+    Cat &c = cats[k];
+    int n = itemCount(k);
     std::vector<int> ts;
-    for (int pos = 0; pos < numPatches(); ++pos)
-      if ((pbSrc == 0 || posSource[pos] == pbSrc) && std::find(ts.begin(), ts.end(), posType[pos]) == ts.end())
-        ts.push_back(posType[pos]);
-    std::sort(ts.begin(), ts.end());           // (pbTypeNames is sorted)
-    pbTypes = {-1};
-    pbTypes.insert(pbTypes.end(), ts.begin(), ts.end());
-    pbType = 0;
-    for (int t = 0; t < (int)pbTypes.size(); ++t)
-      if (pbTypeName(t) == keepType) pbType = t;
+    for (int pos = 0; pos < n; ++pos)
+      if ((c.src == 0 || c.posSource[pos] == c.src) && std::find(ts.begin(), ts.end(), c.posType[pos]) == ts.end())
+        ts.push_back(c.posType[pos]);
+    std::sort(ts.begin(), ts.end());           // (typeNames is sorted)
+    c.types = {-1};
+    c.types.insert(c.types.end(), ts.begin(), ts.end());
+    c.type = 0;
+    for (int t = 0; t < (int)c.types.size(); ++t)
+      if (pbTypeName(k, t) == keepType) c.type = t;
     std::vector<int> hits;
-    for (int pos = 0; pos < numPatches(); ++pos)
-      if ((pbSrc == 0 || posSource[pos] == pbSrc) && (pbTypes[pbType] < 0 || posType[pos] == pbTypes[pbType]) &&
-          pbMatch(pos))
+    for (int pos = 0; pos < n; ++pos)
+      if ((c.src == 0 || c.posSource[pos] == c.src) && (c.types[c.type] < 0 || c.posType[pos] == c.types[c.type]) &&
+          pbMatch(k, pos))
         hits.push_back(pos);
-    pbPatches = (int)hits.size();
-    pbInGroup.assign(pbSources.size(), 0);
-    pbList.clear();
-    if (pbGrouped()) {
-      std::vector<std::vector<int>> by(pbSources.size());
-      for (int pos : hits) by[posSource[pos]].push_back(pos);
+    c.items = (int)hits.size();
+    c.inGroup.assign(c.sources.size(), 0);
+    c.list.clear();
+    if (pbGrouped(k)) {
+      std::vector<std::vector<int>> by(c.sources.size());
+      for (int pos : hits) by[c.posSource[pos]].push_back(pos);
       for (int s = 1; s < (int)by.size(); ++s)
         if (!by[s].empty()) {
-          pbList.push_back(-1 - s);
-          pbList.insert(pbList.end(), by[s].begin(), by[s].end());
-          pbInGroup[s] = (int)by[s].size();
+          c.list.push_back(-1 - s);
+          c.list.insert(c.list.end(), by[s].begin(), by[s].end());
+          c.inGroup[s] = (int)by[s].size();
         }
     } else {
-      pbList = hits;
+      c.list = hits;
     }
-    for (int l = 0; l < 3; ++l) pbTop[l] = clampi(pbTop[l], 0, pbMaxTop(l));
-    int sel = pbSel(2);                        // the patch list from the browsed patch, else from its start
-    pbTop[2] = sel >= 0 ? clampi(sel - 1, 0, pbMaxTop(2)) : 0;
-    pbShow(0), pbShow(1), pbShow(2);
-    for (int l = 0; l < 3; ++l) pbBarSync(l);
+    for (int l = 0; l < 3; ++l) c.top[l] = clampi(c.top[l], 0, pbMaxTop(k, l));
+    int sel = pbSel(k, 2);                     // the item list from the selected item, else from its start
+    c.top[2] = sel >= 0 ? clampi(sel - 1, 0, pbMaxTop(k, 2)) : 0;
+    pbShow(k, 0), pbShow(k, 1), pbShow(k, 2);
+    for (int l = 0; l < 3; ++l) pbBarSync(k, l);
   }
-  // the browsed patch's source and type selected (the pop-over opening on a patch the lists don't have)
-  void pbFromBrowse() {
-    if (browse < 0 || browse >= numPatches()) return;
-    pbSrc = posSource[browse];
-    pbWantType = pbTypeNames[posType[browse]];
-    pbFilter(pbWantType);
-    pbFresh = false;
+  // the selected item's source and type selected (the view opening on an item the lists don't have)
+  void pbFromBrowse(int k) {
+    Cat &c = cats[k];
+    int pos = k ? wtPosOrNone() : browse;
+    if (pos < 0 || pos >= itemCount(k)) return;
+    c.src = c.posSource[pos];
+    c.wantType = c.typeNames[c.posType[pos]];
+    pbFilter(k, c.wantType);
+    c.fresh = false;
   }
-  int pbCount(int l) { return l == 0 ? (int)pbSources.size() : l == 1 ? (int)pbTypes.size() : (int)pbList.size(); }
-  int pbRows() const { return pbMacros ? PB_ROWS : PB_ROWS_MAX; }   // the rows each list shows (OPTIONS: macro knobs)
-  int pbMaxTop(int l) { return std::max(0, pbCount(l) - pbRows()); }
-  bool pbPickable(int l, int idx) { return idx >= 0 && idx < pbCount(l) && (l < 2 || pbList[idx] >= 0); }
-  int pbSel(int l) {
-    if (l == 0) return pbSrc;
-    if (l == 1) return pbType;
-    auto it = std::find(pbList.begin(), pbList.end(), browse);
-    return it == pbList.end() ? -1 : (int)(it - pbList.begin());
+  int pbCount(int k, int l) {
+    Cat &c = cats[k];
+    return l == 0 ? (int)c.sources.size() : l == 1 ? (int)c.types.size() : (int)c.list.size();
   }
-  bool browsing() const { return vpView == 1; }
-  // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or BROWSE isn't)
+  // the rows each list shows: OPTIONS' macro knobs take two (the wavetable browser always has its knobs)
+  int pbRows(int k) const { return pbMacros || k ? PB_ROWS : PB_ROWS_MAX; }
+  int pbMaxTop(int k, int l) { return std::max(0, pbCount(k, l) - pbRows(k)); }
+  bool pbPickable(int k, int l, int idx) { return idx >= 0 && idx < pbCount(k, l) && (l < 2 || cats[k].list[idx] >= 0); }
+  // the item selected: the browse position (a patch), the wavetable waiting to load or else the oscillator's own
+  int pbItem(int k) {
+    if (!k) return browse;
+    return auditionDue && auditionCat == 1 ? wtBrowse : wtPosOrNone();
+  }
+  int pbSel(int k, int l) {
+    Cat &c = cats[k];
+    if (l == 0) return c.src;
+    if (l == 1) return c.type;
+    int item = pbItem(k);
+    if (item < 0) return -1;
+    auto it = std::find(c.list.begin(), c.list.end(), item);
+    return it == c.list.end() ? -1 : (int)(it - c.list.begin());
+  }
+  bool browsing() const { return vpView == 1 || vpView == 4; }
+  // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or no list is)
   int pbRow(int l) {
-    int sel = pbSel(l);
-    if (!browsing() || sel < pbTop[l] || sel >= pbTop[l] + pbRows()) return 0;
-    return sel - pbTop[l] + 1;
+    int k = catIdx(), sel = pbSel(k, l), top = cats[k].top[l];
+    if (!browsing() || sel < top || sel >= top + pbRows(k)) return 0;
+    return sel - top + 1;
   }
-  void pbShow(int l) {                         // the rows shown so that the selection is among them (and its title)
-    int sel = pbSel(l);
+  void pbShow(int k, int l) {                  // the rows shown so that the selection is among them (and its title)
+    Cat &c = cats[k];
+    int sel = pbSel(k, l);
     if (sel < 0) return;
-    if (sel < pbTop[l]) pbTop[l] = sel;
-    else if (sel >= pbTop[l] + pbRows()) pbTop[l] = sel - pbRows() + 1;
-    if (l == 2 && sel == pbTop[2] && sel > 0 && pbList[sel - 1] < 0) pbTop[2] = sel - 1;
-    pbBarSync(l);
+    if (sel < c.top[l]) c.top[l] = sel;
+    else if (sel >= c.top[l] + pbRows(k)) c.top[l] = sel - pbRows(k) + 1;
+    if (l == 2 && sel == c.top[2] && sel > 0 && c.list[sel - 1] < 0) c.top[2] = sel - 1;
+    pbBarSync(k, l);
   }
   // the scroll bar for the rows shown: its thumb from the first row's place in the list to the last's (at least two of
   // the Q edge positions long). pb<x>_bar: the top's frame, PB_BAR_FRAMES - 1 at the bar's top .. 1 at its bottom;
   // pb<x>_bar_end: the end's, 1 at the top .. PB_BAR_FRAMES - 1 at the bottom; both 0 (no bar) if the rows all fit
   static constexpr int kBarQ = PB_BAR_FRAMES - 2;
-  void pbBarSync(int l) {
-    int cnt = pbCount(l), m = pbMaxTop(l);
+  void pbBarSync(int k, int l) {
+    Cat &c = cats[k];
+    int cnt = pbCount(k, l), m = pbMaxTop(k, l);
     if (!m) {
-      pbBarV[l] = pbBarEnd[l] = 0;
+      c.barV[l] = c.barEnd[l] = 0;
       return;
     }
-    int qb = clampi((int)lroundf((float)(pbTop[l] + pbRows()) / cnt * kBarQ), 2, kBarQ);
-    int qa = std::min((int)lroundf((float)pbTop[l] / cnt * kBarQ), qb - 2);
-    pbBarV[l] = (float)(PB_BAR_FRAMES - 1 - qa) / (PB_BAR_FRAMES - 1);
-    pbBarEnd[l] = (float)(qb + 1) / (PB_BAR_FRAMES - 1);
+    int qb = clampi((int)lroundf((float)(c.top[l] + pbRows(k)) / cnt * kBarQ), 2, kBarQ);
+    int qa = std::min((int)lroundf((float)c.top[l] / cnt * kBarQ), qb - 2);
+    c.barV[l] = (float)(PB_BAR_FRAMES - 1 - qa) / (PB_BAR_FRAMES - 1);
+    c.barEnd[l] = (float)(qb + 1) / (PB_BAR_FRAMES - 1);
   }
   // a host set of a scroll bar (a drag on its thumb, or MPC's echo of the value reported): the rows shown follow
   void pbSetBar(int l, float v) {
     if (logMoves) sxxl::Diag::get().log("move: %.3f s bar %d = %.4f", frames / 44100.0, l + 1, v);
-    if (fabsf(v - pbBarV[l]) < 1e-5f) return;
-    int m = pbMaxTop(l);
+    int k = catIdx();
+    Cat &c = cats[k];
+    if (fabsf(v - c.barV[l]) < 1e-5f) return;
+    int m = pbMaxTop(k, l);
     float lo = 1.f / (PB_BAR_FRAMES - 1);
     if (!m || v < lo) restDue[P_PBS_BAR + l * kPadStride] = true;   // (back to no bar, or to the bottom's frame)
     if (m) {
       float qa = (PB_BAR_FRAMES - 1) * (1.f - v);                     // the thumb's top, 0 at the bar's top
-      pbTop[l] = clampi((int)lroundf(qa / kBarQ * pbCount(l)), 0, m);
-      pbBarSync(l);
-      pbBarV[l] = std::max(v, lo);
+      c.top[l] = clampi((int)lroundf(qa / kBarQ * pbCount(k, l)), 0, m);
+      pbBarSync(k, l);
+      c.barV[l] = std::max(v, lo);
     }
     pbOpts = false;
     if (fling.col == l) fling = Fling();     // (a touch on a gliding list stops it)
     bump();
   }
   void pbScroll(int l, int rows) {
-    pbTop[l] = clampi(pbTop[l] + rows, 0, pbMaxTop(l));
-    pbBarSync(l);
+    int k = catIdx();
+    cats[k].top[l] = clampi(cats[k].top[l] + rows, 0, pbMaxTop(k, l));
+    pbBarSync(k, l);
   }
   static int pbSelParam(int l) { return l == 0 ? P_PBS_SEL : l == 1 ? P_PBT_SEL : P_PBP_SEL; }
   static int pbListOf(int i) {
@@ -1259,18 +1316,21 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return -1;
   }
   void pbSelect(int l, int idx) {
+    int k = catIdx();
+    Cat &c = cats[k];
     if (l == 0) {
-      pbSrc = idx;
-      pbFilter(pbWantType);
+      c.src = idx;
+      pbFilter(k, c.wantType);
     } else if (l == 1) {
-      pbType = idx;
-      pbWantType = pbTypeName(pbType);
-      pbFilter(pbWantType);
+      c.type = idx;
+      c.wantType = pbTypeName(k, c.type);
+      pbFilter(k, c.wantType);
     } else {
-      browse = pbList[idx];
-      auditionDue = true, auditionAt = frames + kAuditionFrames;
+      if (k) wtBrowse = c.list[idx];
+      else browse = c.list[idx];
+      auditionDue = true, auditionCat = k, auditionAt = frames + kAuditionFrames;
     }
-    pbShow(l);
+    pbShow(k, l);
     bump();
   }
   void pbFocusOn(int l) {
@@ -1279,15 +1339,16 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // a touch on row r (0-based) of column l: the column takes the wheel; a row with something on it is selected (taken
   // back if the touch turns out to be a drag)
   void pbTap(int l, int r) {
+    int k = catIdx();
     pbFocusOn(l);
     bool gliding = fling.col == l;             // (a touch on a gliding list stops it, as on a phone: no selection)
     touch = Touch();
     touch.col = l, touch.at = touch.start = frames, fling = Fling();
-    int idx = pbTop[l] + r;
-    if (!gliding && pbPickable(l, idx) && idx != pbSel(l)) {
+    int idx = cats[k].top[l] + r;
+    if (!gliding && pbPickable(k, l, idx) && idx != pbSel(k, l)) {
       touch.undo = true;
-      touch.prevSel = pbSel(l), touch.prevBrowse = browse, touch.prevType = pbWantType;
-      touch.prevDue = auditionDue, touch.prevAt = auditionAt;
+      touch.prevSel = pbSel(k, l), touch.prevBrowse = k ? wtBrowse : browse, touch.prevType = cats[k].wantType;
+      touch.prevDue = auditionDue, touch.prevAt = auditionAt, touch.prevCat = auditionCat;
       pbSelect(l, idx);
     }
     bump();
@@ -1301,38 +1362,42 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void pbUntap() {                             // a drag: the selection as before its touch, the rows as dragged
     if (!touch.undo) return;
     touch.undo = false;
-    int l = touch.col, top = pbTop[l];
+    int k = catIdx(), l = touch.col;
+    Cat &c = cats[k];
+    int top = c.top[l];
     if (l == 2) {
       if (!auditionDue) return;                // (loaded already: it stays)
-      browse = touch.prevBrowse, auditionDue = touch.prevDue, auditionAt = touch.prevAt;
+      (k ? wtBrowse : browse) = touch.prevBrowse;
+      auditionDue = touch.prevDue, auditionAt = touch.prevAt, auditionCat = touch.prevCat;
       return;
     }
     if (touch.prevSel < 0) return;
-    pbWantType = touch.prevType;
-    if (l == 0) pbSrc = touch.prevSel, pbFilter(pbWantType);
-    else pbType = touch.prevSel, pbFilter(pbTypeName(pbType));
-    pbTop[l] = top;
-    pbBarSync(l);
+    c.wantType = touch.prevType;
+    if (l == 0) c.src = touch.prevSel, pbFilter(k, c.wantType);
+    else c.type = touch.prevSel, pbFilter(k, pbTypeName(k, c.type));
+    c.top[l] = top;
+    pbBarSync(k, l);
   }
   // the wheel: steps (a click each) of the selection in column l, over the titles; with nothing selected the first
   // step selects the first row shown
   void pbStep(int l, int steps) {
-    int cnt = pbCount(l), sel = pbSel(l), dir = steps > 0 ? 1 : -1, idx = sel;
+    int k = catIdx();
+    int cnt = pbCount(k, l), sel = pbSel(k, l), dir = steps > 0 ? 1 : -1, idx = sel;
     if (!cnt || !steps) return;
     if (sel < 0) {
-      idx = pbTop[l];
-      while (idx < cnt && !pbPickable(l, idx)) ++idx;
+      idx = cats[k].top[l];
+      while (idx < cnt && !pbPickable(k, l, idx)) ++idx;
       if (idx >= cnt) return;
       steps -= dir;
     }
-    for (int k = 0; k < abs(steps); ++k) {
+    for (int j_ = 0; j_ < abs(steps); ++j_) {
       int j = idx + dir;
-      while (j >= 0 && j < cnt && !pbPickable(l, j)) j += dir;
+      while (j >= 0 && j < cnt && !pbPickable(k, l, j)) j += dir;
       if (j < 0 || j >= cnt) break;
       idx = j;
     }
     if (idx != sel) pbSelect(l, idx);
-    else pbShow(l);
+    else pbShow(k, l);
   }
   // a host set of pb_nav: MPC's read-back plus the wheel's or the drag's move (or its echo of the value reported).
   // A drag comes as a knob's moves within pb_nav's 0..1, the whole range over the knob's height (PB_DRAG_ROWS rows,
@@ -1407,8 +1472,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       touch.ended = true;
       float speed = 0;
       pbDragSpeed(nullptr, &speed);
-      int l = touch.col;
-      if (flingTime > 0 && fabsf(speed) >= 5.f && (speed > 0 ? pbTop[l] < pbMaxTop(l) : pbTop[l] > 0))
+      int l = touch.col, k = catIdx();
+      if (flingTime > 0 && fabsf(speed) >= 5.f && (speed > 0 ? cats[k].top[l] < pbMaxTop(k, l) : cats[k].top[l] > 0))
         fling.col = l, fling.speed = std::max(-150.f, std::min(150.f, speed)), fling.acc = touch.acc;
       if (fabsf(navHost - 0.5f) > 1e-4f) navHost = 0.5f, restDue[P_PB_NAV] = true, bump();
       sxxl::Diag::get().log("drag: column %d, %d moves in %d ms, pb_nav %.3f -> %.3f (%.3f..%.3f, largest move %.3f), "
@@ -1416,80 +1481,96 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
                             (int)((touch.at - touch.start) * 1000 / 44100), touch.v0, navMpc, touch.vMin, touch.vMax,
                             touch.maxStep, touch.rows, fling.col >= 0 ? fling.speed : 0.f);
     }
+    wtTick();
     if (fling.col < 0) return;
     float dt = nFrames / 44100.f;
     fling.acc += fling.speed * dt;
     fling.speed *= expf(-dt / std::max(flingTime, 0.05f));
-    int n = (int)fling.acc, l = fling.col, top = pbTop[l];
+    int n = (int)fling.acc, l = fling.col, top = cur().top[l];
     if (n) {
       fling.acc -= n, pbScroll(l, n);
       bump();
     }
-    if (fabsf(fling.speed) < 2.f || (n && pbTop[l] == top)) fling = Fling();   // slow, or at the end
+    if (fabsf(fling.speed) < 2.f || (n && cur().top[l] == top)) fling = Fling();   // slow, or at the end
   }
-  // a push of the wheel: SOURCE and TYPE give it to the next column, PATCHES loads the selected patch now
+  // a push of the wheel: SOURCE and TYPE give it to the next column, the items' column loads the selected one now
   void pbPush() {
-    int l = (pbFocus ? pbFocus : pbLastFocus) - 1;
+    int k = catIdx(), l = (pbFocus ? pbFocus : pbLastFocus) - 1;
     if (l < 2) {
       pbFocusOn(l + 1);
     } else {
       pbFocusOn(2);
-      int id = patchAt(browse);
-      if (pbSel(2) >= 0 && id >= 0 && synth->storage.patch_list[id].path.generic_string() != loadedPath)
-        auditionDue = true, auditionAt = frames;
+      if (k) {
+        int pos = pbItem(1);
+        if (pbSel(1, 2) >= 0 && !wtIsLoaded(pos)) wtBrowse = pos, auditionDue = true, auditionCat = 1, auditionAt = frames;
+      } else {
+        int id = patchAt(browse);
+        if (pbSel(0, 2) >= 0 && id >= 0 && synth->storage.patch_list[id].path.generic_string() != loadedPath)
+          auditionDue = true, auditionCat = 0, auditionAt = frames;
+      }
     }
     bump();
   }
   void pbPage(int l, int dir) {
     pbFocusOn(l);
-    pbScroll(l, dir * pbRows());
+    pbScroll(l, dir * pbRows(catIdx()));
     bump();
   }
   std::string pbRowText(int l, int r) {
-    int idx = pbTop[l] + r;
-    if (l == 2 && !pbCount(2) && r == 0) return pbWords.empty() ? "" : "No patch has \"" + pbFind + "\"";
-    if (idx < 0 || idx >= pbCount(l)) return "";
-    if (l == 0) return pbSources[idx];
-    if (l == 1) return pbTypeName(idx);
-    if (pbList[idx] < 0) return "";
-    int id = patchAt(pbList[idx]);
-    return id >= 0 ? synth->storage.patch_list[id].name : "";
+    int k = catIdx();
+    Cat &c = cats[k];
+    int idx = c.top[l] + r;
+    if (l == 2 && !pbCount(k, 2) && r == 0)
+      return c.words.empty() ? "" : std::string(k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
+    if (idx < 0 || idx >= pbCount(k, l)) return "";
+    if (l == 0) return c.sources[idx];
+    if (l == 1) return pbTypeName(k, idx);
+    if (c.list[idx] < 0) return "";
+    return itemName(k, c.list[idx]);
   }
-  // row r of the patch list: what it is (gen_params PB_KINDS: Plain, Title, Member, Last), its title's text, its info
+  // row r of the item list: what it is (gen_params PB_KINDS: Plain, Title, Member, Last), its title's text, its info
   int pbKind(int r) {
-    int idx = pbTop[2] + r;
-    if (!browsing() || idx >= pbCount(2)) return 0;
-    if (pbList[idx] < 0) return 1;
-    if (!pbGrouped()) return 0;
-    return idx + 1 >= pbCount(2) || pbList[idx + 1] < 0 ? 3 : 2;
+    int k = catIdx();
+    Cat &c = cats[k];
+    int idx = c.top[2] + r;
+    if (!browsing() || idx >= pbCount(k, 2)) return 0;
+    if (c.list[idx] < 0) return 1;
+    if (!pbGrouped(k)) return 0;
+    return idx + 1 >= pbCount(k, 2) || c.list[idx + 1] < 0 ? 3 : 2;
   }
   std::string pbHeadText(int r) {
-    int idx = pbTop[2] + r;
-    if (idx < 0 || idx >= pbCount(2) || pbList[idx] >= 0) return "";
-    int s = -1 - pbList[idx];
-    return pbSources[s] + "   " + std::to_string(pbInGroup[s]);
+    int k = catIdx();
+    Cat &c = cats[k];
+    int idx = c.top[2] + r;
+    if (idx < 0 || idx >= pbCount(k, 2) || c.list[idx] >= 0) return "";
+    int s = -1 - c.list[idx];
+    return c.sources[s] + "   " + std::to_string(c.inGroup[s]);
   }
   std::string pbInfoText(int r) {             // what the lists don't say: the source (unless grouped), the type
-    int idx = pbTop[2] + r;
-    if (!pbInfo || idx < 0 || idx >= pbCount(2) || pbList[idx] < 0) return "";
+    int k = catIdx();
+    Cat &c = cats[k];
+    int idx = c.top[2] + r;
+    if (!pbInfo || idx < 0 || idx >= pbCount(k, 2) || c.list[idx] < 0) return "";
     std::string s;
-    if (pbSrc == 0 && !pbGrouped()) s = pbSources[posSource[pbList[idx]]];
-    if (pbTypes[pbType] < 0) s += (s.empty() ? "" : ", ") + pbTypeNames[posType[pbList[idx]]];
+    if (c.src == 0 && !pbGrouped(k)) s = c.sources[c.posSource[c.list[idx]]];
+    if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + c.typeNames[c.posType[c.list[idx]]];
     return s;
   }
-  std::string pbPos() { return std::to_string(pbPatches); }
-  // the search: its words, the patch list anew
+  std::string pbPos() { return std::to_string(cur().items); }
+  // the search: its words, the item list anew
   void pbSetFind(const std::string &s) {
-    pbFind = s;
-    pbWords.clear();
+    int k = catIdx();
+    Cat &c = cats[k];
+    c.find = s;
+    c.words.clear();
     std::string w, ls = lower(s);
-    for (char c : ls + " ")
-      if (c == ' ') {
-        if (!w.empty()) pbWords.push_back(w), w.clear();
+    for (char ch : ls + " ")
+      if (ch == ' ') {
+        if (!w.empty()) c.words.push_back(w), w.clear();
       } else {
-        w += c;
+        w += ch;
       }
-    pbFilter(pbTypeName(pbType));
+    pbFilter(k, pbTypeName(k, c.type));
   }
   // browser.conf (the user folder): the options, the same for every instance
   void pbLoadConf() {
@@ -1510,12 +1591,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   void pbSaveConf() {
     if (FILE *f = fopen((userDir + "/browser.conf").c_str(), "w")) {
-      fprintf(f, "# SurgeXXL: the patch browser's OPTIONS (the pop-over's BROWSE), the same for every instance.\n"
-                 "# group_by_source: with SOURCE All and a TYPE or a search, each source's patches under its name\n"
+      fprintf(f, "# SurgeXXL: the browsers' OPTIONS (the pop-over's BROWSE, the OSC page's wavetable browser), the same\n"
+                 "# for every instance.\n"
+                 "# group_by_source: with SOURCE All and a TYPE (FOLDER) or a search, each source's items under its name\n"
                  "group_by_source = %s\n"
-                 "# source_and_type: on each patch's row, its source and type where the lists don't say them\n"
+                 "# source_and_type: on each item's row, its source and type (folder) where the lists don't say them\n"
                  "source_and_type = %s\n"
-                 "# macro_knobs: the macro knobs under the pop-over (off: two rows more in each list)\n"
+                 "# macro_knobs: the macro knobs under the patch browser (off: two rows more in each list)\n"
                  "macro_knobs = %s\n"
                  "# a drag in a list: drag_speed 1 moves the rows with the finger (2: twice as far), at most\n"
                  "# drag_speed_up times that when the finger is fast, then the rows glide on, slowing down in about\n"
@@ -1533,7 +1615,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return n >= 1 && n <= KB_KEY_COUNT ? keys[n - 1] : "";
   }
   void kbOpen() {
-    kbText = pbFind, kbShift = 0, pbOpts = false;
+    kbBack = vpView == 4 ? 4 : 1;              // (catIdx() stays the list's)
+    kbText = cur().find, kbShift = 0, pbOpts = false;
     vpView = 3;
     bump();
   }
@@ -1546,7 +1629,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     } else if (k == "SHIFT") {
       kbShift = (kbShift + 1) % 3;
     } else if (k == "DONE") {
-      vpView = vpPage;
+      vpView = kbBack;
     } else if (kbText.size() < kKbMax && (k == "SPACE" || k.size() == 1)) {
       char c = k == "SPACE" ? ' ' : k[0];
       if (isalpha((unsigned char)c)) {
@@ -1555,54 +1638,146 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       }
       kbText += c;
     }
-    if (kbText != pbFind) pbSetFind(kbText);   // the list follows the typing
+    if (kbText != cur().find) pbSetFind(kbText);   // the list follows the typing
     bump();
   }
   std::string kbInfo() {
-    if (pbWords.empty()) return "Type a part of a patch name";
-    if (!pbPatches) return "No patch found";
-    return pbPatches == 1 ? "1 patch found" : std::to_string(pbPatches) + " patches found";
+    int k = catIdx();
+    Cat &c = cats[k];
+    const char *one = k ? "wavetable" : "patch", *many = k ? "wavetables" : "patches";
+    if (c.words.empty()) return std::string("Type a part of a ") + one + " name";
+    if (!c.items) return std::string("No ") + one + " found";
+    return c.items == 1 ? std::string("1 ") + one + " found" : std::to_string(c.items) + " " + many + " found";
   }
+  // the pop-over opened (on the sub-page last shown) or closed
   void vpToggle(bool open) {
     if (open == (vpView != 0)) return;
     vpView = open ? vpPage : 0;
     pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();   // the wheel's column framed again once a pad has the focus
     if (open) {
-      revertArmed = true, armBrowse = browse;  // the next patch loaded keeps the sound (and selection) before it
-      if (pbFresh || pbSel(2) < 0) pbFromBrowse();
-      pbShow(2);
+      revertArmed = true, armBrowse = browse;  // the next load keeps the sound (and selection) before it
+      if (cats[0].fresh || pbSel(0, 2) < 0) pbFromBrowse(0);
+      pbShow(0, 2);
     }
     bump();
   }
-  // after each block: the selected patch loads once the selection has rested
+  // after each block: the selected patch (or wavetable) loads once the selection has rested
   void auditionTick() {
     if (!auditionDue || loading || frames < auditionAt) return;
     auditionDue = false;
+    if (auditionCat == 1) {
+      if (wtBrowse < 0 || wtBrowse >= (int)wtOrder.size() || wtIsLoaded(wtBrowse)) return;
+      keepRevert();
+      wtLoad(wtBrowse);
+      return;
+    }
     int id = patchAt(browse);
     if (id < 0 || synth->storage.patch_list[id].path.generic_string() == loadedPath) return;
-    if (revertArmed) {
-      revertState = stateString();     // (its browse position is already the new patch's: revertBrowse is the old)
-      haveRevert = !revertState.empty(), revertArmed = false, revertBrowse = armBrowse;
-    }
+    keepRevert();
     loadBrowsed();
+  }
+  // the first load since the pop-over opened: the sound before it, for REVERT (its browse position is already the new
+  // patch's: revertBrowse is the old)
+  void keepRevert() {
+    if (!revertArmed) return;
+    revertState = stateString();
+    haveRevert = !revertState.empty(), revertArmed = false, revertBrowse = armBrowse;
   }
   void revert() {
     if (!haveRevert) return;
     auditionDue = false;
     finishLoad(true);
+    int o = osc, l = lfo, f = fxPos;             // the sound back, the pages showing what they show (OSC 2 stays)
     setState(revertState.c_str());
+    osc = o, lfo = l, fxPos = f;
     haveRevert = false, revertArmed = true, loadedPath.clear();
     browse = armBrowse = revertBrowse;  // the selection as before the browsing (lit if it's in the list shown);
                                         // SOURCE and TYPE stay where the browsing was
-    pbShow(2);
+    pbShow(0, 2), pbShow(1, 2);
     sxxl::Diag::get().log("REVERT: %s", loadedName.c_str());
     bump();
+  }
+  // ---- The wavetable browser ----
+  // The OSC page's BROWSE (wt_browse), or a push of the wheel on its wavetable's name or folder (wt_push), shows the
+  // pop-over's view Tables over the OSC page: SOURCE (All, Factory, User, the third-party authors), FOLDER (All and
+  // the source's folders) and the wavetables, the patch browser's lists, pads, scroll bars, search and OPTIONS on the
+  // same parameters (catIdx() 1: cats[1], from wtOrder). Beside them the selected oscillator's table and its live
+  // waveform, under them its parameters as knobs (the page's Q-Links turn them too). A table selected loads into the
+  // selected oscillator once the selection rests, as a patch does (an oscillator of a type that plays no table becomes
+  // a Wavetable one); the selection shown is the oscillator's own table otherwise, so it follows OSC 1 / 2 / 3 and a
+  // load. REVERT (the first load since the pop-over opened kept the whole sound) puts back the sound from before.
+  // The OSC page's name and folder are pads (wt_tap, wt_cat_tap) on wt_nav: a touch gives one MPC's focus (its ring)
+  // and the data wheel (and +/-) steps the table or the folder (wtNav); a drag on one steps too, a step per
+  // WT_DRAG_PX px; wt_nav goes back to the middle as pb_nav does.
+  void wbOpen() {
+    if (vpView == 4 || loading) return;
+    if (!vpView) revertArmed = true, armBrowse = browse;
+    vpView = 4;
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    if (cats[1].fresh || pbSel(1, 2) < 0) pbFromBrowse(1);
+    pbShow(1, 2);
+    bump();
+  }
+  void wbOscChanged() {                        // OSC 1 / 2 / 3: a table waiting to load is for the one before
+    if (auditionDue && auditionCat == 1) auditionDue = false;
+    if (vpView == 4 || (vpView == 3 && kbBack == 4)) {
+      if (pbSel(1, 2) < 0) pbFromBrowse(1);
+      pbShow(1, 2);
+    }
+  }
+  void wtNav(float v) {
+    if (logMoves)
+      sxxl::Diag::get().log("move: %.3f s wt_nav = %.4f (reported %.4f)", frames / 44100.0, v, wtNavHost);
+    float d = v - wtNavHost, dm = v - wtNavMpc;
+    wtNavMpc = v;
+    if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
+    bool drag = wtTouched && frames - wtTouchAt < kTouchFrames;
+    wtNavHost = v;
+    if (!drag && (v < 0.2f || v > 0.8f)) wtNavHost = 0.5f, restDue[P_WT_NAV] = true;   // the wheel: room both ways
+    if (fabsf(d) < 1e-5f || fabsf(d) > 0.3f || loading) return;                     // an echo, or not ours
+    int steps;
+    if (drag) {
+      wtTouchAt = frames, ++wtMoves;
+      wtDragAcc += d * WT_DRAG_STEPS;
+      steps = (int)(wtDragAcc + (wtDragAcc > 0 ? 1e-4f : -1e-4f));
+      wtDragAcc -= steps;
+    } else {
+      wtTouched = false;
+      steps = (int)lroundf(d / kWheelStep);
+      if (!steps) steps = d > 0 ? 1 : -1;
+    }
+    if (steps) wtStep(wtFocus == 2 ? 2 : 1, steps);
+    bump();
+  }
+  void wtTick() {                              // a drag's end: wt_nav back to the middle
+    if (wtTouched && wtMoves && frames - wtTouchAt >= kDragQuiet) {
+      wtTouched = false, wtMoves = 0;
+      if (fabsf(wtNavHost - 0.5f) > 1e-4f) wtNavHost = 0.5f, restDue[P_WT_NAV] = true, bump();
+    }
+  }
+  void wtPad(int focus) {
+    wtFocus = focus, wtTouched = true, wtTouchAt = frames, wtMoves = 0, wtDragAcc = 0;
+  }
+  // the wheel on the OSC page: the table (what = 1) or the folder (2), steps; only while the oscillator plays a table
+  // (its name and folder are shown)
+  void wtStep(int what, int steps) {
+    if (!oscUsesWt() || wtOrder.empty() || !steps) return;
+    if (what == 1) {
+      wtSelectPos(clampi(wtPos() + steps, 0, (int)wtOrder.size() - 1));
+      return;
+    }
+    for (int i = 0; i < abs(steps); ++i) wtStepFolder(steps > 0 ? 1 : -1);
   }
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
   bool vpSet(int i, float v) {
     int n = (int)lroundf(v);
     switch (i) {
-      case P_VP_OPEN: if (fires(i, v)) vpToggle(vpView == 0); return true;
+      case P_VP_OPEN:                          // (over the wavetable browser, or a page without it: the patch pop-over)
+        if (fires(i, v)) {
+          if (catIdx() == 1) vpView = vpPage, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling(), pbShow(0, 2), bump();
+          else vpToggle(vpView == 0);
+        }
+        return true;
       case P_VP_CLOSE: if (fires(i, v)) vpToggle(false); return true;
       case P_VP_PAGE:
         vpPage = clampi(n + 1, 1, 2);
@@ -1613,8 +1788,18 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_VP_VIEW: case P_VP_SHOWN: case P_VP_BACK: case P_PB_POS: case P_PB_FOCUS: case P_PB_FIND:
       case P_PB_FIND_STATE: case P_PB_OPTS: case P_KB_TEXT: case P_KB_INFO: case P_KB_SHIFT:
       case P_PBS_BAR_END: case P_PBT_BAR_END: case P_PBP_BAR_END:
+      case P_OSC_PNAME_1: case P_OSC_PNAME_2: case P_OSC_PNAME_3: case P_OSC_PNAME_4: case P_OSC_PNAME_5:
+      case P_OSC_PNAME_6: case P_OSC_PNAME_7:
         return true;                           // the engine's to report
       case P_VP_REVERT: if (fires(i, v)) revert(); return true;
+      case P_WT_BROWSE: case P_WT_PUSH: if (fires(i, v)) wbOpen(); return true;
+      case P_WT_TAP: if (fires(i, v)) wtPad(1); return true;
+      case P_WT_CAT_TAP: if (fires(i, v)) wtPad(2); return true;
+      case P_WT_NAV: wtNav(v); return true;
+      default: break;
+    }
+    if (loading && catIdx() == 1) return true; // (the wavetable lists read the oscillator: not while the load has it)
+    switch (i) {
       case P_PB_NAV: pbNav(v); return true;
       case P_PB_PUSH: if (fires(i, v)) pbPush(); return true;
       case P_PB_FIND_OPEN: if (fires(i, v)) kbOpen(); return true;
@@ -1624,7 +1809,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         bool &opt = i == P_PB_GROUP ? pbGroup : i == P_PB_INFO ? pbInfo : pbMacros;
         if (opt != (n != 0)) {
           opt = n != 0;
-          pbFilter(pbTypeName(pbType));
+          for (int k = 0; k < 2; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
           pbSaveConf();
           bump();
         }
@@ -1648,7 +1833,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       int l, r, k;
       bool tap;
       if (pbExtraRow(i, l, r, tap)) {
-        if (tap && fires(i, v) && r < pbRows()) pbTap(l, r);
+        if (tap && fires(i, v) && r < pbRows(catIdx())) pbTap(l, r);
         return true;                           // (a row's text: the engine's to report)
       }
       if (pbKindRow(i, k) >= 0) return true;   // the engine's to report
@@ -1664,16 +1849,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_VP_PAGE: return snprintf(buf, len, "%d", vpPage - 1);
       case P_VP_VIEW: return snprintf(buf, len, "%d", vpView);
-      case P_VP_SHOWN: return snprintf(buf, len, "%d", vpView ? 1 : 0);
+      case P_VP_SHOWN: return snprintf(buf, len, "%d", vpView >= 1 && vpView <= 3 ? 1 : 0);
       case P_VP_BACK: return snprintf(buf, len, "%d", vpView && haveRevert ? 1 : 0);
       case P_PB_POS: return put(buf, len, pbPos());
       case P_VP_OPEN: case P_VP_CLOSE: case P_VP_REVERT: case P_PB_PUSH: case P_PB_FIND_OPEN: case P_PB_FIND_CLEAR:
-      case P_PB_OPTS_TAP: case P_KB_KEY:
+      case P_PB_OPTS_TAP: case P_KB_KEY: case P_WT_BROWSE: case P_WT_PUSH: case P_WT_TAP: case P_WT_CAT_TAP:
         return snprintf(buf, len, "0");
       case P_PB_NAV: return snprintf(buf, len, "%.6f", navHost);
+      case P_WT_NAV: return snprintf(buf, len, "%.6f", wtNavHost);
       case P_PB_FOCUS: return snprintf(buf, len, "%d", browsing() ? pbFocus : 0);
-      case P_PB_FIND: return put(buf, len, pbFind);
-      case P_PB_FIND_STATE: return snprintf(buf, len, "%d", browsing() ? (pbFind.empty() ? 1 : 2) : 0);
+      case P_PB_FIND: return put(buf, len, cur().find);
+      case P_PB_FIND_STATE: return snprintf(buf, len, "%d", browsing() ? (cur().find.empty() ? 1 : 2) : 0);
       case P_PB_OPTS: return snprintf(buf, len, "%d", browsing() && pbOpts ? 1 : 0);
       case P_PB_GROUP: return snprintf(buf, len, "%d", pbGroup ? 1 : 0);
       case P_PB_INFO: return snprintf(buf, len, "%d", pbInfo ? 1 : 0);
@@ -1682,12 +1868,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_KB_INFO: return put(buf, len, kbInfo());
       case P_KB_SHIFT: return snprintf(buf, len, "%d", vpView == 3 ? kbShift + 1 : 0);
       case P_PBS_BAR_END: case P_PBT_BAR_END: case P_PBP_BAR_END:
-        return snprintf(buf, len, "%.6f", pbBarEnd[i - P_PBS_BAR_END]);
+        return snprintf(buf, len, "%.6f", cur().barEnd[i - P_PBS_BAR_END]);
+      case P_OSC_PNAME_1: case P_OSC_PNAME_2: case P_OSC_PNAME_3: case P_OSC_PNAME_4: case P_OSC_PNAME_5:
+      case P_OSC_PNAME_6: case P_OSC_PNAME_7: {
+        Parameter &p = oscData().p[i - P_OSC_PNAME_1];
+        return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
+      }
       default: break;
     }
     if (i >= P_PBS_TAP_1 && i < P_PBS_TAP_1 + 3 * kPadStride) {
       int l = (i - P_PBS_TAP_1) / kPadStride, k = (i - P_PBS_TAP_1) % kPadStride;
-      if (k == PB_ROWS + 1) return snprintf(buf, len, "%.6f", pbBarV[l]);
+      if (k == PB_ROWS + 1) return snprintf(buf, len, "%.6f", cur().barV[l]);
       return snprintf(buf, len, "0");
     }
     {
@@ -1695,19 +1886,19 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       bool tap;
       if (pbExtraRow(i, l, r, tap)) {
         if (tap) return snprintf(buf, len, "0");
-        return put(buf, len, r < pbRows() ? pbRowText(l, r) : "");
+        return put(buf, len, r < pbRows(catIdx()) ? pbRowText(l, r) : "");
       }
     }
     int k, r = pbKindRow(i, k);
     if (r >= 0) {
-      if (r >= pbRows()) return k ? put(buf, len, "") : snprintf(buf, len, "0");
+      if (r >= pbRows(catIdx())) return k ? put(buf, len, "") : snprintf(buf, len, "0");
       if (k == 0) return snprintf(buf, len, "%d", pbKind(r));
       return put(buf, len, k == 1 ? pbHeadText(r) : pbInfoText(r));
     }
     int l = pbListOf(i);
     if (l < 0) return -1;
     if (i == pbSelParam(l)) {
-      if (disp) return put(buf, len, pbRowText(l, pbSel(l) - pbTop[l]));
+      if (disp) return put(buf, len, pbRowText(l, pbSel(catIdx(), l) - cur().top[l]));
       return snprintf(buf, len, "%d", pbRow(l));
     }
     if (i > pbSelParam(l)) return snprintf(buf, len, "0");      // up, down
@@ -1732,6 +1923,23 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (size_t i = 0; i < o.size(); ++i)
       if (o[i] == id) return (int)i;
     return 0;
+  }
+  int wtPosOrNone() {                          // the oscillator's table in wtOrder, -1 if it isn't there (a patch's own)
+    int id = wtCurrent();
+    for (size_t i = 0; i < wtOrder.size(); ++i)
+      if (wtOrder[i] == id) return (int)i;
+    return -1;
+  }
+  bool wtIsLoaded(int pos) {                   // the oscillator plays the table at pos already
+    return pos >= 0 && pos < (int)wtOrder.size() && oscUsesWt() && wtOrder[pos] == wtCurrent();
+  }
+  // the wavetable browser's load: the table at pos into the selected oscillator (made a Wavetable one if its type plays
+  // no table)
+  void wtLoad(int pos) {
+    if (pos < 0 || pos >= (int)wtOrder.size()) return;
+    if (!oscUsesWt()) setInt(&oscData().type, ot_wavetable);
+    wtSelectPos(pos);
+    sxxl::Diag::get().log("WAVETABLE osc %d: %s", osc + 1, synth->storage.wt_list[wtOrder[pos]].path.generic_string().c_str());
   }
   bool oscUsesWt() {
     int t = oscData().type.val.i;
@@ -2307,7 +2515,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       finishLoad(true);
       sxxl::Diag::get().log("state: restoring %d bytes", (int)strlen(val));
       setState(val);
-      haveRevert = auditionDue = false, pbFresh = true;
+      haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true;
       sxxl::Diag::get().log("state: restored (%s)", loadedName.c_str());
       return;
     }
@@ -2349,7 +2557,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       return;
     }
     switch (i) {
-      case P_OSC_SEL: osc = clampi((int)lroundf(v), 0, n_oscs - 1); bump(); break;
+      case P_OSC_SEL: osc = clampi((int)lroundf(v), 0, n_oscs - 1); wbOscChanged(); bump(); break;
       case P_LFO_SEL: lfo = clampi((int)lroundf(v), 0, 5); bump(); break;
       case P_FX_SEL: fxPos = clampi((int)lroundf(v), 0, n_fx_slots - 1); bump(); break;
       case P_WT: wtSelectPos((int)lroundf(v)); break;

@@ -400,7 +400,7 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 PB_ROWS = 7
 PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
-VP_VIEWS = ["Closed", "Browse", "Voice", "Keys"]
+VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables"]   # Tables: the wavetable browser (WB_ below), the OSC page's
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
       eng_opts("vp_page", "Voice Patch Sub-page", VP_VIEWS[1:3]),
       eng_opts("vp_view", "Voice Patch View", VP_VIEWS),
@@ -481,6 +481,23 @@ for x, name in zip(PB_LISTS, ("Source", "Type", "Patch")):
 for r in range(PB_ROWS + 1, PB_ROWS_MAX + 1):
     P += [eng_opts("pbp_kind_%d" % r, "Browser Row %d Kind" % r, PB_KINDS),
           readout("pbp_head_%d" % r, "Browser Group %d" % r), readout("pbp_info_%d" % r, "Browser Patch Info %d" % r)]
+# The wavetable browser (src/engine.cpp, The wavetable browser): the pop-over's view Tables (vp_view), over the OSC page
+# only, from its BROWSE button (wt_browse) or a push of the data wheel on the wavetable's name or folder. Its lists are
+# the patch browser's own parameters (pbs_/pbt_/pbp_ rows, pads, scroll bars, pb_nav, pb_focus, the search), placed again
+# for it on the OSC page: the engine fills them with the wavetables' sources, folders and tables while Tables is shown.
+# Beside them the selected oscillator's table, name, folder and live waveform (wt_name, wt_folder, wf_/wb_), and under
+# them its seven parameters and Pitch as knobs (the OSC page's Q-Links turn the same ones), each under its name for the
+# oscillator's type (osc_pname_<n>). Its header's own
+# controls (CLOSE, OPTIONS, the OSC buttons, RESCAN) are shown by vp_view Tables; vp_shown is the patch pop-over's.
+# The OSC page's wavetable name and folder are pads (wt_tap, wt_cat_tap) on wt_nav: a touch gives that one MPC's focus,
+# and the data wheel (and +/-) then steps the table or the folder; a push of the wheel (wt_push) opens the browser.
+P += [trigger("wt_browse", "Wavetable Browser"), eng_num("wt_nav", "Wavetable Wheel", 0.0, 1.0, 0.5, reset=False),
+      trigger("wt_tap", "Wavetable Name Touch"), trigger("wt_cat_tap", "Wavetable Folder Touch"),
+      trigger("wt_push", "Wavetable Push")]
+P += [readout("osc_pname_%d" % (i + 1), "Osc Param %d Name" % (i + 1)) for i in range(7)]
+# a drag on the OSC page's name or folder: a step for every WT_DRAG_PX px of finger (its pad's knob WT_DRAG_STEPS
+# steps tall: the whole of wt_nav's range)
+WT_DRAG_STEPS, WT_DRAG_PX = 20, 40
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
@@ -532,6 +549,8 @@ def main():
         f.write("// the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)\n"
                 "#define PB_BAR_FRAMES %d\n" % PB_BAR_FRAMES)
         f.write("// a pad's knob: rows of finger travel over pb_nav's whole range\n#define PB_DRAG_ROWS %d\n" % PB_DRAG_ROWS)
+        f.write("// the OSC page's wavetable name and folder pads: wt_nav's whole range is this many steps of a drag\n"
+                "#define WT_DRAG_STEPS %d\n" % WT_DRAG_STEPS)
         f.write("// the on-screen keyboard's keys (kb_key's options 1..)\n#define KB_KEYS {%s}\n#define KB_KEY_COUNT %d\n" %
                 (", ".join('"%s"' % k.replace("\\", "\\\\").replace('"', '\\"') for k in KB_KEYS), len(KB_KEYS)))
         f.write("// the sources' short names (the list's), for the bar's prompt\n#define MOD_SOURCE_NAMES {%s}\n" %

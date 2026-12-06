@@ -27,10 +27,11 @@ MPC project.
   FM2, Window, Modern, String, Twist, Alias), 2 filters per voice in 8 configurations with all of Surge's filter types,
   the waveshaper, Amp and Filter EG, 6 voice and 6 scene LFOs (Step Seq, MSEG, Formula and the rest), the modulation
   matrix, 16 FX slots (every Surge effect but Spring Reverb), the 8 macros; MIDI notes and velocity, pitch bend, channel and poly pressure, mod wheel and the other CCs, sustain.
-- **All the patches and wavetables**: Surge's factory and third-party collections, browsed by category.
+- **All the patches and wavetables**: Surge's factory and third-party collections, each with a browser by source and
+  type (folder), with a search.
 - **Your own**: SAVE writes the sound as `SurgeXXL 001`, `002`... into `/sdcard/SurgeXXL/Patches/SurgeXXL`;
   wavetables (`.wt` or `.wav`) you copy into `/sdcard/SurgeXXL/Wavetables` appear in the list (RESCAN while the
-  plugin is open). Your files come first in both lists.
+  plugin is open: RESCAN in the wavetable browser). Your files come first in both lists.
 - **A live waveform**: the OSC page draws one cycle of the selected oscillator (any type, as its parameters and table
   are set, the morph position too) and redraws it, left to right, when you change them. Its pace is in
   `/sdcard/SurgeXXL/display.conf` (see [The waveform display](#the-waveform-display)).
@@ -56,7 +57,7 @@ shows that one.
 
 | Page | Controls |
 |---|---|
-| OSC | OSC 1/2/3, TYPE (12), the type's seven parameters (sliders, named for the type), Keytrack, Retrigger, Pitch, Octave; the waveform (live); the wavetable: its name and folder, `<` `>` (one table), `FOLDER` (the folder before / after), RESCAN, TABLE (a Q-Link through the list) |
+| OSC | OSC 1/2/3, TYPE (12), the type's seven parameters (sliders, named for the type), Keytrack, Retrigger, Pitch, Octave; the waveform (live); the wavetable: its name and folder (touch one, then the data wheel or +/- steps the table or the folder; a push of the wheel opens the browser), BROWSE WAVETABLES, TABLE (a Q-Link through the list) |
 | MIXER | Osc 1-3, Ring 1x2, Ring 2x3, Noise: level (fader, value in the window), MUTE, SOLO, ROUTE (F1 / BOTH / F2); Pre-Filter gain; FM routing and depth, Noise Color, Osc Drift; the scene's Volume, Pan, Width |
 | FILTER | Filter configuration (8), waveshaper type and drive; Filter 1 and 2: type, subtype, cutoff, resonance, FEG amount, keytrack; Feedback, Balance, Highpass; Link Resonance, Filter 2 Offset Mode |
 | ENV / LFO | Amp EG and Filter EG: A, D, S, R, Digital / Analog, the three shapes; LFO 1-3 and S-LFO 1-3 (Surge's voice LFOs 1-3 and scene LFOs 1-3): shape, rate, phase, amplitude, deform, trigger, unipolar, and its envelope (delay, attack, hold, decay, sustain, release) |
@@ -105,6 +106,29 @@ triangle again, or **CLOSE**, closes it. It stays open when you go to another pa
 
 Both have the patch's 8 macros along the bottom (BROWSE's can be turned off in OPTIONS). The page's Q-Links stay the page's while the pop-over is open (MPC
 fixes them per page); the PATCH page has the same controls on its Q-Links.
+
+## The wavetable browser
+
+![The wavetable browser over the OSC page: opened on the oscillator's table, a search grouped by source, a table picked and Morph turned](docs/img/wavetables.png)
+
+*Rendered by `tools/screenshots.py tables` from the plugin, not filmed.*
+
+**BROWSE WAVETABLES** on the OSC page (or a push of the data wheel on the wavetable's name or folder) opens the
+wavetable browser over the page, for the selected oscillator. It works as the patch browser does (the same touch,
+data wheel, drag, scroll bars, UP / DOWN, SEARCH, OPTIONS and REVERT), with:
+- **SOURCE** (All, Factory, User, each third-party author), **FOLDER** (All, then that source's folders: Basic,
+  Generated, Vocal...) and the **TABLES**, seven rows each. It opens on the oscillator's own table. A tap selects a
+  table, which loads into the oscillator a moment later (an oscillator of a type that plays no table becomes a
+  Wavetable one). **REVERT** puts back the sound from before the first table (or patch) loaded since it opened.
+- **OSC 1 2 3** in its header: the oscillator it loads into; the list lights that oscillator's table.
+- Right of the lists, the table's name and folder and the **live waveform**, as on the OSC page.
+- Along the bottom, the oscillator's seven parameters (named for its type: Morph, Skew Vertical...) and Pitch. They
+  are the OSC page's first eight Q-Links, so turning a Q-Link while browsing changes the waveform you see.
+- **RESCAN** reads the wavetables folder again (after copying your own into `/sdcard/SurgeXXL/Wavetables`).
+
+**CLOSE** closes it. The triangle in the top left corner shows the VOICE / PATCH pop-over instead. On the OSC page
+itself, a touch on the wavetable's name or folder gives it the data wheel (MPC's orange ring): the wheel (or the +/-
+buttons) then steps one table or one folder; a drag on it steps a table every 40 px.
 
 ## Modulation from a page
 
@@ -260,7 +284,9 @@ Releases: mpc-vst-plugins' `tools/release.py` (docs/RELEASING.md there), license
 - `test/engine_test.cpp`: every parameter answers; continuous and option round trips; every Nth patch (or all) loads
   and plays a chord with bounded output, counting the patches that had a removed FX; every FX type plays; the
   wavetables (picture numbers, a user wavetable added and rescanned); SAVE; the state restored on a second instance;
-  LEARN; pick mode; the MOD list (NEW, rows by target, depth and source in place, CLEAR, CLEAR ALL, UNDO, paging). On
+  LEARN; pick mode; the MOD list (NEW, rows by target, depth and source in place, CLEAR, CLEAR ALL, UNDO, paging); the
+  pop-over's patch browser; the wavetable browser (the OSC page's wheel and drag on the name and folder, the lists,
+  loading into OSC 1 and a Classic OSC 2, the search, REVERT). On
   x86 and as the Force build under `qemu-arm`.
 - mpc-vst-plugins' `tools/host_test.c` on the whole plugin (wrapper and engine): names, set/get, option stepping by
   wheel and Q-Link, the long lists' stepping, popups, note to audio, MPC's STOP quirk, the chunk, CC Q-Links, two threads.
@@ -272,13 +298,13 @@ Releases: mpc-vst-plugins' `tools/release.py` (docs/RELEASING.md there), license
 
 ## Screenshots
 
-`python3 tools/screenshots.py [all|osc|pages|popover|browse|anim|mod|check]` (after `./build.sh --skin-only`) renders the pictures above
+`python3 tools/screenshots.py [all|osc|pages|popover|browse|tables|anim|mod|check]` (after `./build.sh --skin-only`) renders the pictures above
 from the plugin itself, so they follow every change to the pages without a Force. `test/shot_host.c` (built with the
 offline tests for this machine) drives the whole plugin as MPC does, from a script (load a patch, turn controls, play a
 note) and reports what MPC would show: every parameter's value and display text, each waveform column as the beam
 passed it. `tools/skin_preview.py` draws that with the skin's own pictures and fonts. It writes `docs/img/pages.png` (with routings
 made through pick mode, `MOCK_MODS`), `docs/img/popover.png` (the pop-over's
-BROWSE and VOICE), `docs/img/waveform.gif`, `docs/img/mod-pick.gif`, `docs/img/mod-edit.gif` and `docs/img/popover.gif`
+BROWSE and VOICE), `docs/img/wavetables.png` (the wavetable browser), `docs/img/waveform.gif`, `docs/img/mod-pick.gif`, `docs/img/mod-edit.gif` and `docs/img/popover.gif`
 (pick mode and the pop-over step by step, from storyboards: captions, a marker where the finger taps or the wheel turns), `docs/img/osc.png` (the catalog's 1280x628) and `docs/img/osc-force.png`: the OSC page pasted
 into a real capture of a Force (MPC's track bar and tabs around it), a mockup of the capture at the top of this page.
 
