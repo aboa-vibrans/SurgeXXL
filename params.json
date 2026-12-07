@@ -8372,6 +8372,96 @@
    "default": 0.0,
    "display": "string",
    "type": "readout"
+  },
+  {
+   "key": "mod_start",
+   "name": "Mod Pick Start Osc",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_start_1",
+   "name": "Mod Pick Start Mixer",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_start_2",
+   "name": "Mod Pick Start Filter",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_start_3",
+   "name": "Mod Pick Start Env/Lfo",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_start_6",
+   "name": "Mod Pick Start Fx",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_start_7",
+   "name": "Mod Pick Start Patch",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_clear_ctl",
+   "name": "Mod Pick Clear Control",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_n_ctl",
+   "name": "Mod Pick Control Count",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mod_n_page",
+   "name": "Mod Pick Page Count",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mod_n_src",
+   "name": "Mod Pick Source Count",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
   }
  ]
 }

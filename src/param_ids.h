@@ -759,7 +759,17 @@
 #define P_OSC_PNAME_5 756
 #define P_OSC_PNAME_6 757
 #define P_OSC_PNAME_7 758
-#define P_COUNT 759
+#define P_MOD_START 759
+#define P_MOD_START_1 760
+#define P_MOD_START_2 761
+#define P_MOD_START_3 762
+#define P_MOD_START_6 763
+#define P_MOD_START_7 764
+#define P_MOD_CLEAR_CTL 765
+#define P_MOD_N_CTL 766
+#define P_MOD_N_PAGE 767
+#define P_MOD_N_SRC 768
+#define P_COUNT 769
 // the modulation targets (MOD_TARGETS, mod_pick's options 1..): their marks mm_<key> are in the same order
 #define MOD_TARGET_COUNT 73
 #define P_MM_FIRST P_MM_OSC_P1
@@ -789,3 +799,5 @@
 #define MOD_PAGE_COUNT 8
 #define MOD_LIST_PARAMS {P_MOD_PICK_SRC, P_MOD_PICK_SRC_1, P_MOD_PICK_SRC_2, P_MOD_PICK_SRC_3, -1, P_MOD_PICK_SRC_5, P_MOD_PICK_SRC_6, P_MOD_PICK_SRC_7}
 #define MOD_PAGE_NAMES {"OSC", "MIXER", "FILTER", "ENV/LFO", "STEP SEQ", "MOD", "FX", "PATCH"}
+// per page: its MOD triangle (-1: none)
+#define MOD_START_PARAMS {P_MOD_START, P_MOD_START_1, P_MOD_START_2, P_MOD_START_3, -1, -1, P_MOD_START_6, P_MOD_START_7}

@@ -63,10 +63,10 @@ def options(key):
 #           tap (a trigger), a push of the data wheel push; it takes MPC's focus (its ring shows) and the wheel turns
 #           key (the OSC page's wavetable name and folder: wt_nav)
 #   modbar  pick mode's prompt bar (modulation from the page, gen_params mod_pick): x, y, w, h, texts [(x, y, w, s,
-#           size, colour, align)], dims [("knob", cx, cy, s) | ("button", x, y, w, h, text)]: the dimmed stand-ins
-#           drawn in its picture for controls shown only sometimes, ask (x, y, w, h): the panel over them while
-#           mod_ask is On; shown while mod_mode is On, over the page, with its controls (when="mod_mode:On",
-#           "mod_sel:On", "mod_has:On", "mod_ask:On"). A page with a modbar also gets the MOD triangle (the popup with tri=True)
+#           size, colour, align)], faces [(x, y, w, h, text)]: its popups drawn as buttons (SOURCE), dims [("knob",
+#           cx, cy, s) | ("button", x, y, w, h, text)]: the dimmed stand-ins drawn in its picture for controls shown
+#           only sometimes, ask (x, y, w, h) and ask_texts: MORE's drop-down panel while mod_ask is On; shown while mod_mode is On, over the page, with its controls (when="mod_mode:On",
+#           "mod_sel:On", "mod_has:On", "mod_ask:On"). A page with a modbar also gets the MOD triangle (the button with tri=True)
 #           and, from panel_art, a mark and a tap plate on each of its modulation targets (gen_params.MOD_TARGETS)
 #   pop     value pop-overs (key: the option parameter that says which is up, 0 none, n gen_params.POP_KEYS[n - 1]): one
 #           per keys[i], w wide, over that control's value text (its row, 12 px taller, at its size) and centred on it,
@@ -112,16 +112,17 @@ def popup(tab, key, x, y, w, h, **kw):
     return add(tab, "popup", key, x=x, y=y, w=w, h=h, **kw)
 
 
-# Pick mode: the MOD triangle in the top right corner of every page with modulation targets (gen_params.MOD_PAGES) opens
-# that page's source list (gen_params.mod_list_key: MOD_LIST, 7 columns of 58 px tall cells under their headings, over
-# the whole page below the triangle); a source picked shows the bar across the top (BAR): the prompt, then DEPTH, CLEAR
-# and CL.ALL, and away from them DONE. DEPTH and CLEAR are shown while a routing is selected (mod_sel), CL.ALL while the
-# source has one (mod_has); otherwise the bar's picture has them dimmed (the modbar's dims). CL.ALL's question (mod_ask)
-# covers them (the modbar's ask) with THIS PAGE, ALL PAGES and CANCEL. mod_corner() builds the same corner and bar on
+# Pick mode: the MOD triangle in the top right corner of every page with modulation targets (gen_params.MOD_PAGES, a
+# button: gen_params.mod_start_key) shows the bar across the top (BAR): the prompt, SOURCE (that page's source list,
+# gen_params.mod_list_key: MOD_LIST, 7 columns of 58 px tall cells under their headings, over the whole page below the
+# bar), DEPTH, CLEAR and MORE, and away from them DONE. DEPTH and CLEAR are shown while a routing is selected (mod_sel),
+# MORE while there is a routing (mod_has); otherwise the bar's picture has them dimmed (the modbar's dims). MORE's
+# panel (mod_ask) drops down from the bar's right end (the modbar's ask): CONTROL, PAGE and SOURCE, each with its count,
+# and CANCEL. mod_corner() builds the same corner and bar on
 # every such page (after the page's own controls: main() checks that the bar and the triangle cover no modulation
 # target, which pick mode must be able to tap). The bar may cover other controls while pick mode is on (ENV / LFO's
-# LFO buttons, FX's slot buttons, MIXER's fader names): it starts at x 176, left of FILTER's Drive, so that its DEPTH
-# knob is MOD_DEPTH_S px, big enough to turn with a finger.
+# LFO buttons, FX's slot buttons, MIXER's fader names): it starts at x 176 and ends left of FILTER's Drive (x 1184),
+# and its DEPTH knob is MOD_DEPTH_S px, big enough to turn with a finger.
 MOD_LIST_GROUPS = [("MIDI", 6), ("MACROS", 8), ("ENVELOPES", 2), ("VOICE LFO", 6), ("SCENE LFO", 6),
                    ("RANDOM / MPE", 6), ("CC / KEYS", 6)]
 MOD_LIST = {"x": 13, "y": 60, "cw": 170, "rh": 58, "gap": 8, "vgap": 6, "pad": 8, "head": 40}
@@ -129,33 +130,42 @@ MOD_BLUE = (0x4a, 0xa8, 0xff)
 MOD_BAR_H = 70
 MOD_TRI = 56
 MOD_DEPTH_S = 60
-BAR = (176, 2, 940, MOD_BAR_H)
+BAR = (176, 2, 1004, MOD_BAR_H)
 
 
 def mod_corner(tab):
     """the MOD triangle and pick mode's bar on page tab"""
-    popup(tab, gen_params.mod_list_key(tab), W - 2 - MOD_TRI, 0, MOD_TRI, MOD_TRI, tri=True)
+    button(tab, gen_params.mod_start_key(tab), W - 2 - MOD_TRI, 0, MOD_TRI, MOD_TRI, "", style="clear").update(tri=True)
     x, y, w, h = BAR
     by, bh = y + 9, h - 18                           # the buttons
-    knob_cx, knob_cy, knob_s = x + 484, y + h // 2, MOD_DEPTH_S
-    clear = (x + 620, by, 88, bh)
-    clear_all = (x + 716, by, 88, bh)
-    done = (x + w - 96, by, 86, bh)
-    ask = (x + 390, y + 4, w - 394, h - 8)
-    add(tab, "modbar", "mod_mode", x=x, y=y, w=w, h=h, ask=ask,
-        texts=[(x + 382, knob_cy - 13, 60, "DEPTH", 20, (0xcf, 0xcf, 0xcf), "right")],
+    knob_cx, knob_cy, knob_s = x + 584, y + h // 2, MOD_DEPTH_S
+    clear = (x + 720, by, 86, bh)
+    more = (x + 812, by, 86, bh)
+    done = (x + w - 94, by, 86, bh)
+    # MORE's panel, dropped down from the bar's right end: a heading, a row per scope (its button, what it would
+    # remove), CANCEL
+    aw, rh, rg = 500, 56, 8
+    ax, ay = x + w - aw, y + h - 2
+    ah = 10 + 34 + 3 * (rh + rg) + rh + 10
+    rows = [ay + 10 + 34 + r * (rh + rg) for r in range(4)]
+    add(tab, "modbar", "mod_mode", x=x, y=y, w=w, h=h, ask=(ax, ay, aw, ah),
+        ask_texts=[(ax + 14, ay + 8, aw - 28, "CLEAR THE ROUTINGS OF", 22, (0xcf, 0xcf, 0xcf), "left")],
+        texts=[(x + 492, knob_cy - 13, 60, "DEPTH", 20, (0xcf, 0xcf, 0xcf), "right")],
+        faces=[(x + 368, by, 122, bh, "SOURCE")],
         dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + clear + ("CLEAR",),
-              ("button",) + clear_all + ("CL.ALL",)])
-    readout(tab, "mod_bar", x + 12, y + 4, 378, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
+              ("button",) + more + ("MORE",)])
+    readout(tab, "mod_bar", x + 12, y + 4, 350, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
+    popup(tab, gen_params.mod_list_key(tab), x + 368, by, 122, bh, face="SOURCE", when="mod_mode:On")
     knob(tab, "mod_depth", knob_cx, knob_cy, knob_s, "", value=True, value_side="right", vw=98, value_size=34,
          when="mod_sel:On")
     button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_sel:On")
-    button(tab, "mod_clear_all", *clear_all, "CL.ALL", style="red", fs=24).update(when="mod_has:On")
+    button(tab, "mod_clear_all", *more, "MORE", style="dark", fs=24).update(when="mod_has:On")
     button(tab, "mod_done", *done, "DONE", style="orange", fs=26).update(when="mod_mode:On")
-    ax = ask[0] + 10
-    button(tab, "mod_clear_here", ax, by, 150, bh, "THIS PAGE", style="red", fs=24).update(when="mod_ask:On")
-    button(tab, "mod_clear_every", ax + 160, by, 160, bh, "ALL PAGES", style="red", fs=24).update(when="mod_ask:On")
-    button(tab, "mod_ask_cancel", x + w - 124, by, 114, bh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
+    for r, (key, text, n) in enumerate((("mod_clear_ctl", "CONTROL", "mod_n_ctl"), ("mod_clear_here", "PAGE", "mod_n_page"),
+                                        ("mod_clear_every", "SOURCE", "mod_n_src"))):
+        button(tab, key, ax + 10, rows[r], 150, rh, text, style="red", fs=24).update(when="mod_ask:On")
+        readout(tab, n, ax + 168, rows[r], aw - 176, rh, size=34, colour="ffffff").update(when="mod_ask:On")
+    button(tab, "mod_ask_cancel", ax + aw - 140, rows[3], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
 
 
 # Baked (static) artwork: frames with a title tab, sub-headers, text, LCD windows, lines.

@@ -126,8 +126,9 @@ def set_depth(d):
 
 
 def route(t, name, targets):
-    """source `name` routed to each (target key, depth) through page t's list, then DONE"""
-    out = open_list(t) + pick_source(t, name)
+    """source `name` routed to each (target key, depth): page t's triangle, SOURCE (nothing selected: the active
+    source), each plate tapped and its DEPTH set, then DONE"""
+    out = press(gen_params.mod_start_key(t)) + open_list(t) + pick_source(t, name)
     for key, d in targets:
         out += tap_plate(key) + set_depth(d)
     return out + press("mod_done")
@@ -513,16 +514,18 @@ def osc_story():
     t, page = 0, "OSC"
     return page, "mod-pick.gif", [], [
         ("The OSC page. The orange triangle in the top right corner is the MOD corner.", [("hold", 2.0)]),
-        ("1  Tap the triangle: every modulation source opens", [("tap", "tri", open_list(t)), ("hold", 1.6)]),
-        ("2  Pick a source, LFO 1: every control it can modulate gets a blue plate",
-         [("tap", ("src", "LFO 1"), pick_source(t, "LFO 1")), ("hold", 2.4)]),
-        ("3  Tap a control: Pitch is modulated by LFO 1, at 25 %", [("tap", "osc_pitch", tap_plate("osc_pitch")),
-                                                                     ("hold", 1.6)]),
-        ("4  DEPTH sets how much, and which way (below 0: the opposite)",
+        ("1  Tap the triangle: every control that can be modulated gets a blue plate",
+         [("tap", "tri", press(gen_params.mod_start_key(t))), ("hold", 2.0)]),
+        ("2  Tap a control: Pitch is selected (nothing modulates it yet)",
+         [("tap", "osc_pitch", tap_plate("osc_pitch")), ("hold", 1.8)]),
+        ("3  SOURCE opens every modulation source", [("tap", "source", open_list(t)), ("hold", 1.6)]),
+        ("4  Pick one, LFO 1: Pitch is modulated by LFO 1, at 25 %",
+         [("tap", ("src", "LFO 1"), pick_source(t, "LFO 1")), ("hold", 2.0)]),
+        ("5  DEPTH sets how much, and which way (below 0: the opposite)",
          [("turn", "mod_depth", "mod_depth", 0.625, 0.8, 1.6), ("hold", 1.0)]),
-        ("5  Tap more controls to route the same source to them", [("tap", "osc_p1", tap_plate("osc_p1")),
-                                                                   ("hold", 1.6)]),
-        ("6  DONE: a blue dot marks every modulated control", [("tap", "mod_done", press("mod_done")), ("hold", 2.4)]),
+        ("6  LFO 1 stays picked: tap more controls to route it to them", [("tap", "osc_p1", tap_plate("osc_p1")),
+                                                                           ("hold", 1.6)]),
+        ("7  DONE: a blue dot marks every modulated control", [("tap", "mod_done", press("mod_done")), ("hold", 2.4)]),
     ]
 
 
@@ -530,24 +533,24 @@ def filter_story():
     t, page = 2, "FILTER"
     before = (["pick f1_type LP 24 dB", "pick f2_type HP 12 dB", "set f1_cutoff 0.55", "set f1_res 0.35"] +
               route(t, "LFO 1", [("f1_cutoff", 0.4), ("f1_res", 0.2), ("f2_cutoff", 0.3)]) +
+              route(t, "Velocity", [("f1_cutoff", 0.3)]) +
               route(0, "LFO 1", [("osc_pitch", 0.05)]))
+    start = gen_params.mod_start_key(t)
     return page, "mod-edit.gif", before, [
         ("The FILTER page: the blue dots mark the controls already modulated", [("hold", 2.0)]),
-        ("1  Open the sources: a blue dot on LFO 1 says it modulates something on this page",
-         [("tap", "tri", open_list(t)), ("hold", 2.0)]),
-        ("2  Pick LFO 1 again: its targets have green dots", [("tap", ("src", "LFO 1"), pick_source(t, "LFO 1")),
-                                                               ("hold", 1.8)]),
-        ("3  Tap one to select it: a green frame, and DEPTH and CLEAR act on it",
-         [("tap", "f1_cutoff", tap_plate("f1_cutoff")), ("hold", 1.6)]),
-        ("4  Turn DEPTH below 0: the cutoff now goes down as LFO 1 goes up",
-         [("turn", "mod_depth", "mod_depth", 0.7, 0.3, 1.6), ("hold", 1.0)]),
-        ("5  Select Resonance, and CLEAR removes its routing", [("tap", "f1_res", tap_plate("f1_res")), ("hold", 0.6),
+        ("1  Tap the triangle, then a modulated control: Cutoff, and the first of its two routings",
+         [("tap", "tri", press(start)), ("hold", 1.0), ("tap", "f1_cutoff", tap_plate("f1_cutoff")), ("hold", 2.0)]),
+        ("2  Tap it again: its next routing, from Velocity", [("tap", "f1_cutoff", tap_plate("f1_cutoff")),
+                                                               ("hold", 2.0)]),
+        ("3  DEPTH and CLEAR act on the routing selected: DEPTH below 0, and velocity closes the filter",
+         [("turn", "mod_depth", "mod_depth", 0.65, 0.3, 1.6), ("hold", 1.0)]),
+        ("4  Select Resonance, and CLEAR removes its routing", [("tap", "f1_res", tap_plate("f1_res")), ("hold", 0.8),
                                                                 ("tap", "mod_clear", press("mod_clear")), ("hold", 1.4)]),
-        ("6  CL.ALL counts LFO 1's routings and asks: on this page, or on all pages?",
-         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 2.2)]),
-        ("7  THIS PAGE removes those on FILTER; the one on OSC stays",
+        ("5  MORE: clear the control's routings, the page's, or a source's, each counted",
+         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 2.4)]),
+        ("6  PAGE removes the rest on FILTER; LFO 1 > Pitch on OSC stays",
          [("tap", "mod_clear_here", press("mod_clear_here")), ("hold", 1.8)]),
-        ("8  DONE. (The Force's UNDO takes back each of these taps.)", [("tap", "mod_done", press("mod_done")),
+        ("7  DONE. (The Force's UNDO takes back each of these taps.)", [("tap", "mod_done", press("mod_done")),
                                                                         ("hold", 2.2)]),
     ]
 
@@ -563,6 +566,8 @@ def where_xy(t, where):
         return x + w / 2, y + h / 2
     if where == "tri":
         c = next(c for c in panel.controls(t) if c.get("tri"))
+    elif where == "source":                                  # the bar's SOURCE (the page's source list)
+        c = next(c for c in panel.controls(t) if c["kind"] == "popup" and c["key"] == gen_params.mod_list_key(t))
     elif isinstance(where, tuple) and where[0] == "src":
         x, y, w, h = panel_art.mod_list_rects()[1][src_number(where[1]) - 1]
         return x + w / 2, y + h / 2

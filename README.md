@@ -134,23 +134,32 @@ buttons) then steps one table or one folder; a drag on it steps a table every 40
 
 ![Routing LFO 1 from the OSC page, step by step](docs/img/mod-pick.gif)
 
-![Editing and clearing LFO 1's routings on the FILTER page, step by step](docs/img/mod-edit.gif)
+![Editing and clearing the FILTER page's routings, step by step](docs/img/mod-edit.gif)
 
 *Rendered by `tools/screenshots.py` from the plugin, not filmed: the white circle is where the finger goes.*
 
-On every page with something to modulate (all but STEP SEQ and MOD), the orange triangle in the top right corner opens
-the modulation sources. A blue dot on a source means it already modulates something on this page; a blue ring,
-something on other pages only. Pick one, and a bar across the top asks you to tap a control: every control that source
-can modulate has a blue plate over it, and one it can't is hatched over. A tap on a plate routes the source to that
-control (at 25 %, or selects the routing if it's there already) and lights the plate for a moment; the selected control
-keeps a green frame. On the bar, **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the
-routing stays, silent) and **CLEAR** removes it; both are dimmed until you select one. **CL.ALL** removes the source's routings: the bar counts
-them and asks, **THIS PAGE** (the page of the control you tapped last, or of the list you picked from) or **ALL PAGES**
-(or **CANCEL**). **DONE** ends pick mode; until then you can tap more controls, and pick mode stays on when you change
-the oscillator or go to another page. To edit a source's routings later, pick it again: the list outlines the source
-you're editing. The plates take the tap, so the control's value doesn't move, and the Q-Links still turn the controls.
-A blue dot marks every modulated control, in and out of pick mode, a green one the picked source's targets. The MOD
-page lists all routings.
+On every page with something to modulate (all but STEP SEQ and MOD), the orange triangle in the top right corner starts
+pick mode: a bar across the top says *Tap a control*, every control that can be modulated has a blue plate over it,
+and a blue dot marks those already modulated. Tap a control to select it (green frame):
+- **A modulated control** shows its routing on the bar ("LFO 1 > Filter 1 Cutoff 1/2"). When several sources modulate
+  it, each further tap on it selects the next one, so you can edit a ready-made patch without knowing its sources.
+- **A control with no modulation** is only selected ("Filter 1 Cutoff: no modulation"); nothing is made.
+
+On the bar:
+- **SOURCE** opens the modulation sources. A blue dot on a source means it already modulates something on this page;
+  a blue ring, something on other pages only. Picking one routes it to the selected control (at 25 %, or selects that
+  routing if it's there already). The source stays picked: from then on a tap on another control routes it there too,
+  and the controls it can't modulate are hatched over. The triangle again starts over with no source.
+- **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the routing stays, silent), and
+  **CLEAR** removes it; both are dimmed until a routing is selected.
+- **MORE** drops down a panel to clear several routings at once, each with how many it would remove: **CONTROL** (all
+  of the selected control's), **PAGE** (all on this page; only the picked source's, if one is picked), **SOURCE** (the
+  picked source's, or the selected routing's, on every page), or **CANCEL**.
+- **DONE** ends pick mode. Until then pick mode stays on when you change the oscillator or go to another page.
+
+The plates take the tap, so the control's value doesn't move, and the Q-Links still turn the controls. A blue dot
+marks every modulated control, in and out of pick mode, a green one the picked source's targets. The MOD page lists
+all routings.
 
 ## The MOD page
 
@@ -164,8 +173,8 @@ its **SOURCE**, its **TARGET** and its **DEPTH**:
   depths are the page's Q-Links 1-7.
 
 Under the rows:
-- **NEW** opens the source list. Picking a source starts pick mode, as the triangle on the other pages does. Go to the
-  page of the control you want to modulate and tap it.
+- **NEW** opens the source list. Picking a source starts pick mode with that source picked. Go to the page of the
+  control you want to modulate and tap it.
 - **CLEAR** removes the selected row's routing.
 - **CLEAR ALL** asks first: **YES** removes every routing in the list, **CANCEL** keeps them.
 - **UP** / **DOWN** show the previous / next seven rows. The count beside them says which ones are shown ("8-14 / 16").
@@ -179,7 +188,7 @@ pick mode is on; DONE uncovers them.
 wheel opens MPC's value overlay for it. Buttons and the MOD triangle don't take the wheel, so after tapping DEPTH you
 can tap CLEAR or a plate and the wheel still turns DEPTH.
 
-The Force's **UNDO** takes back each tap in pick mode, CL.ALL's included (its routings come back), and **REDO** does it
+The Force's **UNDO** takes back each tap in pick mode, MORE's included (its routings come back), and **REDO** does it
 again; DEPTH turns are undone as any knob's. UNDO also takes back a double-tap reset.
 
 ## The waveform display

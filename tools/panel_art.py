@@ -636,8 +636,8 @@ def find_sub(defn, ctype, name=None):
 
 
 # ------------------------------------------------------------------------------------------------ pick mode
-# Modulation from a page (panel.mod_corner, src/engine.cpp Pick mode): the MOD triangle (the page's source list popup's field,
-# drawn into the page), its source list laid out anew (MOD_LIST: bigger cells under group headings; option 0, no
+# Modulation from a page (panel.mod_corner, src/engine.cpp Pick mode): the MOD triangle (a button, drawn into the
+# page), the bar's SOURCE (the page's source list popup's field, drawn into the bar's picture), its source list laid out anew (MOD_LIST: bigger cells under group headings; option 0, no
 # source, has none) with a mark on each cell (msrc_<n>: a blue ring when the source has routings on other pages, a blue
 # dot when on this one, a green outline on pick mode's source: a copy of the cell's button with the mark drawn in), the bar shown in pick mode, and on every modulation
 # target of the page a mark (mm_<key>: a dot when something modulates it, green when the picked source does, a green
@@ -691,6 +691,10 @@ def draw_mod_bar(img, c):
         d.rectangle((rx * SS, ry * SS, (rx + rw) * SS, (ry + 1) * SS), fill=(0x3a, 0x3a, 0x3a))
     for tx, ty, tw, ts, size, colour, align in c["texts"]:
         text_at(d, tx, ty, tw, ts, size, colour, align)
+    for fx, fy, fw, fh, text in c.get("faces", []):  # the bar's popups that look like buttons (SOURCE)
+        log_text("button", text, 28, "center", fx + fw / 2, fy + fh / 2, [fx, fy, fw, fh])
+        face = button_image(fw, fh, text, 28, ORANGE, (17, 17, 17)).convert("RGBA")
+        paste(img, face.resize((fw * SS, fh * SS), Image.LANCZOS), fx * SS, fy * SS)
 
 
 DIM_FILL, DIM_INK = (0x2a, 0x2a, 0x2a), (0x6a, 0x6a, 0x6a)
@@ -860,8 +864,13 @@ def mod_parts(sk, t, cs, page_bar):
         bar.append(placed_comp(dk, "Pick mode bar %d" % (r + 1), x, y, w, h, handles=[mode]))
     ax, ay, aw, ah = bc["ask"]
     dk = "sx_%d_modask" % t
-    ask_img = page_bar.copy()                         # the bar's own lettering under it (DEPTH) cleared too
-    ImageDraw.Draw(ask_img).rectangle((ax * SS, (ay + 1) * SS, (ax + aw) * SS - 1, (ay + ah - 1) * SS - 1), fill=BG)
+    ask_img = page_bar.copy()                         # MORE's panel: dropped down from the bar, outlined as it is
+    da = ImageDraw.Draw(ask_img)
+    da.rectangle((ax * SS, ay * SS, (ax + aw) * SS - 1, (ay + ah) * SS - 1), fill=BG)
+    da.rectangle((ax * SS + SS, ay * SS + SS, (ax + aw) * SS - 1 - SS, (ay + ah) * SS - 1 - SS), outline=panel.MOD_BLUE,
+                 width=3 * SS)
+    for tx, ty, tw, ts, size, colour, align in bc.get("ask_texts", []):
+        text_at(da, tx, ty, tw, ts, size, colour, align)
     picture_def(sk, dk, sk.save(down(crop(ask_img, (ax, ay, aw, ah)), aw, ah), dk + ".png"), aw, ah, touch=True)
     ask = [placed_comp(dk, "Pick mode question", ax, ay, aw, ah,
                        handles=["IndexedEnabling/1/2/Parameter %d" % sk.index["mod_ask"]])]
@@ -1317,8 +1326,10 @@ def build_page(sk, t):
             draw_slider_slot(page, c)
         elif c["kind"] == "fader":
             draw_fader_box(page, c)
-        elif c["kind"] == "popup" and c.get("tri"):
+        elif c.get("tri"):                               # the MOD triangle (a button: pick mode with no source)
             draw_mod_triangle(d, c)
+        elif c["kind"] == "popup" and c.get("face") and c.get("when"):
+            pass                                         # (on pick mode's bar: drawn in its picture, draw_mod_bar)
         elif c["kind"] == "popup" and c.get("face"):    # a popup that looks like a button (the MOD list's NEW)
             log_text("button", c["face"], 28, "center", c["x"] + c["w"] / 2, c["y"] + c["h"] / 2,
                      [c["x"], c["y"], c["w"], c["h"]])

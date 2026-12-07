@@ -1,6 +1,16 @@
 # Changelog
 
 ## Unreleased
+- **Pick mode starts from the control.** The MOD triangle (now `mod_start`, `mod_start_<t>`) starts pick mode with no
+  source instead of opening the source list. A tap on a plate selects the control (green frame): a modulated one shows
+  its routing on the bar ("LFO 1 > Filter 1 Cutoff 1/2"), and each further tap on it steps to its next routing; one
+  with none says so and nothing is made. The source list is now the bar's **SOURCE**: a pick routes the source to the
+  selected control and stays picked, so taps on other controls route it as before; the triangle again starts over.
+  **CL.ALL** is **MORE** (`mod_clear_all`): a panel drops down from the bar with **CONTROL** (`mod_clear_ctl`: the
+  selected control's routings), **PAGE** (the page's; the picked source's only, if one is picked), **SOURCE** (the
+  source's on every page) and **CANCEL**, each with what it would remove (`mod_n_ctl`, `mod_n_page`, `mod_n_src`).
+  Every tap is still a step of MPC's UNDO. The bar is 64 px wider. NEW on the MOD page starts pick mode with its
+  source picked, as before. (step 1 of in-page modulation rework; LEARN and modulator presets follow.)
 - **A wavetable browser on the OSC page.** BROWSE WAVETABLES (in place of `<` `>`, `< FOLDER`, `FOLDER >` and
   RESCAN, which stay parameters) opens the pop-over's new view Tables over the OSC page, for the selected oscillator:
   SOURCE (All, Factory, User, the third-party authors), FOLDER (All and the source's folders) and the TABLES, seven
