@@ -12,9 +12,13 @@
    (mpc_engine_changed), not with the other engine and CC changes every 1024 frames: the engine paces them itself, a
    few per block, and a 1024-frame batch put up to 256 audioMasterAutomate calls into one audio callback (dropouts
    on a Force, 2026-11-27). The display_rev poll leaves them out, so they are never reported twice.
+3. The host event log (src/hostlog.c, docs/HOST_EVENTS.md): the wrapper's own trace hook (WRAP_TRACE: every
+   setParameter and getParameter, kinds 0 and 1) is on, and every audioMasterAutomate goes through SXXL_AUTOMATE,
+   which traces it as kind 2 first. hostlog.c's wrap_trace() returns at once while log.conf has the log off.
 Everything else is the framework's file as it is.
 """
 import os
+import re
 import sys
 
 OLD = "    char chunk[8192];"
@@ -39,6 +43,15 @@ NOW_NEW = ("        pthread_mutex_unlock(&w->lock);\n"
            "    }\n    if ((w->cc_report -= n) <= 0) {")
 
 
+TRACE_OLD = "#ifdef WRAP_TRACE"
+TRACE_NEW = ("#define WRAP_TRACE 1   /* SurgeXXL (tools/wrap_chunk.py): wrap_trace() is src/hostlog.c's */\n"
+             "#ifdef WRAP_TRACE")
+AUTO_DEF = ("/* SurgeXXL (tools/wrap_chunk.py): a report to the host, traced first (src/hostlog.c) */\n"
+            "#define SXXL_AUTOMATE(w_, i_, v_) do { float sv_ = (v_); TRACE(2, (i_), sv_); "
+            "(w_)->master(&(w_)->fx, audioMasterAutomate, (i_), 0, 0, sv_); } while (0)\n")
+AUTO_RE = re.compile(r"(\w+)->master\(&\1->fx, audioMasterAutomate, (\w+(?:->\w+)?(?:\[\w+\])?), 0, 0, (.*?)\);")
+
+
 def once(text, old, new):
     if text.count(old) != 1:
         sys.exit("wrap_chunk: mpc-vst-plugins' vst2_wrap.c changed; update tools/wrap_chunk.py (%r)" % old[:50])
@@ -55,6 +68,11 @@ def main():
     text = once(text, '#include "params.h"\n', '#include "params.h"\n' + WAVE_KEY)
     text = once(text, REV_OLD, REV_NEW)
     text = once(text, NOW_OLD, NOW_NEW)
+    text = once(text, TRACE_OLD, TRACE_NEW)
+    text = once(text, "#ifndef HAS_TRANSPORT", AUTO_DEF + "#ifndef HAS_TRANSPORT")
+    text, n = AUTO_RE.subn(lambda m: "SXXL_AUTOMATE(%s, %s, %s);" % (m.group(1), m.group(2), m.group(3)), text)
+    if n < 6 or re.search(r"master\(&\w+->fx, audioMasterAutomate, (?!\(i_\))", text):
+        sys.exit("wrap_chunk: an audioMasterAutomate call SXXL_AUTOMATE didn't take; update tools/wrap_chunk.py")
     open(out, "w").write(text)
 
 

@@ -1,6 +1,13 @@
 # Changelog
 
 ## Unreleased
+- **A host event log, off by default.** `log.conf` in the user folder (made on first run) switches it on:
+  `host_events = on`. Then `host_events.log` there records what MPC sets, what the plugin reports back, the values MPC
+  reads that differ, the engine's verdict on each pick mode tap (tap, UNDO, REDO, echo), and each pad hit as a
+  numbered MARK. With it, a written procedure (docs/HOST_EVENTS.md, `tools/hostlog_procedure.py`; `--vm` runs it on
+  the virtual Live III) can be compared across a Force, a Live III and the VM (`tools/hostlog_compare.py`). Its header
+  names the device model, MPC and OS versions, and whether it ran in the QEMU lab. It holds no serial numbers,
+  network addresses, host names, file paths, or patch and file names. The engine's `undo:` lines left surgexxl.log for it.
 - **REDO of pick mode's taps works.** MPC's REDO sets the value the plugin reported after the tap (its rest), not the
   tap's value (seen on the virtual Live III), so REDO of a source pick, a plate or a button did nothing. The taps now
   rest at three values in turn (a trigger's 0, 0.25, 0.4; a list's and `mod_pick`'s option 0 and two `Rest` options at

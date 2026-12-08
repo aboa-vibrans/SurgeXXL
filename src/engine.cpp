@@ -82,6 +82,7 @@
 #include "audio_link.h"
 #include "denormals.h"
 #include "diag.h"
+#include "hostlog.h"
 #include "filmstrip_purge.h"
 #include "limiter.h"
 #include "param_ids.h"
@@ -552,6 +553,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     sxxl::Diag::get().open(userDir);
     sxxl::Diag::get().install();
     sxxl::Diag::get().log("SurgeXXL %s: new instance, data %s", kVersion, data.c_str());
+    hostlog_init(userDir.c_str(), kVersion), hostlogged = true;   // (host_events.log, if log.conf says so)
     purgeOnce();
     synth = new SurgeSynthesizer(this, data);
     synth->setSamplerate(kSampleRate);
@@ -909,6 +911,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
 
   ~Inst() {
+    if (hostlogged) hostlog_release();
     waveAbort();
     if (synth) {
       joinLoader();                             // a load in flight finishes first
@@ -918,6 +921,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     free(oscBuf);
   }
 
+  bool hostlogged = false;                      // hostlog_init() made (released as the instance goes)
   void bump() { ++rev; revAgain = 3; }
 
   // ---- patches ----
@@ -958,6 +962,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     loadDone = false;
     loadId = id;
     sxxl::Diag::get().log("LOAD %d: %s", id, loadedPath.c_str());
+    hostlog_note("patch load (its name not logged)");
     // our own thread with a known 8 MB stack (a host may run with a small default) and its own signal stack
     pthread_attr_t at;
     pthread_attr_init(&at);
@@ -2535,11 +2540,14 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
 
   // a host set of an undoable parameter i: a tap (its step recorded), MPC's echo of the 0 reported (nothing), or MPC's
   // UNDO / REDO of a tap
-  // every set of a pick mode parameter goes to surgexxl.log (sxxl::Diag), to see on a device what MPC's UNDO and REDO
-  // send: the time, the parameter, the value, and what the engine made of it
+  // what the engine made of every set of a pick mode parameter goes to host_events.log (src/hostlog.c, when log.conf
+  // has it on), after the set itself: to see on a device what MPC's UNDO and REDO send
   void undoTrace(int i, float v, const char *what) {
-    sxxl::Diag::get().log("undo: %.3f s %s = %g: %s (steps %zu, redo %zu)", frames / 44100.0, kKeys[i].key, v, what,
-                          undoSteps.size(), redoSteps.size());
+    if (!hostlog_on()) return;
+    char t[96];
+    snprintf(t, sizeof t, "%s (steps %zu, redo %zu)", what, undoSteps.size(), redoSteps.size());
+    (void)v;
+    hostlog_verdict(i, t);
   }
   // an undoable parameter's rests 1 and 2 (0 is 0): a trigger's UNDO_REST and UNDO_REST2, a list's or mod_pick's last
   // two options ("Rest", "Rest 2")
@@ -2637,6 +2645,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       setState(val);
       haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true;
       sxxl::Diag::get().log("state: restored (%s)", loadedName.c_str());
+      hostlog_note("state restored (a project or preset load; its name not logged)");
       return;
     }
     if (!strcmp(key, "test_crash") && getenv("SXXL_TEST_CRASH")) {   // the offline test of the crash log only
@@ -3055,6 +3064,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int d1 = n > 1 ? m[1] & 0x7f : 0, d2 = n > 2 ? m[2] & 0x7f : 0;
     switch (st) {
       case 0x90:
+        if (d2) hostlog_mark(d1, d2);           // a pad hit: a step mark of a written procedure (host_events.log)
         if (d2) synth->playNote(ch, d1, d2, 0);
         else synth->releaseNote(ch, d1, 0);
         break;

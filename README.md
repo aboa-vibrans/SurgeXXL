@@ -256,6 +256,13 @@ tunings) and keeps your files in a `SurgeXXL` folder beside the `Synths` folder 
 `/sdcard/SurgeXXL/surgexxl.log` (next to your Patches and Wavetables) records each instance, each LOAD and project
 restore, and, if the plugin brings MPC down, where it happened. Attach it to an Issue.
 
+## Host event log
+
+For comparing how MPCs treat the plugin (UNDO and REDO, Q-Links, ...), `host_events.log` in the same folder can
+record what MPC and the plugin say to each other, with each pad hit as a numbered mark. It is off. `log.conf` there
+switches it on (`host_events = on`; read when an instance is made). It holds no serial numbers, network addresses,
+host names, file paths, or patch and file names. The procedure and the comparison tool: docs/HOST_EVENTS.md.
+
 ## The project, presets and state
 
 The whole sound is saved with the MPC project: every parameter, the modulation, the wavetables, the step sequences

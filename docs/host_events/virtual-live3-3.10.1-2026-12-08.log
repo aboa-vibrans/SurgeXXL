@@ -1,0 +1,734 @@
+
+======== SurgeXXL host event log, started 2026-12-08 11:49:41 (local time) ========
+plugin   SurgeXXL 0.2.0, 64-bit aarch64 build, 907 parameters (VST), built Dec  8 2026
+device   Akai Professional MPC Live III
+         device tree: inmusic,acvg,inmusic,az04,rockchip,rk3588,linux,dummy-virt
+         VIRTUAL: the QEMU lab (stock MPC firmware in a virtual machine), not a real unit
+software MPC 3.10.1.12; system az04 5.0.18; kernel 6.12.60-mpclab aarch64
+privacy  not recorded: serial numbers, network addresses, host names, file paths, patch and file names
+format   seq  seconds  who        parameter (VST index)    value    meaning
+         MPC>set     MPC set the parameter (a tap, a drag, a Q-Link, UNDO, REDO, an echo); "was": what it
+                     had last set, been told or read
+         plug>MPC    the plugin reported a value (audioMasterAutomate); the virtual Live III
+                     recorded none as UNDO steps: does a real MPC?
+         MPC read    MPC read a value other than the last one set, told or read
+         engine      the engine's verdict on that set (pick mode: tap, UNDO, REDO, echo, ...)
+         MARK n      a pad hit (note-on): the start of step n of the written procedure
+         value: as MPC sends it (0..1); [n label]: an option; (= x): in the parameter's own units
+         not logged: the waveform's columns (wf_, wb_) and readouts' values
+000001     0.000  note       instance made (1 now)
+000002     0.130  MPC>set    scene                (  0)  1.00000  [1 B]                        was 0.00000
+000003     0.321  MPC>set    scene                (  0)  0.00000  [0 A]                        was 1.00000
+000004     0.323  plug>MPC   scene                (  0)  0.00000  [0 A]                        was 0.00000
+000005     0.323  plug>MPC   osc_sel              (  1)  0.00000  [0 1]                        was 0.00000
+000006     0.323  plug>MPC   lfo_sel              (  2)  0.00000  [0 LFO 1]                    was 0.00000
+000007     0.323  plug>MPC   fx_sel               (  3)  0.00000  [0 A1]                       was 0.00000
+000008     0.323  plug>MPC   seq_1                (  4)  0.50000  (= 0)                        was 0.50000
+000009     0.323  plug>MPC   seq_2                (  5)  0.50000  (= 0)                        was 0.50000
+000010     0.323  plug>MPC   seq_3                (  6)  0.50000  (= 0)                        was 0.50000
+000011     0.323  plug>MPC   seq_4                (  7)  0.50000  (= 0)                        was 0.50000
+000012     0.323  plug>MPC   seq_5                (  8)  0.50000  (= 0)                        was 0.50000
+000013     0.323  plug>MPC   seq_6                (  9)  0.50000  (= 0)                        was 0.50000
+000014     0.323  plug>MPC   seq_7                ( 10)  0.50000  (= 0)                        was 0.50000
+000015     0.323  plug>MPC   seq_8                ( 11)  0.50000  (= 0)                        was 0.50000
+000016     0.323  plug>MPC   seq_9                ( 12)  0.50000  (= 0)                        was 0.50000
+000017     0.323  plug>MPC   seq_10               ( 13)  0.50000  (= 0)                        was 0.50000
+000018     0.323  plug>MPC   seq_11               ( 14)  0.50000  (= 0)                        was 0.50000
+000019     0.323  plug>MPC   seq_12               ( 15)  0.50000  (= 0)                        was 0.50000
+000020     0.323  plug>MPC   seq_13               ( 16)  0.50000  (= 0)                        was 0.50000
+000021     0.323  plug>MPC   seq_14               ( 17)  0.50000  (= 0)                        was 0.50000
+000022     0.323  plug>MPC   seq_15               ( 18)  0.50000  (= 0)                        was 0.50000
+000023     0.323  plug>MPC   seq_16               ( 19)  0.50000  (= 0)                        was 0.50000
+000024     0.323  plug>MPC   seq_start            ( 20)  0.00000  (= 1)                        was 0.00000
+000025     0.323  plug>MPC   seq_end              ( 21)  1.00000  (= 16)                       was 1.00000
+000026     0.323  plug>MPC   osc_type             ( 22)  0.00000  [0 Classic]                  was 0.00000
+000027     0.323  plug>MPC   osc_p1               ( 23)  0.50000  (= 0.5)                      was 0.50000
+000028     0.323  plug>MPC   osc_p2               ( 24)  0.50000  (= 0.5)                      was 0.50000
+000029     0.323  plug>MPC   osc_p3               ( 25)  0.50000  (= 0.5)                      was 0.50000
+000030     0.323  plug>MPC   osc_p4               ( 26)  0.00000  (= 0)                        was 0.00000
+000031     0.323  plug>MPC   osc_p5               ( 27)  0.00000  (= 0)                        was 0.00000
+000032     0.323  plug>MPC   osc_p6               ( 28)  0.10000  (= 0.1)                      was 0.10000
+000033     0.323  plug>MPC   osc_p7               ( 29)  0.00500  (= 0.005)                    was 0.00500
+000034     0.323  plug>MPC   osc_octave           ( 30)  0.50000  [3 0]                        was 0.50000
+000035     0.323  plug>MPC   osc_pitch            ( 31)  0.50000  (= 0.5)                      was 0.50000
+000036     0.323  plug>MPC   osc_keytrack         ( 32)  1.00000  [1 On]                       was 1.00000
+000037     0.323  plug>MPC   osc_retrig           ( 33)  0.00000  [0 Off]                      was 0.00000
+000038     0.323  plug>MPC   wt                   ( 34)  0.10526  (= 80)                       was 0.10526
+000039     0.323  plug>MPC   wt_pic               ( 42)  0.10644  (= 81)                       was 0.10644
+000040     0.323  plug>MPC   mix_o1               ( 43)  1.00000  (= 1)                        was 1.00000
+000041     0.323  plug>MPC   mix_o2               ( 44)  1.00000  (= 1)                        was 1.00000
+000042     0.323  plug>MPC   mix_o3               ( 45)  1.00000  (= 1)                        was 1.00000
+000043     0.323  plug>MPC   mix_r12              ( 46)  1.00000  (= 1)                        was 1.00000
+000044     0.323  plug>MPC   mix_r23              ( 47)  1.00000  (= 1)                        was 1.00000
+000045     0.323  plug>MPC   mix_noise            ( 48)  1.00000  (= 1)                        was 1.00000
+000046     0.323  plug>MPC   mix_pfg              ( 49)  0.50000  (= 0.5)                      was 0.50000
+000047     0.323  plug>MPC   mute_o1              ( 50)  0.00000  [0 Off]                      was 0.00000
+000048     0.323  plug>MPC   mute_o2              ( 51)  1.00000  [1 On]                       was 1.00000
+000049     0.323  plug>MPC   mute_o3              ( 52)  1.00000  [1 On]                       was 1.00000
+000050     0.323  plug>MPC   mute_r12             ( 53)  1.00000  [1 On]                       was 1.00000
+000051     0.323  plug>MPC   mute_r23             ( 54)  1.00000  [1 On]                       was 1.00000
+000052     0.323  plug>MPC   mute_noise           ( 55)  1.00000  [1 On]                       was 1.00000
+000053     0.323  plug>MPC   solo_o1              ( 56)  0.00000  [0 Off]                      was 0.00000
+000054     0.323  plug>MPC   solo_o2              ( 57)  0.00000  [0 Off]                      was 0.00000
+000055     0.323  plug>MPC   solo_o3              ( 58)  0.00000  [0 Off]                      was 0.00000
+000056     0.323  plug>MPC   solo_r12             ( 59)  0.00000  [0 Off]                      was 0.00000
+000057     0.323  plug>MPC   solo_r23             ( 60)  0.00000  [0 Off]                      was 0.00000
+000058     0.323  plug>MPC   solo_noise           ( 61)  0.00000  [0 Off]                      was 0.00000
+000059     0.323  plug>MPC   route_o1             ( 62)  0.50000  [1 BOTH]                     was 0.50000
+000060     0.323  plug>MPC   route_o2             ( 63)  0.50000  [1 BOTH]                     was 0.50000
+000061     0.323  plug>MPC   route_o3             ( 64)  0.50000  [1 BOTH]                     was 0.50000
+000062     0.323  plug>MPC   route_r12            ( 65)  0.50000  [1 BOTH]                     was 0.50000
+000063     0.323  plug>MPC   route_r23            ( 66)  0.50000  [1 BOTH]                     was 0.50000
+000064     0.323  plug>MPC   route_noise          ( 67)  0.50000  [1 BOTH]                     was 0.50000
+000065     0.323  plug>MPC   fm_routing           ( 68)  0.00000  [0 Off]                      was 0.00000
+000066     0.323  plug>MPC   fm_depth             ( 69)  0.33333  (= 0.3333)                   was 0.33333
+000067     0.323  plug>MPC   noise_color          ( 70)  0.50000  (= 0.5)                      was 0.50000
+000068     0.323  plug>MPC   osc_drift            ( 71)  0.00000  (= 0)                        was 0.00000
+000069     0.323  plug>MPC   sc_volume            ( 72)  0.89090  (= 0.8909)                   was 0.89090
+000070     0.323  plug>MPC   sc_pan               ( 73)  0.50000  (= 0.5)                      was 0.50000
+000071     0.323  plug>MPC   sc_width             ( 74)  1.00000  (= 1)                        was 1.00000
+000072     0.323  plug>MPC   fb_config            ( 75)  1.00000  [7 Wide]                     was 1.00000
+000073     0.323  plug>MPC   f1_type              ( 76)  0.00000  [0 Off]                      was 0.00000
+000074     0.323  plug>MPC   f1_subtype           ( 77)  0.00000  (= 0)                        was 0.00000
+000075     0.323  plug>MPC   f1_cutoff            ( 78)  0.48461  (= 0.4846)                   was 0.48461
+000076     0.323  plug>MPC   f1_res               ( 79)  0.00000  (= 0)                        was 0.00000
+000077     0.323  plug>MPC   f1_env               ( 80)  0.50000  (= 0.5)                      was 0.50000
+000078     0.323  plug>MPC   f1_ktrk              ( 81)  0.50000  (= 0.5)                      was 0.50000
+000079     0.323  plug>MPC   f2_type              ( 82)  0.00000  [0 Off]                      was 0.00000
+000080     0.323  plug>MPC   f2_subtype           ( 83)  0.00000  (= 0)                        was 0.00000
+000081     0.323  plug>MPC   f2_cutoff            ( 84)  0.48461  (= 0.4846)                   was 0.48461
+000082     0.323  plug>MPC   f2_res               ( 85)  0.00000  (= 0)                        was 0.00000
+000083     0.323  plug>MPC   f2_env               ( 86)  0.50000  (= 0.5)                      was 0.50000
+000084     0.323  plug>MPC   f2_ktrk              ( 87)  0.50000  (= 0.5)                      was 0.50000
+000085     0.323  plug>MPC   f2_offset            ( 88)  0.00000  [0 Off]                      was 0.00000
+000086     0.323  plug>MPC   f2_linkres           ( 89)  0.00000  [0 Off]                      was 0.00000
+000087     0.323  plug>MPC   feedback             ( 90)  0.50000  (= 0.5)                      was 0.50000
+000088     0.323  plug>MPC   f_balance            ( 91)  0.50000  (= 0.5)                      was 0.50000
+000089     0.323  plug>MPC   highpass             ( 92)  0.00000  (= 0)                        was 0.00000
+000090     0.323  plug>MPC   ws_type              ( 93)  0.00000  [0 Off]                      was 0.00000
+000091     0.323  plug>MPC   ws_drive             ( 94)  0.50000  (= 0.5)                      was 0.50000
+000092     0.323  plug>MPC   aeg_a                ( 95)  0.00000  (= 0)                        was 0.00000
+000093     0.323  plug>MPC   aeg_d                ( 96)  0.46154  (= 0.4615)                   was 0.46154
+000094     0.323  plug>MPC   aeg_s                ( 97)  1.00000  (= 1)                        was 1.00000
+000095     0.323  plug>MPC   aeg_r                ( 98)  0.23077  (= 0.2308)                   was 0.23077
+000096     0.323  plug>MPC   aeg_ash              ( 99)  0.50000  [1 Linear]                   was 0.50000
+000097     0.323  plug>MPC   aeg_dsh              (100)  0.50000  [1 Quadratic]                was 0.50000
+000098     0.323  plug>MPC   aeg_rsh              (101)  1.00000  [2 Cubic]                    was 1.00000
+000099     0.323  plug>MPC   aeg_mode             (102)  0.00000  [0 Digital]                  was 0.00000
+000100     0.323  plug>MPC   feg_a                (103)  0.00000  (= 0)                        was 0.00000
+000101     0.323  plug>MPC   feg_d                (104)  0.46154  (= 0.4615)                   was 0.46154
+000102     0.323  plug>MPC   feg_s                (105)  1.00000  (= 1)                        was 1.00000
+000103     0.323  plug>MPC   feg_r                (106)  0.23077  (= 0.2308)                   was 0.23077
+000104     0.323  plug>MPC   feg_ash              (107)  0.50000  [1 Linear]                   was 0.50000
+000105     0.323  plug>MPC   feg_dsh              (108)  0.50000  [1 Quadratic]                was 0.50000
+000106     0.323  plug>MPC   feg_rsh              (109)  1.00000  [2 Cubic]                    was 1.00000
+000107     0.323  plug>MPC   feg_mode             (110)  0.00000  [0 Digital]                  was 0.00000
+000108     0.323  plug>MPC   lfo_shape            (111)  0.00000  [0 Sine]                     was 0.00000
+000109     0.323  plug>MPC   lfo_rate             (112)  0.43750  (= 0.4375)                   was 0.43750
+000110     0.323  plug>MPC   lfo_phase            (113)  0.00000  (= 0)                        was 0.00000
+000111     0.324  plug>MPC   lfo_amp              (114)  1.00000  (= 1)                        was 1.00000
+000112     0.324  plug>MPC   lfo_deform           (115)  0.50000  (= 0.5)                      was 0.50000
+000113     0.324  plug>MPC   lfo_trig             (116)  0.50000  [1 Keytrigger]               was 0.50000
+000114     0.324  plug>MPC   lfo_uni              (117)  0.00000  [0 Off]                      was 0.00000
+000115     0.324  plug>MPC   lfo_delay            (118)  0.00000  (= 0)                        was 0.00000
+000116     0.324  plug>MPC   lfo_attack           (119)  0.00000  (= 0)                        was 0.00000
+000117     0.324  plug>MPC   lfo_hold             (120)  0.00000  (= 0)                        was 0.00000
+000118     0.324  plug>MPC   lfo_decay            (121)  0.61538  (= 0.6154)                   was 0.61538
+000119     0.324  plug>MPC   lfo_sustain          (122)  1.00000  (= 1)                        was 1.00000
+000120     0.324  plug>MPC   lfo_release          (123)  1.00000  (= 1)                        was 1.00000
+000121     0.324  plug>MPC   mod_slot             (124)  0.00000  (= 1)                        was 0.00000
+000122     0.324  plug>MPC   mod_src              (125)  0.41026  [16 Voice LFO 1]             was 0.41026
+000123     0.324  plug>MPC   mod_depth            (126)  0.50000  (= 0)                        was 0.50000
+000124     0.324  plug>MPC   mod_clear            (128)  0.00000  (= 0)                        was 0.00000
+000125     0.324  plug>MPC   fx_type              (131)  0.00000  [0 Off]                      was 0.00000
+000126     0.324  plug>MPC   fx_p1                (132)  0.00000  (= 0)                        was 0.00000
+000127     0.324  plug>MPC   fx_p2                (133)  0.00000  (= 0)                        was 0.00000
+000128     0.324  plug>MPC   fx_p3                (134)  0.00000  (= 0)                        was 0.00000
+000129     0.324  plug>MPC   fx_p4                (135)  0.00000  (= 0)                        was 0.00000
+000130     0.324  plug>MPC   fx_p5                (136)  0.00000  (= 0)                        was 0.00000
+000131     0.324  plug>MPC   fx_p6                (137)  0.00000  (= 0)                        was 0.00000
+000132     0.324  plug>MPC   fx_p7                (138)  0.00000  (= 0)                        was 0.00000
+000133     0.324  plug>MPC   fx_p8                (139)  0.00000  (= 0)                        was 0.00000
+000134     0.324  plug>MPC   fx_p9                (140)  0.00000  (= 0)                        was 0.00000
+000135     0.324  plug>MPC   fx_p10               (141)  0.00000  (= 0)                        was 0.00000
+000136     0.324  plug>MPC   fx_p11               (142)  0.00000  (= 0)                        was 0.00000
+000137     0.324  plug>MPC   fx_p12               (143)  0.00000  (= 0)                        was 0.00000
+000138     0.324  plug>MPC   fx_on                (144)  1.00000  [1 On]                       was 1.00000
+000139     0.324  plug>MPC   send_1               (145)  0.00000  (= 0)                        was 0.00000
+000140     0.324  plug>MPC   send_2               (146)  0.00000  (= 0)                        was 0.00000
+000141     0.324  plug>MPC   send_3               (147)  0.00000  (= 0)                        was 0.00000
+000142     0.324  plug>MPC   send_4               (148)  0.00000  (= 0)                        was 0.00000
+000143     0.324  plug>MPC   ret_1                (149)  1.00000  (= 1)                        was 1.00000
+000144     0.324  plug>MPC   ret_2                (150)  1.00000  (= 1)                        was 1.00000
+000145     0.324  plug>MPC   ret_3                (151)  1.00000  (= 1)                        was 1.00000
+000146     0.324  plug>MPC   ret_4                (152)  1.00000  (= 1)                        was 1.00000
+000147     0.324  plug>MPC   fx_bypass            (153)  0.00000  [0 All FX]                   was 0.00000
+000148     0.324  plug>MPC   patch                (154)  0.00000  (= 0)                        was 0.00000
+000149     0.324  plug>MPC   play_mode            (164)  0.00000  [0 Poly]                     was 0.00000
+000150     0.324  plug>MPC   poly_limit           (165)  0.46667  (= 16)                       was 0.46667
+000151     0.324  plug>MPC   portamento           (166)  0.00000  (= 0)                        was 0.00000
+000152     0.324  plug>MPC   bend_up              (167)  0.08333  (= 2)                        was 0.08333
+000153     0.324  plug>MPC   bend_dn              (168)  0.08333  (= 2)                        was 0.08333
+000154     0.324  plug>MPC   scene_mode           (169)  0.00000  [0 Single]                   was 0.00000
+000155     0.324  plug>MPC   split_key            (170)  0.47244  (= 60)                       was 0.47244
+000156     0.324  plug>MPC   volume               (171)  0.95780  (= 0.9578)                   was 0.95780
+000157     0.324  plug>MPC   macro_1              (173)  0.00000  (= 0)                        was 0.00000
+000158     0.324  plug>MPC   macro_2              (174)  0.00000  (= 0)                        was 0.00000
+000159     0.324  plug>MPC   macro_3              (175)  0.00000  (= 0)                        was 0.00000
+000160     0.324  plug>MPC   macro_4              (176)  0.00000  (= 0)                        was 0.00000
+000161     0.324  plug>MPC   macro_5              (177)  0.00000  (= 0)                        was 0.00000
+000162     0.324  plug>MPC   macro_6              (178)  0.00000  (= 0)                        was 0.00000
+000163     0.324  plug>MPC   macro_7              (179)  0.00000  (= 0)                        was 0.00000
+000164     0.324  plug>MPC   macro_8              (180)  0.00000  (= 0)                        was 0.00000
+000165     0.324  plug>MPC   value_pop            (447)  0.00000  [0 Off]                      was 0.00000
+000166     0.324  plug>MPC   mod_pick_src         (448)  0.00000  [0 -]                        was 0.00000
+000167     0.324  plug>MPC   mod_mode             (449)  0.00000  [0 Off]                      was 0.00000
+000168     0.324  plug>MPC   mod_pick             (450)  0.00000  [0 None]                     was 0.00000
+000169     0.324  plug>MPC   mod_done             (451)  0.00000  (= 0)                        was 0.00000
+000170     0.324  plug>MPC   mm_osc_p1            (453)  0.00000  [0 None]                     was 0.00000
+000171     0.324  plug>MPC   mm_osc_p2            (454)  0.00000  [0 None]                     was 0.00000
+000172     0.324  plug>MPC   mm_osc_p3            (455)  0.00000  [0 None]                     was 0.00000
+000173     0.324  plug>MPC   mm_osc_p4            (456)  0.00000  [0 None]                     was 0.00000
+000174     0.324  plug>MPC   mm_osc_p5            (457)  0.00000  [0 None]                     was 0.00000
+000175     0.324  plug>MPC   mm_osc_p6            (458)  0.00000  [0 None]                     was 0.00000
+000176     0.324  plug>MPC   mm_osc_p7            (459)  0.00000  [0 None]                     was 0.00000
+000177     0.324  plug>MPC   mm_osc_pitch         (460)  0.00000  [0 None]                     was 0.00000
+000178     0.324  plug>MPC   mm_mix_o1            (461)  0.00000  [0 None]                     was 0.00000
+000179     0.324  plug>MPC   mm_mix_o2            (462)  0.00000  [0 None]                     was 0.00000
+000180     0.324  plug>MPC   mm_mix_o3            (463)  0.00000  [0 None]                     was 0.00000
+000181     0.324  plug>MPC   mm_mix_r12           (464)  0.00000  [0 None]                     was 0.00000
+000182     0.324  plug>MPC   mm_mix_r23           (465)  0.00000  [0 None]                     was 0.00000
+000183     0.324  plug>MPC   mm_mix_noise         (466)  0.00000  [0 None]                     was 0.00000
+000184     0.324  plug>MPC   mm_mix_pfg           (467)  0.00000  [0 None]                     was 0.00000
+000185     0.324  plug>MPC   mm_fm_depth          (468)  0.00000  [0 None]                     was 0.00000
+000186     0.324  plug>MPC   mm_noise_color       (469)  0.00000  [0 None]                     was 0.00000
+000187     0.324  plug>MPC   mm_osc_drift         (470)  0.00000  [0 None]                     was 0.00000
+000188     0.324  plug>MPC   mm_sc_volume         (471)  0.00000  [0 None]                     was 0.00000
+000189     0.324  plug>MPC   mm_sc_pan            (472)  0.00000  [0 None]                     was 0.00000
+000190     0.324  plug>MPC   mm_sc_width          (473)  0.00000  [0 None]                     was 0.00000
+000191     0.324  plug>MPC   mm_f1_cutoff         (474)  0.00000  [0 None]                     was 0.00000
+000192     0.324  plug>MPC   mm_f1_res            (475)  0.00000  [0 None]                     was 0.00000
+000193     0.324  plug>MPC   mm_f1_env            (476)  0.00000  [0 None]                     was 0.00000
+000194     0.324  plug>MPC   mm_f1_ktrk           (477)  0.00000  [0 None]                     was 0.00000
+000195     0.324  plug>MPC   mm_f2_cutoff         (478)  0.00000  [0 None]                     was 0.00000
+000196     0.324  plug>MPC   mm_f2_res            (479)  0.00000  [0 None]                     was 0.00000
+000197     0.324  plug>MPC   mm_f2_env            (480)  0.00000  [0 None]                     was 0.00000
+000198     0.324  plug>MPC   mm_f2_ktrk           (481)  0.00000  [0 None]                     was 0.00000
+000199     0.324  plug>MPC   mm_feedback          (482)  0.00000  [0 None]                     was 0.00000
+000200     0.324  plug>MPC   mm_f_balance         (483)  0.00000  [0 None]                     was 0.00000
+000201     0.324  plug>MPC   mm_highpass          (484)  0.00000  [0 None]                     was 0.00000
+000202     0.324  plug>MPC   mm_ws_drive          (485)  0.00000  [0 None]                     was 0.00000
+000203     0.324  plug>MPC   mm_aeg_a             (486)  0.00000  [0 None]                     was 0.00000
+000204     0.324  plug>MPC   mm_aeg_d             (487)  0.00000  [0 None]                     was 0.00000
+000205     0.324  plug>MPC   mm_aeg_s             (488)  0.00000  [0 None]                     was 0.00000
+000206     0.324  plug>MPC   mm_aeg_r             (489)  0.00000  [0 None]                     was 0.00000
+000207     0.324  plug>MPC   mm_feg_a             (490)  0.00000  [0 None]                     was 0.00000
+000208     0.324  plug>MPC   mm_feg_d             (491)  0.00000  [0 None]                     was 0.00000
+000209     0.324  plug>MPC   mm_feg_s             (492)  0.00000  [0 None]                     was 0.00000
+000210     0.324  plug>MPC   mm_feg_r             (493)  0.00000  [0 None]                     was 0.00000
+000211     0.324  plug>MPC   mm_lfo_rate          (494)  0.00000  [0 None]                     was 0.00000
+000212     0.324  plug>MPC   mm_lfo_phase         (495)  0.00000  [0 None]                     was 0.00000
+000213     0.324  plug>MPC   mm_lfo_amp           (496)  0.00000  [0 None]                     was 0.00000
+000214     0.324  plug>MPC   mm_lfo_deform        (497)  0.00000  [0 None]                     was 0.00000
+000215     0.324  plug>MPC   mm_lfo_delay         (498)  0.00000  [0 None]                     was 0.00000
+000216     0.324  plug>MPC   mm_lfo_attack        (499)  0.00000  [0 None]                     was 0.00000
+000217     0.324  plug>MPC   mm_lfo_hold          (500)  0.00000  [0 None]                     was 0.00000
+000218     0.324  plug>MPC   mm_lfo_decay         (501)  0.00000  [0 None]                     was 0.00000
+000219     0.324  plug>MPC   mm_lfo_sustain       (502)  0.00000  [0 None]                     was 0.00000
+000220     0.324  plug>MPC   mm_lfo_release       (503)  0.00000  [0 None]                     was 0.00000
+000221     0.324  plug>MPC   mm_fx_p1             (504)  0.00000  [0 None]                     was 0.00000
+000222     0.324  plug>MPC   mm_fx_p2             (505)  0.00000  [0 None]                     was 0.00000
+000223     0.324  plug>MPC   mm_fx_p3             (506)  0.00000  [0 None]                     was 0.00000
+000224     0.324  plug>MPC   mm_fx_p4             (507)  0.00000  [0 None]                     was 0.00000
+000225     0.324  plug>MPC   mm_fx_p5             (508)  0.00000  [0 None]                     was 0.00000
+000226     0.324  plug>MPC   mm_fx_p6             (509)  0.00000  [0 None]                     was 0.00000
+000227     0.324  plug>MPC   mm_fx_p7             (510)  0.00000  [0 None]                     was 0.00000
+000228     0.324  plug>MPC   mm_fx_p8             (511)  0.00000  [0 None]                     was 0.00000
+000229     0.324  plug>MPC   mm_fx_p9             (512)  0.00000  [0 None]                     was 0.00000
+000230     0.324  plug>MPC   mm_fx_p10            (513)  0.00000  [0 None]                     was 0.00000
+000231     0.324  plug>MPC   mm_fx_p11            (514)  0.00000  [0 None]                     was 0.00000
+000232     0.324  plug>MPC   mm_fx_p12            (515)  0.00000  [0 None]                     was 0.00000
+000233     0.324  plug>MPC   mm_send_1            (516)  0.00000  [0 None]                     was 0.00000
+000234     0.324  plug>MPC   mm_send_2            (517)  0.00000  [0 None]                     was 0.00000
+000235     0.324  plug>MPC   mm_send_3            (518)  0.00000  [0 None]                     was 0.00000
+000236     0.324  plug>MPC   mm_send_4            (519)  0.00000  [0 None]                     was 0.00000
+000237     0.324  plug>MPC   mm_ret_1             (520)  0.00000  [0 None]                     was 0.00000
+000238     0.324  plug>MPC   mm_ret_2             (521)  0.00000  [0 None]                     was 0.00000
+000239     0.324  plug>MPC   mm_ret_3             (522)  0.00000  [0 None]                     was 0.00000
+000240     0.324  plug>MPC   mm_ret_4             (523)  0.00000  [0 None]                     was 0.00000
+000241     0.324  plug>MPC   mm_portamento        (524)  0.00000  [0 None]                     was 0.00000
+000242     0.324  plug>MPC   mm_volume            (525)  0.00000  [0 None]                     was 0.00000
+000243     0.324  plug>MPC   mod_sel              (526)  0.00000  [0 Off]                      was 0.00000
+000244     0.324  plug>MPC   mod_has              (527)  0.00000  [0 Off]                      was 0.00000
+000245     0.324  plug>MPC   mod_clear_all        (528)  0.00000  (= 0)                        was 0.00000
+000246     0.324  plug>MPC   msrc_1               (529)  0.00000  [0 Off]                      was 0.00000
+000247     0.324  plug>MPC   msrc_2               (530)  0.00000  [0 Off]                      was 0.00000
+000248     0.324  plug>MPC   msrc_3               (531)  0.00000  [0 Off]                      was 0.00000
+000249     0.324  plug>MPC   msrc_4               (532)  0.00000  [0 Off]                      was 0.00000
+000250     0.324  plug>MPC   msrc_5               (533)  0.00000  [0 Off]                      was 0.00000
+000251     0.324  plug>MPC   msrc_6               (534)  0.00000  [0 Off]                      was 0.00000
+000252     0.324  plug>MPC   msrc_7               (535)  0.00000  [0 Off]                      was 0.00000
+000253     0.324  plug>MPC   msrc_8               (536)  0.00000  [0 Off]                      was 0.00000
+000254     0.324  plug>MPC   msrc_9               (537)  0.00000  [0 Off]                      was 0.00000
+000255     0.324  plug>MPC   msrc_10              (538)  0.00000  [0 Off]                      was 0.00000
+000256     0.324  plug>MPC   msrc_11              (539)  0.00000  [0 Off]                      was 0.00000
+000257     0.324  plug>MPC   msrc_12              (540)  0.00000  [0 Off]                      was 0.00000
+000258     0.324  plug>MPC   msrc_13              (541)  0.00000  [0 Off]                      was 0.00000
+000259     0.324  plug>MPC   msrc_14              (542)  0.00000  [0 Off]                      was 0.00000
+000260     0.324  plug>MPC   msrc_15              (543)  0.00000  [0 Off]                      was 0.00000
+000261     0.324  plug>MPC   msrc_16              (544)  0.00000  [0 Off]                      was 0.00000
+000262     0.324  plug>MPC   msrc_17              (545)  0.00000  [0 Off]                      was 0.00000
+000263     0.324  plug>MPC   msrc_18              (546)  0.00000  [0 Off]                      was 0.00000
+000264     0.324  plug>MPC   msrc_19              (547)  0.00000  [0 Off]                      was 0.00000
+000265     0.324  plug>MPC   msrc_20              (548)  0.00000  [0 Off]                      was 0.00000
+000266     0.324  plug>MPC   msrc_21              (549)  0.00000  [0 Off]                      was 0.00000
+000267     0.324  plug>MPC   msrc_22              (550)  0.00000  [0 Off]                      was 0.00000
+000268     0.324  plug>MPC   msrc_23              (551)  0.00000  [0 Off]                      was 0.00000
+000269     0.324  plug>MPC   msrc_24              (552)  0.00000  [0 Off]                      was 0.00000
+000270     0.324  plug>MPC   msrc_25              (553)  0.00000  [0 Off]                      was 0.00000
+000271     0.324  plug>MPC   msrc_26              (554)  0.00000  [0 Off]                      was 0.00000
+000272     0.324  plug>MPC   msrc_27              (555)  0.00000  [0 Off]                      was 0.00000
+000273     0.324  plug>MPC   msrc_28              (556)  0.00000  [0 Off]                      was 0.00000
+000274     0.324  plug>MPC   msrc_29              (557)  0.00000  [0 Off]                      was 0.00000
+000275     0.324  plug>MPC   msrc_30              (558)  0.00000  [0 Off]                      was 0.00000
+000276     0.324  plug>MPC   msrc_31              (559)  0.00000  [0 Off]                      was 0.00000
+000277     0.324  plug>MPC   msrc_32              (560)  0.00000  [0 Off]                      was 0.00000
+000278     0.324  plug>MPC   msrc_33              (561)  0.00000  [0 Off]                      was 0.00000
+000279     0.324  plug>MPC   msrc_34              (562)  0.00000  [0 Off]                      was 0.00000
+000280     0.324  plug>MPC   msrc_35              (563)  0.00000  [0 Off]                      was 0.00000
+000281     0.324  plug>MPC   msrc_36              (564)  0.00000  [0 Off]                      was 0.00000
+000282     0.324  plug>MPC   msrc_37              (565)  0.00000  [0 Off]                      was 0.00000
+000283     0.324  plug>MPC   msrc_38              (566)  0.00000  [0 Off]                      was 0.00000
+000284     0.324  plug>MPC   msrc_39              (567)  0.00000  [0 Off]                      was 0.00000
+000285     0.324  plug>MPC   msrc_40              (568)  0.00000  [0 Off]                      was 0.00000
+000286     0.324  plug>MPC   mod_ask              (569)  0.00000  [0 Off]                      was 0.00000
+000287     0.324  plug>MPC   mod_clear_here       (570)  0.00000  (= 0)                        was 0.00000
+000288     0.324  plug>MPC   mod_clear_every      (571)  0.00000  (= 0)                        was 0.00000
+000289     0.324  plug>MPC   mod_ask_cancel       (572)  0.00000  (= 0)                        was 0.00000
+000290     0.324  plug>MPC   mod_pick_src_1       (573)  0.00000  [0 -]                        was 0.00000
+000291     0.324  plug>MPC   mod_pick_src_2       (574)  0.00000  [0 -]                        was 0.00000
+000292     0.324  plug>MPC   mod_pick_src_3       (575)  0.00000  [0 -]                        was 0.00000
+000293     0.324  plug>MPC   mod_pick_src_6       (576)  0.00000  [0 -]                        was 0.00000
+000294     0.324  plug>MPC   mod_pick_src_7       (577)  0.00000  [0 -]                        was 0.00000
+000295     0.324  plug>MPC   mod_pick_src_5       (578)  0.00000  [0 -]                        was 0.00000
+000296     0.324  plug>MPC   ml_row_1             (579)  0.00000  [0 Off]                      was 0.00000
+000297     0.324  plug>MPC   ml_src_1             (581)  0.00000  [0 -]                        was 0.00000
+000298     0.324  plug>MPC   ml_depth_1           (583)  0.50000  (= 0)                        was 0.50000
+000299     0.324  plug>MPC   ml_row_2             (584)  0.00000  [0 Off]                      was 0.00000
+000300     0.324  plug>MPC   ml_src_2             (586)  0.00000  [0 -]                        was 0.00000
+000301     0.324  plug>MPC   ml_depth_2           (588)  0.50000  (= 0)                        was 0.50000
+000302     0.324  plug>MPC   ml_row_3             (589)  0.00000  [0 Off]                      was 0.00000
+000303     0.324  plug>MPC   ml_src_3             (591)  0.00000  [0 -]                        was 0.00000
+000304     0.324  plug>MPC   ml_depth_3           (593)  0.50000  (= 0)                        was 0.50000
+000305     0.324  plug>MPC   ml_row_4             (594)  0.00000  [0 Off]                      was 0.00000
+000306     0.324  plug>MPC   ml_src_4             (596)  0.00000  [0 -]                        was 0.00000
+000307     0.324  plug>MPC   ml_depth_4           (598)  0.50000  (= 0)                        was 0.50000
+000308     0.324  plug>MPC   ml_row_5             (599)  0.00000  [0 Off]                      was 0.00000
+000309     0.324  plug>MPC   ml_src_5             (601)  0.00000  [0 -]                        was 0.00000
+000310     0.324  plug>MPC   ml_depth_5           (603)  0.50000  (= 0)                        was 0.50000
+000311     0.324  plug>MPC   ml_row_6             (604)  0.00000  [0 Off]                      was 0.00000
+000312     0.324  plug>MPC   ml_src_6             (606)  0.00000  [0 -]                        was 0.00000
+000313     0.324  plug>MPC   ml_depth_6           (608)  0.50000  (= 0)                        was 0.50000
+000314     0.324  plug>MPC   ml_row_7             (609)  0.00000  [0 Off]                      was 0.00000
+000315     0.324  plug>MPC   ml_src_7             (611)  0.00000  [0 -]                        was 0.00000
+000316     0.324  plug>MPC   ml_depth_7           (613)  0.50000  (= 0)                        was 0.50000
+000317     0.324  plug>MPC   ml_sel               (614)  0.00000  [0 1]                        was 0.00000
+000318     0.324  plug>MPC   ml_clear             (619)  0.00000  (= 0)                        was 0.00000
+000319     0.324  plug>MPC   ml_clear_all         (620)  0.00000  (= 0)                        was 0.00000
+000320     0.324  plug>MPC   ml_ask               (621)  0.00000  [0 Off]                      was 0.00000
+000321     0.324  plug>MPC   ml_yes               (622)  0.00000  (= 0)                        was 0.00000
+000322     0.324  plug>MPC   ml_no                (623)  0.00000  (= 0)                        was 0.00000
+000323     0.324  plug>MPC   vp_page              (626)  0.00000  [0 Browse]                   was 0.00000
+000324     0.324  plug>MPC   vp_view              (627)  0.00000  [0 Closed]                   was 0.00000
+000325     0.324  plug>MPC   vp_shown             (628)  0.00000  [0 Off]                      was 0.00000
+000326     0.324  plug>MPC   vp_back              (629)  0.00000  [0 Off]                      was 0.00000
+000327     0.324  plug>MPC   pbs_sel              (638)  0.00000  [0 None]                     was 0.00000
+000328     0.324  plug>MPC   pbt_sel              (648)  0.00000  [0 None]                     was 0.00000
+000329     0.324  plug>MPC   pbp_sel              (658)  0.00000  [0 None]                     was 0.00000
+000330     0.324  plug>MPC   pb_nav               (662)  0.50000  (= 0.5)                      was 0.50000
+000331     0.324  plug>MPC   pb_focus             (664)  0.00000  [0 None]                     was 0.00000
+000332     0.324  plug>MPC   pbs_bar              (673)  1.00000  (= 1)                        was 1.00000
+000333     0.324  plug>MPC   pbt_bar              (682)  1.00000  (= 1)                        was 1.00000
+000334     0.324  plug>MPC   pbp_bar              (691)  1.00000  (= 1)                        was 1.00000
+000335     0.324  plug>MPC   pbp_kind_1           (692)  0.00000  [0 Plain]                    was 0.00000
+000336     0.324  plug>MPC   pbp_kind_2           (695)  0.00000  [0 Plain]                    was 0.00000
+000337     0.324  plug>MPC   pbp_kind_3           (698)  0.00000  [0 Plain]                    was 0.00000
+000338     0.324  plug>MPC   pbp_kind_4           (701)  0.00000  [0 Plain]                    was 0.00000
+000339     0.324  plug>MPC   pbp_kind_5           (704)  0.00000  [0 Plain]                    was 0.00000
+000340     0.324  plug>MPC   pbp_kind_6           (707)  0.00000  [0 Plain]                    was 0.00000
+000341     0.324  plug>MPC   pbp_kind_7           (710)  0.00000  [0 Plain]                    was 0.00000
+000342     0.324  plug>MPC   pb_find_state        (714)  0.00000  [0 Hidden]                   was 0.00000
+000343     0.324  plug>MPC   pb_opts              (718)  0.00000  [0 Off]                      was 0.00000
+000344     0.324  plug>MPC   pb_group             (719)  1.00000  [1 On]                       was 1.00000
+000345     0.324  plug>MPC   pb_info              (720)  1.00000  [1 On]                       was 1.00000
+000346     0.324  plug>MPC   kb_key               (721)  0.00000  [0 None]                     was 0.00000
+000347     0.324  plug>MPC   kb_shift             (724)  0.00000  [0 Hidden]                   was 0.00000
+000348     0.324  plug>MPC   pbs_bar_end          (725)  0.22581  (= 0.2258)                   was 0.22581
+000349     0.324  plug>MPC   pbt_bar_end          (726)  0.22581  (= 0.2258)                   was 0.22581
+000350     0.324  plug>MPC   pbp_bar_end          (727)  0.09677  (= 0.09677)                  was 0.09677
+000351     0.324  plug>MPC   pb_macros            (728)  1.00000  [1 On]                       was 1.00000
+000352     0.324  plug>MPC   pbp_kind_8           (741)  0.00000  [0 Plain]                    was 0.00000
+000353     0.324  plug>MPC   pbp_kind_9           (744)  0.00000  [0 Plain]                    was 0.00000
+000354     0.324  plug>MPC   wt_nav               (748)  0.50000  (= 0.5)                      was 0.50000
+000355     0.324  plug>MPC   mod_start            (759)  0.00000  (= 0)                        was 0.00000
+000356     0.324  plug>MPC   mod_start_1          (760)  0.00000  (= 0)                        was 0.00000
+000357     0.324  plug>MPC   mod_start_2          (761)  0.00000  (= 0)                        was 0.00000
+000358     0.324  plug>MPC   mod_start_3          (762)  0.00000  (= 0)                        was 0.00000
+000359     0.324  plug>MPC   mod_start_6          (763)  0.00000  (= 0)                        was 0.00000
+000360     0.324  plug>MPC   mod_start_7          (764)  0.00000  (= 0)                        was 0.00000
+000361     0.324  plug>MPC   mod_clear_ctl        (765)  0.00000  (= 0)                        was 0.00000
+000362    15.915  MPC>set    vp_open              (624)  1.00000  (= 1)                        was 0.00000
+000363    15.916  plug>MPC   vp_open              (624)  0.00000  (= 0)                        was 1.00000
+000364    15.999  MPC>set    vp_open              (624)  1.00000  (= 1)                        was 0.00000
+000365    15.999  plug>MPC   vp_open              (624)  0.00000  (= 0)                        was 1.00000
+000366    16.005  plug>MPC   vp_view              (627)  0.25000  [1 Browse]                   was 0.00000
+000367    16.005  plug>MPC   vp_shown             (628)  1.00000  [1 On]                       was 0.00000
+000368    16.005  plug>MPC   pbs_sel              (638)  0.22222  [2 2]                        was 0.00000
+000369    16.005  plug>MPC   pbt_sel              (648)  0.77778  [7 7]                        was 0.00000
+000370    16.005  plug>MPC   pbp_sel              (658)  0.11111  [1 1]                        was 0.00000
+000371    16.005  plug>MPC   pbt_bar              (682)  0.51613  (= 0.5161)                   was 1.00000
+000372    16.005  plug>MPC   pb_find_state        (714)  0.50000  [1 Empty]                    was 0.00000
+000373    16.005  plug>MPC   pbt_bar_end          (726)  0.90323  (= 0.9032)                   was 0.22581
+000374    16.005  plug>MPC   pbp_bar_end          (727)  0.54839  (= 0.5484)                   was 0.09677
+000375    18.112  MPC>set    vp_close             (625)  1.00000  (= 1)                        was 0.00000
+000376    18.112  plug>MPC   vp_close             (625)  0.00000  (= 0)                        was 1.00000
+000377    18.193  MPC>set    vp_close             (625)  1.00000  (= 1)                        was 0.00000
+000378    18.193  plug>MPC   vp_close             (625)  0.00000  (= 0)                        was 1.00000
+000379    18.206  plug>MPC   vp_view              (627)  0.00000  [0 Closed]                   was 0.25000
+000380    18.206  plug>MPC   vp_shown             (628)  0.00000  [0 Off]                      was 1.00000
+000381    18.206  plug>MPC   pbs_sel              (638)  0.00000  [0 None]                     was 0.22222
+000382    18.206  plug>MPC   pbt_sel              (648)  0.00000  [0 None]                     was 0.77778
+000383    18.206  plug>MPC   pbp_sel              (658)  0.00000  [0 None]                     was 0.11111
+000384    18.206  plug>MPC   pb_find_state        (714)  0.00000  [0 Hidden]                   was 0.50000
+000385    26.343  -------- MARK 1 -------- (pad note 72, velocity 100)
+000386    27.662  MPC>set    f1_cutoff            ( 78)  0.49400  (= 0.494)                    was 0.48461
+000387    27.684  MPC>set    f1_cutoff            ( 78)  0.50900  (= 0.509)                    was 0.49400
+000388    27.708  MPC>set    f1_cutoff            ( 78)  0.51900  (= 0.519)                    was 0.50900
+000389    27.729  MPC>set    f1_cutoff            ( 78)  0.52900  (= 0.529)                    was 0.51900
+000390    27.751  MPC>set    f1_cutoff            ( 78)  0.54400  (= 0.544)                    was 0.52900
+000391    27.774  MPC>set    f1_cutoff            ( 78)  0.55400  (= 0.554)                    was 0.54400
+000392    27.800  MPC>set    f1_cutoff            ( 78)  0.56400  (= 0.564)                    was 0.55400
+000393    27.822  MPC>set    f1_cutoff            ( 78)  0.57900  (= 0.579)                    was 0.56400
+000394    27.851  MPC>set    f1_cutoff            ( 78)  0.58900  (= 0.589)                    was 0.57900
+000395    27.868  MPC>set    f1_cutoff            ( 78)  0.59900  (= 0.599)                    was 0.58900
+000396    27.890  MPC>set    f1_cutoff            ( 78)  0.61300  (= 0.613)                    was 0.59900
+000397    27.913  MPC>set    f1_cutoff            ( 78)  0.62300  (= 0.623)                    was 0.61300
+000398    27.937  MPC>set    f1_cutoff            ( 78)  0.63300  (= 0.633)                    was 0.62300
+000399    27.958  MPC>set    f1_cutoff            ( 78)  0.64800  (= 0.648)                    was 0.63300
+000400    27.980  MPC>set    f1_cutoff            ( 78)  0.65800  (= 0.658)                    was 0.64800
+000401    28.004  MPC>set    f1_cutoff            ( 78)  0.66800  (= 0.668)                    was 0.65800
+000402    28.026  MPC>set    f1_cutoff            ( 78)  0.68300  (= 0.683)                    was 0.66800
+000403    28.050  MPC>set    f1_cutoff            ( 78)  0.69300  (= 0.693)                    was 0.68300
+000404    28.073  MPC>set    f1_cutoff            ( 78)  0.70300  (= 0.703)                    was 0.69300
+000405    28.099  MPC>set    f1_cutoff            ( 78)  0.71800  (= 0.718)                    was 0.70300
+000406    28.120  MPC>set    f1_cutoff            ( 78)  0.72800  (= 0.728)                    was 0.71800
+000407    28.143  MPC>set    f1_cutoff            ( 78)  0.73800  (= 0.738)                    was 0.72800
+000408    28.169  MPC>set    f1_cutoff            ( 78)  0.75300  (= 0.753)                    was 0.73800
+000409    28.188  MPC>set    f1_cutoff            ( 78)  0.76300  (= 0.763)                    was 0.75300
+000410    28.211  MPC>set    f1_cutoff            ( 78)  0.77300  (= 0.773)                    was 0.76300
+000411    28.233  MPC>set    f1_cutoff            ( 78)  0.78800  (= 0.788)                    was 0.77300
+000412    28.256  MPC>set    f1_cutoff            ( 78)  0.79800  (= 0.798)                    was 0.78800
+000413    28.278  MPC>set    f1_cutoff            ( 78)  0.80700  (= 0.807)                    was 0.79800
+000414    28.300  MPC>set    f1_cutoff            ( 78)  0.82200  (= 0.822)                    was 0.80700
+000415    28.326  MPC>set    f1_cutoff            ( 78)  0.83200  (= 0.832)                    was 0.82200
+000416    29.921  -------- MARK 2 -------- (pad note 72, velocity 100)
+000417    31.149  MPC>set    f1_cutoff            ( 78)  0.48461  (= 0.4846)                   was 0.83200
+000418    32.875  -------- MARK 3 -------- (pad note 72, velocity 100)
+000419    34.138  MPC>set    f1_cutoff            ( 78)  0.83200  (= 0.832)                    was 0.48461
+000420    35.900  -------- MARK 4 -------- (pad note 72, velocity 100)
+000421    37.197  MPC>set    fb_config            ( 75)  0.14286  [1 Serial 2]                 was 1.00000
+000422    37.238  plug>MPC   fb_config            ( 75)  0.14286  [1 Serial 2]                 was 0.14286
+000423    37.238  plug>MPC   f1_cutoff            ( 78)  0.83200  (= 0.832)                    was 0.83200
+000424    38.799  -------- MARK 5 -------- (pad note 72, velocity 100)
+000425    40.044  MPC>set    fb_config            ( 75)  1.00000  [7 Wide]                     was 0.14286
+000426    40.045  plug>MPC   fb_config            ( 75)  1.00000  [7 Wide]                     was 1.00000
+000427    41.751  -------- MARK 6 -------- (pad note 72, velocity 100)
+000428    43.016  MPC>set    fb_config            ( 75)  0.14286  [1 Serial 2]                 was 1.00000
+000429    43.046  plug>MPC   fb_config            ( 75)  0.14286  [1 Serial 2]                 was 0.14286
+000430    44.793  -------- MARK 7 -------- (pad note 72, velocity 100)
+000431    46.052  MPC>set    f1_cutoff            ( 78)  0.87106  (= 0.8711)                   was 0.83200
+000432    47.600  -------- MARK 8 -------- (pad note 72, velocity 100)
+000433    48.850  MPC>set    f1_cutoff            ( 78)  0.83200  (= 0.832)                    was 0.87106
+000434    50.545  -------- MARK 9 -------- (pad note 72, velocity 100)
+000435    51.811  MPC>set    f1_cutoff            ( 78)  0.87106  (= 0.8711)                   was 0.83200
+000436    53.561  -------- MARK 10 -------- (pad note 72, velocity 100)
+000437    54.859  MPC>set    mod_start_2          (761)  1.00000  (= 1)                        was 0.00000
+000438    54.859  engine     mod_start_2                 tap (steps 0, redo 0)
+000439    54.862  plug>MPC   f1_cutoff            ( 78)  0.87106  (= 0.8711)                   was 0.87106
+000440    54.862  plug>MPC   mod_mode             (449)  1.00000  [1 On]                       was 0.00000
+000441    54.862  plug>MPC   mm_fx_p1             (504)  0.75000  [3 Can't]                    was 0.00000
+000442    54.862  plug>MPC   mm_fx_p2             (505)  0.75000  [3 Can't]                    was 0.00000
+000443    54.862  plug>MPC   mm_fx_p3             (506)  0.75000  [3 Can't]                    was 0.00000
+000444    54.862  plug>MPC   mm_fx_p4             (507)  0.75000  [3 Can't]                    was 0.00000
+000445    54.862  plug>MPC   mm_fx_p5             (508)  0.75000  [3 Can't]                    was 0.00000
+000446    54.862  plug>MPC   mm_fx_p6             (509)  0.75000  [3 Can't]                    was 0.00000
+000447    54.862  plug>MPC   mm_fx_p7             (510)  0.75000  [3 Can't]                    was 0.00000
+000448    54.862  plug>MPC   mm_fx_p8             (511)  0.75000  [3 Can't]                    was 0.00000
+000449    54.862  plug>MPC   mm_fx_p9             (512)  0.75000  [3 Can't]                    was 0.00000
+000450    54.862  plug>MPC   mm_fx_p10            (513)  0.75000  [3 Can't]                    was 0.00000
+000451    54.862  plug>MPC   mm_fx_p11            (514)  0.75000  [3 Can't]                    was 0.00000
+000452    54.862  plug>MPC   mm_fx_p12            (515)  0.75000  [3 Can't]                    was 0.00000
+000453    54.862  plug>MPC   mod_start_2          (761)  0.25000  (= 0.25)                     was 1.00000
+000454    54.868  plug>MPC   mod_start_2          (761)  0.25000  (= 0.25)                     was 0.25000
+000455    56.452  -------- MARK 11 -------- (pad note 72, velocity 100)
+000456    57.750  MPC>set    mod_pick             (450)  0.33333  [25 f1_ktrk]                 was 0.00000
+000457    57.750  engine     mod_pick                    tap (steps 1, redo 0)
+000458    57.761  plug>MPC   mod_pick             (450)  0.33333  [25 f1_ktrk]                 was 0.33333
+000459    57.761  plug>MPC   mm_f1_ktrk           (477)  1.00000  [4 Selected]                 was 0.00000
+000460    58.002  plug>MPC   mod_pick             (450)  0.98667  [74 Rest]                    was 0.33333
+000461    59.319  -------- MARK 12 -------- (pad note 72, velocity 100)
+000462    60.765  MPC>set    mod_pick_src_2__open (774)  1.00000  [1 Open]                     was 0.00000
+000463    62.434  MPC>set    mod_pick_src_2       (574)  0.42857  [18 LFO 2]                   was 0.00000
+000464    62.434  engine     mod_pick_src_2              tap (steps 2, redo 0)
+000465    62.434  plug>MPC   mod_pick_src_2__open (774)  0.00000  [0 Closed]                   was 1.00000
+000466    62.442  plug>MPC   mod_pick_src_2       (574)  0.97619  [41 Rest]                    was 0.42857
+000467    62.448  MPC read   mm_osc_p7            (459)  0.75000  [3 Can't]                    was 0.00000
+000468    62.448  MPC read   mod_depth            (126)  0.62500  (= 0.25)                     was 0.50000
+000469    62.448  MPC read   mod_sel              (526)  1.00000  [1 On]                       was 0.00000
+000470    62.449  MPC read   mod_has              (527)  1.00000  [1 On]                       was 0.00000
+000471    62.454  MPC read   mm_highpass          (484)  0.75000  [3 Can't]                    was 0.00000
+000472    62.467  plug>MPC   mod_src              (125)  0.43590  [17 Voice LFO 2]             was 0.41026
+000473    62.467  plug>MPC   mod_depth            (126)  0.62500  (= 0.25)                     was 0.62500
+000474    62.467  plug>MPC   mod_pick             (450)  0.98667  [74 Rest]                    was 0.98667
+000475    62.467  plug>MPC   mm_osc_p7            (459)  0.75000  [3 Can't]                    was 0.75000
+000476    62.467  plug>MPC   mm_highpass          (484)  0.75000  [3 Can't]                    was 0.75000
+000477    62.467  plug>MPC   mm_send_1            (516)  0.75000  [3 Can't]                    was 0.00000
+000478    62.467  plug>MPC   mm_send_2            (517)  0.75000  [3 Can't]                    was 0.00000
+000479    62.467  plug>MPC   mm_send_3            (518)  0.75000  [3 Can't]                    was 0.00000
+000480    62.467  plug>MPC   mm_send_4            (519)  0.75000  [3 Can't]                    was 0.00000
+000481    62.467  plug>MPC   mm_ret_1             (520)  0.75000  [3 Can't]                    was 0.00000
+000482    62.467  plug>MPC   mm_ret_2             (521)  0.75000  [3 Can't]                    was 0.00000
+000483    62.467  plug>MPC   mm_ret_3             (522)  0.75000  [3 Can't]                    was 0.00000
+000484    62.467  plug>MPC   mm_ret_4             (523)  0.75000  [3 Can't]                    was 0.00000
+000485    62.467  plug>MPC   mm_volume            (525)  0.75000  [3 Can't]                    was 0.00000
+000486    62.467  plug>MPC   mod_sel              (526)  1.00000  [1 On]                       was 1.00000
+000487    62.467  plug>MPC   mod_has              (527)  1.00000  [1 On]                       was 1.00000
+000488    62.467  plug>MPC   mod_pick_src_2       (574)  0.97619  [41 Rest]                    was 0.97619
+000489    62.467  plug>MPC   ml_row_1             (579)  1.00000  [1 On]                       was 0.00000
+000490    62.467  plug>MPC   ml_depth_1           (583)  0.62500  (= 0.25)                     was 0.50000
+000491    64.004  -------- MARK 13 -------- (pad note 72, velocity 100)
+000492    65.301  MPC>set    mod_pick             (450)  0.41333  [31 f_balance]               was 0.98667
+000493    65.302  engine     mod_pick                    tap (steps 3, redo 0)
+000494    65.368  plug>MPC   mod_slot             (124)  0.01587  (= 2)                        was 0.00000
+000495    65.368  plug>MPC   mod_pick             (450)  0.41333  [31 f_balance]               was 0.41333
+000496    65.368  plug>MPC   mm_f1_ktrk           (477)  0.50000  [2 Source]                   was 1.00000
+000497    65.368  plug>MPC   mm_f_balance         (483)  1.00000  [4 Selected]                 was 0.00000
+000498    65.368  plug>MPC   ml_row_2             (584)  1.00000  [1 On]                       was 0.00000
+000499    65.368  plug>MPC   ml_depth_2           (588)  0.62500  (= 0.25)                     was 0.50000
+000500    65.560  plug>MPC   mod_pick             (450)  1.00000  [75 Rest 2]                  was 0.41333
+000501    66.878  -------- MARK 14 -------- (pad note 72, velocity 100)
+000502    68.176  MPC>set    mod_pick             (450)  0.30667  [23 f1_res]                  was 1.00000
+000503    68.176  engine     mod_pick                    tap (steps 4, redo 0)
+000504    68.274  plug>MPC   mod_slot             (124)  0.03175  (= 3)                        was 0.01587
+000505    68.274  plug>MPC   mod_pick             (450)  0.30667  [23 f1_res]                  was 0.30667
+000506    68.274  plug>MPC   mm_f1_res            (475)  1.00000  [4 Selected]                 was 0.00000
+000507    68.274  plug>MPC   mm_f_balance         (483)  0.50000  [2 Source]                   was 1.00000
+000508    68.274  plug>MPC   ml_row_3             (589)  1.00000  [1 On]                       was 0.00000
+000509    68.274  plug>MPC   ml_depth_3           (593)  0.62500  (= 0.25)                     was 0.50000
+000510    68.274  plug>MPC   ml_sel               (614)  0.16667  [1 2]                        was 0.00000
+000511    68.439  plug>MPC   mod_pick             (450)  0.00000  [0 None]                     was 0.30667
+000512    69.751  -------- MARK 15 -------- (pad note 72, velocity 100)
+000513    71.010  MPC>set    mod_pick             (450)  1.00000  [75 Rest 2]                  was 0.00000
+000514    71.010  engine     mod_pick                    UNDO (steps 4, redo 1)
+000515    71.081  plug>MPC   mod_slot             (124)  0.01587  (= 2)                        was 0.03175
+000516    71.081  plug>MPC   mod_pick             (450)  1.00000  [75 Rest 2]                  was 1.00000
+000517    71.081  plug>MPC   mm_f1_res            (475)  0.00000  [0 None]                     was 1.00000
+000518    71.081  plug>MPC   mm_f_balance         (483)  1.00000  [4 Selected]                 was 0.50000
+000519    71.082  plug>MPC   ml_row_3             (589)  0.00000  [0 Off]                      was 1.00000
+000520    71.082  plug>MPC   ml_depth_3           (593)  0.50000  (= 0)                        was 0.62500
+000521    71.082  plug>MPC   ml_sel               (614)  0.00000  [0 1]                        was 0.16667
+000522    72.714  -------- MARK 16 -------- (pad note 72, velocity 100)
+000523    73.956  MPC>set    mod_pick             (450)  0.98667  [74 Rest]                    was 1.00000
+000524    73.956  engine     mod_pick                    UNDO (steps 3, redo 2)
+000525    73.991  plug>MPC   mod_slot             (124)  0.00000  (= 1)                        was 0.01587
+000526    73.991  plug>MPC   mod_pick             (450)  0.98667  [74 Rest]                    was 0.98667
+000527    73.991  plug>MPC   mm_f1_ktrk           (477)  1.00000  [4 Selected]                 was 0.50000
+000528    73.991  plug>MPC   mm_f_balance         (483)  0.00000  [0 None]                     was 1.00000
+000529    73.992  plug>MPC   ml_row_2             (584)  0.00000  [0 Off]                      was 1.00000
+000530    73.992  plug>MPC   ml_depth_2           (588)  0.50000  (= 0)                        was 0.62500
+000531    75.682  -------- MARK 17 -------- (pad note 72, velocity 100)
+000532    76.957  MPC>set    mod_pick             (450)  1.00000  [75 Rest 2]                  was 0.98667
+000533    76.957  engine     mod_pick                    REDO (steps 4, redo 1)
+000534    76.957  MPC read   mod_pick             (450)  0.41333  [31 f_balance]               was 1.00000
+000535    77.004  plug>MPC   mod_slot             (124)  0.01587  (= 2)                        was 0.00000
+000536    77.004  plug>MPC   mod_pick             (450)  0.41333  [31 f_balance]               was 0.41333
+000537    77.004  plug>MPC   mm_f1_ktrk           (477)  0.50000  [2 Source]                   was 1.00000
+000538    77.004  plug>MPC   mm_f_balance         (483)  1.00000  [4 Selected]                 was 0.00000
+000539    77.004  plug>MPC   ml_row_2             (584)  1.00000  [1 On]                       was 0.00000
+000540    77.004  plug>MPC   ml_depth_2           (588)  0.62500  (= 0.25)                     was 0.50000
+000541    77.224  plug>MPC   mod_pick             (450)  1.00000  [75 Rest 2]                  was 0.41333
+000542    78.698  -------- MARK 18 -------- (pad note 72, velocity 100)
+000543    79.990  MPC>set    mod_pick             (450)  0.00000  [0 None]                     was 1.00000
+000544    79.990  engine     mod_pick                    REDO (steps 5, redo 0)
+000545    79.990  MPC read   mod_pick             (450)  0.30667  [23 f1_res]                  was 0.00000
+000546    80.005  plug>MPC   mod_slot             (124)  0.03175  (= 3)                        was 0.01587
+000547    80.005  plug>MPC   mod_pick             (450)  0.30667  [23 f1_res]                  was 0.30667
+000548    80.005  plug>MPC   mm_f1_res            (475)  1.00000  [4 Selected]                 was 0.00000
+000549    80.005  plug>MPC   mm_f_balance         (483)  0.50000  [2 Source]                   was 1.00000
+000550    80.005  plug>MPC   ml_row_3             (589)  1.00000  [1 On]                       was 0.00000
+000551    80.005  plug>MPC   ml_depth_3           (593)  0.62500  (= 0.25)                     was 0.50000
+000552    80.005  plug>MPC   ml_sel               (614)  0.16667  [1 2]                        was 0.00000
+000553    80.255  plug>MPC   mod_pick             (450)  0.00000  [0 None]                     was 0.30667
+000554    81.716  -------- MARK 19 -------- (pad note 72, velocity 100)
+000555    83.016  MPC>set    mod_clear            (128)  1.00000  (= 1)                        was 0.00000
+000556    83.016  engine     mod_clear                   tap (steps 5, redo 0)
+000557    83.022  plug>MPC   mod_src              (125)  0.41026  [16 Voice LFO 1]             was 0.43590
+000558    83.022  plug>MPC   mod_depth            (126)  0.50000  (= 0)                        was 0.62500
+000559    83.022  plug>MPC   mod_clear            (128)  0.25000  (= 0.25)                     was 1.00000
+000560    83.022  plug>MPC   mod_pick             (450)  0.00000  [0 None]                     was 0.00000
+000561    83.022  plug>MPC   mod_sel              (526)  0.00000  [0 Off]                      was 1.00000
+000562    83.022  plug>MPC   ml_row_3             (589)  0.00000  [0 Off]                      was 1.00000
+000563    83.022  plug>MPC   ml_depth_3           (593)  0.50000  (= 0)                        was 0.62500
+000564    83.022  plug>MPC   ml_sel               (614)  0.00000  [0 1]                        was 0.16667
+000565    83.025  plug>MPC   mod_clear            (128)  0.25000  (= 0.25)                     was 0.25000
+000566    84.630  -------- MARK 20 -------- (pad note 72, velocity 100)
+000567    85.847  MPC>set    mod_clear            (128)  0.00000  (= 0)                        was 0.25000
+000568    85.847  engine     mod_clear                   UNDO (steps 5, redo 1)
+000569    85.877  plug>MPC   mod_src              (125)  0.43590  [17 Voice LFO 2]             was 0.41026
+000570    85.877  plug>MPC   mod_depth            (126)  0.62500  (= 0.25)                     was 0.50000
+000571    85.877  plug>MPC   mod_clear            (128)  0.00000  (= 0)                        was 0.00000
+000572    85.878  plug>MPC   mod_sel              (526)  1.00000  [1 On]                       was 0.00000
+000573    85.878  plug>MPC   ml_row_3             (589)  1.00000  [1 On]                       was 0.00000
+000574    85.878  plug>MPC   ml_depth_3           (593)  0.62500  (= 0.25)                     was 0.50000
+000575    85.878  plug>MPC   ml_sel               (614)  0.16667  [1 2]                        was 0.00000
+000576    87.602  -------- MARK 21 -------- (pad note 72, velocity 100)
+000577    88.841  MPC>set    mod_clear            (128)  0.25000  (= 0.25)                     was 0.00000
+000578    88.841  engine     mod_clear                   REDO (steps 6, redo 0)
+000579    88.905  plug>MPC   mod_src              (125)  0.41026  [16 Voice LFO 1]             was 0.43590
+000580    88.905  plug>MPC   mod_depth            (126)  0.50000  (= 0)                        was 0.62500
+000581    88.905  plug>MPC   mod_clear            (128)  0.25000  (= 0.25)                     was 0.25000
+000582    88.906  plug>MPC   mod_sel              (526)  0.00000  [0 Off]                      was 1.00000
+000583    88.906  plug>MPC   ml_row_3             (589)  0.00000  [0 Off]                      was 1.00000
+000584    88.906  plug>MPC   ml_depth_3           (593)  0.50000  (= 0)                        was 0.62500
+000585    88.906  plug>MPC   ml_sel               (614)  0.00000  [0 1]                        was 0.16667
+000586    90.618  -------- MARK 22 -------- (pad note 72, velocity 100)
+000587    91.915  MPC>set    mod_clear_all        (528)  1.00000  (= 1)                        was 0.00000
+000588    91.915  engine     mod_clear_all               tap (steps 6, redo 0)
+000589    91.929  plug>MPC   mod_clear_all        (528)  0.25000  (= 0.25)                     was 1.00000
+000590    92.005  plug>MPC   mod_clear_all        (528)  0.25000  (= 0.25)                     was 0.25000
+000591    92.005  plug>MPC   mod_ask              (569)  1.00000  [1 On]                       was 0.00000
+000592    93.500  -------- MARK 23 -------- (pad note 72, velocity 100)
+000593    94.794  MPC>set    mod_clear_here       (570)  1.00000  (= 1)                        was 0.00000
+000594    94.794  engine     mod_clear_here              tap (steps 7, redo 0)
+000595    94.797  plug>MPC   mod_clear_here       (570)  0.25000  (= 0.25)                     was 1.00000
+000596    94.814  plug>MPC   mm_f1_ktrk           (477)  0.00000  [0 None]                     was 0.50000
+000597    94.814  plug>MPC   mm_f_balance         (483)  0.00000  [0 None]                     was 0.50000
+000598    94.814  plug>MPC   mod_has              (527)  0.00000  [0 Off]                      was 1.00000
+000599    94.815  plug>MPC   mod_ask              (569)  0.00000  [0 Off]                      was 1.00000
+000600    94.815  plug>MPC   mod_clear_here       (570)  0.25000  (= 0.25)                     was 0.25000
+000601    94.815  plug>MPC   ml_row_1             (579)  0.00000  [0 Off]                      was 1.00000
+000602    94.815  plug>MPC   ml_depth_1           (583)  0.50000  (= 0)                        was 0.62500
+000603    94.815  plug>MPC   ml_row_2             (584)  0.00000  [0 Off]                      was 1.00000
+000604    94.815  plug>MPC   ml_depth_2           (588)  0.50000  (= 0)                        was 0.62500
+000605    96.395  -------- MARK 24 -------- (pad note 72, velocity 100)
+000606    97.652  MPC>set    mod_clear_here       (570)  0.00000  (= 0)                        was 0.25000
+000607    97.652  engine     mod_clear_here              UNDO (steps 7, redo 1)
+000608    97.723  plug>MPC   mm_f1_ktrk           (477)  0.50000  [2 Source]                   was 0.00000
+000609    97.723  plug>MPC   mm_f_balance         (483)  0.50000  [2 Source]                   was 0.00000
+000610    97.723  plug>MPC   mod_has              (527)  1.00000  [1 On]                       was 0.00000
+000611    97.723  plug>MPC   mod_ask              (569)  1.00000  [1 On]                       was 0.00000
+000612    97.723  plug>MPC   mod_clear_here       (570)  0.00000  (= 0)                        was 0.00000
+000613    97.723  plug>MPC   ml_row_1             (579)  1.00000  [1 On]                       was 0.00000
+000614    97.723  plug>MPC   ml_depth_1           (583)  0.62500  (= 0.25)                     was 0.50000
+000615    97.723  plug>MPC   ml_row_2             (584)  1.00000  [1 On]                       was 0.00000
+000616    97.723  plug>MPC   ml_depth_2           (588)  0.62500  (= 0.25)                     was 0.50000
+000617    99.352  -------- MARK 25 -------- (pad note 72, velocity 100)
+000618   100.609  MPC>set    mod_clear_here       (570)  0.25000  (= 0.25)                     was 0.00000
+000619   100.609  engine     mod_clear_here              REDO (steps 8, redo 0)
+000620   100.659  plug>MPC   mm_f1_ktrk           (477)  0.00000  [0 None]                     was 0.50000
+000621   100.659  plug>MPC   mm_f_balance         (483)  0.00000  [0 None]                     was 0.50000
+000622   100.659  plug>MPC   mod_has              (527)  0.00000  [0 Off]                      was 1.00000
+000623   100.659  plug>MPC   mod_ask              (569)  0.00000  [0 Off]                      was 1.00000
+000624   100.659  plug>MPC   mod_clear_here       (570)  0.25000  (= 0.25)                     was 0.25000
+000625   100.659  plug>MPC   ml_row_1             (579)  0.00000  [0 Off]                      was 1.00000
+000626   100.659  plug>MPC   ml_depth_1           (583)  0.50000  (= 0)                        was 0.62500
+000627   100.659  plug>MPC   ml_row_2             (584)  0.00000  [0 Off]                      was 1.00000
+000628   100.659  plug>MPC   ml_depth_2           (588)  0.50000  (= 0)                        was 0.62500
+000629   102.371  -------- MARK 26 -------- (pad note 72, velocity 100)
+000630   103.669  MPC>set    mod_done             (451)  1.00000  (= 1)                        was 0.00000
+000631   103.669  engine     mod_done                    tap (steps 8, redo 0)
+000632   103.681  plug>MPC   mod_mode             (449)  0.00000  [0 Off]                      was 1.00000
+000633   103.681  plug>MPC   mod_done             (451)  0.25000  (= 0.25)                     was 1.00000
+000634   103.681  plug>MPC   mm_osc_p7            (459)  0.00000  [0 None]                     was 0.75000
+000635   103.681  plug>MPC   mm_f1_res            (475)  0.00000  [0 None]                     was 1.00000
+000636   103.681  plug>MPC   mm_highpass          (484)  0.00000  [0 None]                     was 0.75000
+000637   103.681  plug>MPC   mm_fx_p1             (504)  0.00000  [0 None]                     was 0.75000
+000638   103.681  plug>MPC   mm_fx_p2             (505)  0.00000  [0 None]                     was 0.75000
+000639   103.681  plug>MPC   mm_fx_p3             (506)  0.00000  [0 None]                     was 0.75000
+000640   103.681  plug>MPC   mm_fx_p4             (507)  0.00000  [0 None]                     was 0.75000
+000641   103.681  plug>MPC   mm_fx_p5             (508)  0.00000  [0 None]                     was 0.75000
+000642   103.681  plug>MPC   mm_fx_p6             (509)  0.00000  [0 None]                     was 0.75000
+000643   103.681  plug>MPC   mm_fx_p7             (510)  0.00000  [0 None]                     was 0.75000
+000644   103.681  plug>MPC   mm_fx_p8             (511)  0.00000  [0 None]                     was 0.75000
+000645   103.681  plug>MPC   mm_fx_p9             (512)  0.00000  [0 None]                     was 0.75000
+000646   103.681  plug>MPC   mm_fx_p10            (513)  0.00000  [0 None]                     was 0.75000
+000647   103.681  plug>MPC   mm_fx_p11            (514)  0.00000  [0 None]                     was 0.75000
+000648   103.681  plug>MPC   mm_fx_p12            (515)  0.00000  [0 None]                     was 0.75000
+000649   103.681  plug>MPC   mm_send_1            (516)  0.00000  [0 None]                     was 0.75000
+000650   103.681  plug>MPC   mm_send_2            (517)  0.00000  [0 None]                     was 0.75000
+000651   103.681  plug>MPC   mm_send_3            (518)  0.00000  [0 None]                     was 0.75000
+000652   103.681  plug>MPC   mm_send_4            (519)  0.00000  [0 None]                     was 0.75000
+000653   103.681  plug>MPC   mm_ret_1             (520)  0.00000  [0 None]                     was 0.75000
+000654   103.681  plug>MPC   mm_ret_2             (521)  0.00000  [0 None]                     was 0.75000
+000655   103.681  plug>MPC   mm_ret_3             (522)  0.00000  [0 None]                     was 0.75000
+000656   103.681  plug>MPC   mm_ret_4             (523)  0.00000  [0 None]                     was 0.75000
+000657   103.681  plug>MPC   mm_volume            (525)  0.00000  [0 None]                     was 0.75000
+000658   103.686  plug>MPC   mod_done             (451)  0.25000  (= 0.25)                     was 0.25000
+000659   105.239  -------- MARK 27 -------- (pad note 72, velocity 100)
+000660   106.455  MPC>set    mod_done             (451)  0.00000  (= 0)                        was 0.25000
+000661   106.455  engine     mod_done                    UNDO (steps 8, redo 1)
+000662   106.482  plug>MPC   mod_mode             (449)  1.00000  [1 On]                       was 0.00000
+000663   106.482  plug>MPC   mod_done             (451)  0.00000  (= 0)                        was 0.00000
+000664   106.482  plug>MPC   mm_osc_p7            (459)  0.75000  [3 Can't]                    was 0.00000
+000665   106.482  plug>MPC   mm_f1_res            (475)  1.00000  [4 Selected]                 was 0.00000
+000666   106.482  plug>MPC   mm_highpass          (484)  0.75000  [3 Can't]                    was 0.00000
+000667   106.482  plug>MPC   mm_fx_p1             (504)  0.75000  [3 Can't]                    was 0.00000
+000668   106.482  plug>MPC   mm_fx_p2             (505)  0.75000  [3 Can't]                    was 0.00000
+000669   106.482  plug>MPC   mm_fx_p3             (506)  0.75000  [3 Can't]                    was 0.00000
+000670   106.482  plug>MPC   mm_fx_p4             (507)  0.75000  [3 Can't]                    was 0.00000
+000671   106.482  plug>MPC   mm_fx_p5             (508)  0.75000  [3 Can't]                    was 0.00000
+000672   106.482  plug>MPC   mm_fx_p6             (509)  0.75000  [3 Can't]                    was 0.00000
+000673   106.482  plug>MPC   mm_fx_p7             (510)  0.75000  [3 Can't]                    was 0.00000
+000674   106.482  plug>MPC   mm_fx_p8             (511)  0.75000  [3 Can't]                    was 0.00000
+000675   106.482  plug>MPC   mm_fx_p9             (512)  0.75000  [3 Can't]                    was 0.00000
+000676   106.482  plug>MPC   mm_fx_p10            (513)  0.75000  [3 Can't]                    was 0.00000
+000677   106.482  plug>MPC   mm_fx_p11            (514)  0.75000  [3 Can't]                    was 0.00000
+000678   106.482  plug>MPC   mm_fx_p12            (515)  0.75000  [3 Can't]                    was 0.00000
+000679   106.482  plug>MPC   mm_send_1            (516)  0.75000  [3 Can't]                    was 0.00000
+000680   106.482  plug>MPC   mm_send_2            (517)  0.75000  [3 Can't]                    was 0.00000
+000681   106.482  plug>MPC   mm_send_3            (518)  0.75000  [3 Can't]                    was 0.00000
+000682   106.482  plug>MPC   mm_send_4            (519)  0.75000  [3 Can't]                    was 0.00000
+000683   106.482  plug>MPC   mm_ret_1             (520)  0.75000  [3 Can't]                    was 0.00000
+000684   106.482  plug>MPC   mm_ret_2             (521)  0.75000  [3 Can't]                    was 0.00000
+000685   106.482  plug>MPC   mm_ret_3             (522)  0.75000  [3 Can't]                    was 0.00000
+000686   106.482  plug>MPC   mm_ret_4             (523)  0.75000  [3 Can't]                    was 0.00000
+000687   106.482  plug>MPC   mm_volume            (525)  0.75000  [3 Can't]                    was 0.00000
+000688   108.203  -------- MARK 28 -------- (pad note 72, velocity 100)
+000689   109.465  MPC>set    mod_done             (451)  0.25000  (= 0.25)                     was 0.00000
+000690   109.465  engine     mod_done                    REDO (steps 9, redo 0)
+000691   109.509  plug>MPC   mod_mode             (449)  0.00000  [0 Off]                      was 1.00000
+000692   109.509  plug>MPC   mod_done             (451)  0.25000  (= 0.25)                     was 0.25000
+000693   109.509  plug>MPC   mm_osc_p7            (459)  0.00000  [0 None]                     was 0.75000
+000694   109.509  plug>MPC   mm_f1_res            (475)  0.00000  [0 None]                     was 1.00000
+000695   109.509  plug>MPC   mm_highpass          (484)  0.00000  [0 None]                     was 0.75000
+000696   109.509  plug>MPC   mm_fx_p1             (504)  0.00000  [0 None]                     was 0.75000
+000697   109.509  plug>MPC   mm_fx_p2             (505)  0.00000  [0 None]                     was 0.75000
+000698   109.509  plug>MPC   mm_fx_p3             (506)  0.00000  [0 None]                     was 0.75000
+000699   109.509  plug>MPC   mm_fx_p4             (507)  0.00000  [0 None]                     was 0.75000
+000700   109.509  plug>MPC   mm_fx_p5             (508)  0.00000  [0 None]                     was 0.75000
+000701   109.509  plug>MPC   mm_fx_p6             (509)  0.00000  [0 None]                     was 0.75000
+000702   109.509  plug>MPC   mm_fx_p7             (510)  0.00000  [0 None]                     was 0.75000
+000703   109.509  plug>MPC   mm_fx_p8             (511)  0.00000  [0 None]                     was 0.75000
+000704   109.509  plug>MPC   mm_fx_p9             (512)  0.00000  [0 None]                     was 0.75000
+000705   109.509  plug>MPC   mm_fx_p10            (513)  0.00000  [0 None]                     was 0.75000
+000706   109.509  plug>MPC   mm_fx_p11            (514)  0.00000  [0 None]                     was 0.75000
+000707   109.509  plug>MPC   mm_fx_p12            (515)  0.00000  [0 None]                     was 0.75000
+000708   109.509  plug>MPC   mm_send_1            (516)  0.00000  [0 None]                     was 0.75000
+000709   109.509  plug>MPC   mm_send_2            (517)  0.00000  [0 None]                     was 0.75000
+000710   109.509  plug>MPC   mm_send_3            (518)  0.00000  [0 None]                     was 0.75000
+000711   109.509  plug>MPC   mm_send_4            (519)  0.00000  [0 None]                     was 0.75000
+000712   109.509  plug>MPC   mm_ret_1             (520)  0.00000  [0 None]                     was 0.75000
+000713   109.509  plug>MPC   mm_ret_2             (521)  0.00000  [0 None]                     was 0.75000
+000714   109.509  plug>MPC   mm_ret_3             (522)  0.00000  [0 None]                     was 0.75000
+000715   109.509  plug>MPC   mm_ret_4             (523)  0.00000  [0 None]                     was 0.75000
+000716   109.509  plug>MPC   mm_volume            (525)  0.00000  [0 None]                     was 0.75000

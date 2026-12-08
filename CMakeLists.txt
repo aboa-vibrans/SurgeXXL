@@ -23,12 +23,12 @@ set(SURGE_BUILD_FX OFF CACHE BOOL "" FORCE)
 set(LUAJIT_DISABLE_JIT ON CACHE BOOL "" FORCE)   # Lua (formula modulators) interpreted: no JIT code pages on MPC OS
 add_subdirectory(third_party/surge EXCLUDE_FROM_ALL)
 
-add_library(surgexxl SHARED src/engine.cpp ${SXXL_GEN}/vst2_wrap.c)
+add_library(surgexxl SHARED src/engine.cpp src/hostlog.c ${SXXL_GEN}/vst2_wrap.c)
 target_include_directories(surgexxl PRIVATE src ${SXXL_GEN} ${MPC_VST}/wrapper)
 target_link_libraries(surgexxl PRIVATE surge-common pthread dl m)
 set_target_properties(surgexxl PROPERTIES PREFIX "" OUTPUT_NAME surgexxl
                       C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
-set_source_files_properties(${SXXL_GEN}/vst2_wrap.c PROPERTIES COMPILE_OPTIONS "-std=gnu11")
+set_source_files_properties(${SXXL_GEN}/vst2_wrap.c src/hostlog.c PROPERTIES COMPILE_OPTIONS "-std=gnu11")
 if(CMAKE_CROSSCOMPILING)
   file(WRITE ${CMAKE_BINARY_DIR}/exports.map "{\n  global: VSTPluginMain;\n  local: *;\n};\n")
   target_link_options(surgexxl PRIVATE -Wl,--no-undefined -Wl,--version-script=${CMAKE_BINARY_DIR}/exports.map
@@ -54,7 +54,7 @@ endif()
 
 if(SXXL_TESTS)
   # the engine on its own (no VST wrapper), for the offline tests
-  add_library(surgexxl_engine STATIC src/engine.cpp)
+  add_library(surgexxl_engine STATIC src/engine.cpp src/hostlog.c)
   target_include_directories(surgexxl_engine PUBLIC src ${SXXL_GEN} ${MPC_VST}/wrapper)
   target_link_libraries(surgexxl_engine PUBLIC surge-common pthread dl m)
   add_executable(engine_test test/engine_test.cpp)

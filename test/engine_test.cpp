@@ -389,6 +389,8 @@ void testWavetables(void *s, const std::string &stage) {
     }
   }
   CHECK(found, "the user wavetable is not in the list");
+  unlink(user.c_str());   // the stage is reused: a leftover would change the next run's counts
+  tap(s, "wt_rescan");
   printf("ok   wavetables: %d listed, pictures on factory tables, a user wavetable loads after RESCAN\n", n);
 }
 
@@ -1710,7 +1712,10 @@ int main(int argc, char **argv) {
   testFilmstripPurge();
   testState(s, data.c_str());
   testAudioIn(s);
+  // the stage is reused: testSave's patch left there would make the next run's SAVE 002 and change its counts
+  std::string saved = get(s, "test_user_dir") + "/Patches/SurgeXXL/SurgeXXL 001.fxp";
   E->destroy(s);
+  unlink(saved.c_str());
   printf(fails ? "FAILED: %d\n" : "PASSED\n", fails);
   return fails ? 1 : 0;
 }
