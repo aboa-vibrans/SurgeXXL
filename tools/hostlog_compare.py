@@ -6,6 +6,8 @@ written procedure line them up; times and sequence numbers are left out.
     python3 tools/hostlog_compare.py A.log B.log --session 2 [--session-b 1]   sessions counted from 1
     python3 tools/hostlog_compare.py A.log                  one log, step by step
     --full   every line in its order (runs folded); --raw   every line as it came
+    --skip-b 16,17   B left out the procedure's steps 16 and 17: its later MARKs are renumbered to line up
+    --extra-b 5      B's MARK 5 was a stray pad hit: its lines join the step before (--skip-a, --extra-a: for A)
 
 By default a step is what MPC did and where the plugin ended: MPC's sets and the engine's verdicts in their order,
 then "reported" (each parameter the plugin reported, at its last value, sorted). Left out: when MPC read a value and
@@ -108,6 +110,22 @@ def fold(lines):
     return out
 
 
+def remap(st, skip, extra):
+    """a log's MARKs renumbered as the procedure's steps: extra (stray pad hits, the log's own numbers) join the
+    step before; skip (procedure steps the log left out) are left empty"""
+    out, step = {}, 0
+    for n in sorted(st):
+        if n and n in extra:
+            out.setdefault(step, []).extend(st[n])
+            continue
+        if n:
+            step += 1
+            while step in skip:
+                step += 1
+        out[step] = list(st[n])
+    return out
+
+
 def step_text(n):
     try:
         import hostlog_procedure as hp
@@ -128,7 +146,11 @@ def main():
     raw, full = "--raw" in a, "--full" in a
     sa = int(a[a.index("--session") + 1]) if "--session" in a else 0
     sb = int(a[a.index("--session-b") + 1]) if "--session-b" in a else sa
-    files = [x for i, x in enumerate(a) if not x.startswith("--") and not (i and a[i - 1].startswith("--session"))]
+    files = [x for i, x in enumerate(a) if not x.startswith("--") and not (i and a[i - 1].startswith(("--session",
+                                                                                                    "--skip", "--extra")))]
+
+    def nums(opt):
+        return sorted(int(n) for n in a[a.index(opt) + 1].split(",")) if opt in a else []
     if not files or len(files) > 2:
         sys.exit(__doc__)
     logs = [pick(f, sa if i == 0 else sb) for i, f in enumerate(files)]
@@ -136,7 +158,8 @@ def main():
         print("== %s" % f)
         for h in head[1:6]:
             print("   " + h)
-    st = [steps(body, raw, full) for _, body in logs]
+    st = [remap(steps(body, raw, full), nums("--skip-" + w), nums("--extra-" + w))
+          for (_, body), w in zip(logs, "ab")]
     marks = sorted(set().union(*[s.keys() for s in st]))
     same = 0
     for n in marks:

@@ -8,6 +8,8 @@
   the virtual Live III) can be compared across a Force, a Live III and the VM (`tools/hostlog_compare.py`). Its header
   names the device model, MPC and OS versions, and whether it ran in the QEMU lab. It holds no serial numbers,
   network addresses, host names, file paths, or patch and file names. The engine's `undo:` lines left surgexxl.log for it.
+  First result (docs/HOST_EVENTS.md, logs in docs/host_events/): a Force, a Live III and the virtual Live III treat
+  UNDO and REDO the same way, so the VM can answer such questions.
 - **REDO of pick mode's taps works.** MPC's REDO sets the value the plugin reported after the tap (its rest), not the
   tap's value (seen on the virtual Live III), so REDO of a source pick, a plate or a button did nothing. The taps now
   rest at three values in turn (a trigger's 0, 0.25, 0.4; a list's and `mod_pick`'s option 0 and two `Rest` options at

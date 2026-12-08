@@ -19,7 +19,8 @@ sys.path.insert(0, HERE)
 
 # (what a person does, what the VM does). The actions: ("drag", key, dy) the control's middle, dy screen pixels
 # (negative: up); ("tap", key) its middle; ("opt", key, i) option i of a row of buttons; ("tri",) the page's corner
-# triangle; ("press", BUTTON) a hardware button (SHIFT+UNDO: REDO); ("turn", KNOB, clicks); ("source", name) the
+# triangle; ("press", BUTTON) a hardware button (SHIFT+UNDO: REDO); ("turn", KNOB, counts) one count at a time
+# (a real Q-Link is continuous: turned a little, it sends a stream of one-count messages, one set each); ("source", name) the
 # bar's SOURCE, then name in the source grid it opens.
 STEPS = [
     ("Drag Filter 1's Cutoff up by about a third", ("drag", "f1_cutoff", -70)),
@@ -28,7 +29,8 @@ STEPS = [
     ("Tap Serial 2 (the filter configuration, top left)", ("opt", "fb_config", 1)),
     ("UNDO", ("press", "UNDO")),
     ("REDO", ("press", "SHIFT+UNDO")),
-    ("Turn Q-Link 1 five clicks clockwise (in Screen mode: Filter 1's Cutoff)", ("turn", "QLINK 1", 5)),
+    ("Turn Q-Link 1 a little clockwise, an eighth of a turn or less (in Screen mode: Filter 1's Cutoff)",
+     ("turn", "QLINK 1", 5)),
     ("UNDO", ("press", "UNDO")),
     ("REDO", ("press", "SHIFT+UNDO")),
     ("Tap the triangle in the page's top right corner (pick mode opens)", ("tri",)),
@@ -121,7 +123,9 @@ def run_vm(first=1):
         elif k == "press":
             mpc.press(act[1])
         elif k == "turn":
-            mpc.turn(act[1], act[2])
+            for _ in range(abs(act[2])):
+                mpc.turn(act[1], 1 if act[2] > 0 else -1)
+                time.sleep(0.12)
         elif k == "source":
             source_choice(act[1])
         time.sleep(1.5)
