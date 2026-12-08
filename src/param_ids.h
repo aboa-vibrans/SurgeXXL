@@ -769,7 +769,13 @@
 #define P_MOD_N_CTL 766
 #define P_MOD_N_PAGE 767
 #define P_MOD_N_SRC 768
-#define P_COUNT 769
+#define P_MOD_LEARN_CC 769
+#define P_MOD_TGT 770
+#define P_MOD_FORGET_CC 771
+#define P_MOD_MACRO_CC 772
+#define P_MOD_N_CC 773
+#define P_MOD_N_MACRO 774
+#define P_COUNT 775
 // the modulation targets (MOD_TARGETS, mod_pick's options 1..): their marks mm_<key> are in the same order
 #define MOD_TARGET_COUNT 73
 #define P_MM_FIRST P_MM_OSC_P1

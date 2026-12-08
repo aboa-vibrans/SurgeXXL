@@ -126,6 +126,10 @@ int main(void) {
             int note = 60, vel = 100;
             sscanf(rest, "%d %d", &note, &vel);
             midi(a, cmd[1] == 'n' ? 0x90 : 0x80, note, cmd[1] == 'n' ? vel : 64);
+        } else if (!strcmp(cmd, "cc")) {              /* cc N V: a MIDI controller's CC N at value V */
+            int c = 0, v = 0;
+            if (sscanf(rest, "%d %d", &c, &v) != 2) goto bad;
+            midi(a, 0xb0, c, v);
         } else if (!strcmp(cmd, "run")) {
             run(a, atoi(rest));
         } else if (!strcmp(cmd, "wait")) {

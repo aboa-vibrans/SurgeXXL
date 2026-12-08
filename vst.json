@@ -7,6 +7,7 @@
   "params": "params.json",
   "layout": "layout.conf",
   "title_font": "art/fonts/TitilliumWeb-SemiBold.ttf",
+  "cc": false,
   "nrpn": false,
   "double_tap": "reset",
   "defines": {

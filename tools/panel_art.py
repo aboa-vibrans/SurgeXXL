@@ -1642,7 +1642,7 @@ def build_page(sk, t):
     own_list = gen_params.mod_list_key(t) if gen_params.mod_list_key(t) in grids else None
     if own_list and not has_mod:
         src_cells = list_cells(sk, t)
-    bar_hnds = tuple("Parameter %d" % sk.index[k] for k in ("mod_mode", "mod_sel", "mod_has", "mod_ask"))
+    bar_hnds = tuple("Parameter %d" % sk.index[k] for k in ("mod_mode", "mod_sel", "mod_has", "mod_ask", "mod_tgt"))
     # the framework's own pictures for the MOD list's rows and question: panel_art draws all of it
     ml_hnds = tuple("Parameter %d" % sk.index[k] for k in
                     ["ml_row_%d" % (r + 1) for r in range(gen_params.ML_ROWS)] + ["ml_ask"])

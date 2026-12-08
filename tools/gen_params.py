@@ -516,6 +516,14 @@ def mod_start_key(t):
 P += [pick_trigger(mod_start_key(t), "Mod Pick Start %s" % MOD_PAGE_NAMES[t].title()) for t in MOD_PAGES]
 P += [pick_trigger("mod_clear_ctl", "Mod Pick Clear Control"), readout("mod_n_ctl", "Mod Pick Control Count"),
       readout("mod_n_page", "Mod Pick Page Count"), readout("mod_n_src", "Mod Pick Source Count")]
+# LEARN (TODO.md, in-page modulation step 2): MIDI learn on the selected control, with Surge's own (learn_param_from_cc:
+# the next CC sets the control's value from then on). LEARN on the bar (mod_learn_cc; shown while a control is selected,
+# mod_tgt) arms it, or disarms it; the next CC is learned. MORE's panel has two rows more: FORGET (mod_forget_cc) the
+# selected control's CC, and VIA MACRO (mod_macro_cc: the next CC drives the first free macro, routed to the control,
+# so the knob modulates it with a DEPTH), each with what it would do beside it (mod_n_cc, mod_n_macro).
+P += [pick_trigger("mod_learn_cc", "Mod Pick MIDI Learn"), eng_opts("mod_tgt", "Mod Pick Control Selected", ["Off", "On"]),
+      pick_trigger("mod_forget_cc", "Mod Pick Forget CC"), pick_trigger("mod_macro_cc", "Mod Pick Learn Via Macro"),
+      readout("mod_n_cc", "Mod Pick Control CC"), readout("mod_n_macro", "Mod Pick Free Macro")]
 # a drag on the OSC page's name or folder: a step for every WT_DRAG_PX px of finger (its pad's knob WT_DRAG_STEPS
 # steps tall: the whole of wt_nav's range)
 WT_DRAG_STEPS, WT_DRAG_PX = 20, 40

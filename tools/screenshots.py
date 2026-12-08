@@ -20,8 +20,9 @@ around the plugin (the track and plugin bar above, the page tabs below) come fro
   tables  docs/img/wavetables.png: the OSC page's wavetable browser (BROWSE WAVETABLES): opened on a Wavetable
           oscillator's table, then a third-party author's folder and a table picked and Morph turned (half size)
   anim    docs/img/waveform.gif: the OSC page while its controls turn, the live waveform redrawn as on the device
-  mod     docs/img/mod-pick.gif and mod-edit.gif: the MOD corner used step by step (a tap marker where the finger goes,
+  mod     docs/img/mod-pick.gif, mod-edit.gif and mod-learn.gif: the MOD corner used step by step (a tap marker where the finger goes,
           the step under the page): routing LFO 1 from the OSC page; editing and clearing routings on FILTER
+          (mod-learn: LEARN with a MIDI controller's knob, shown as the wheel's mark)
   check   the OSC page rendered in the capture's state against the capture itself: the share of identical pixels, and
           a picture of the differences (build/screenshots/check_diff.png)
 
@@ -555,6 +556,25 @@ def filter_story():
     ]
 
 
+def learn_story():
+    t, page = 2, "FILTER"
+    before = ["pick f1_type LP 24 dB", "pick f2_type HP 12 dB", "set f1_cutoff 0.55", "set f1_res 0.35"]
+    return page, "mod-learn.gif", before, [
+        ("The FILTER page. A knob on a MIDI controller can move any control: LEARN", [("hold", 2.0)]),
+        ("1  Tap the triangle, then a control: Cutoff", [("tap", "tri", press(gen_params.mod_start_key(t))),
+                                                         ("hold", 0.8), ("tap", "f1_cutoff", tap_plate("f1_cutoff")),
+                                                         ("hold", 1.4)]),
+        ("2  LEARN: the bar asks for a MIDI control", [("tap", "mod_learn_cc", press("mod_learn_cc")), ("hold", 1.8)]),
+        ("3  Turn a knob on the controller: its CC 21 is learned for Cutoff",
+         [("cc", 21, 70, 72, 0.3), ("hold", 1.8)]),
+        ("4  From now on the knob moves Cutoff", [("cc", 21, 72, 120, 1.4), ("cc", 21, 120, 50, 1.4), ("hold", 1.0)]),
+        ("5  MORE: FORGET the CC, or VIA MACRO: the knob modulates the control, with a DEPTH",
+         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 2.8)]),
+        ("6  DONE. (LEARN, FORGET and VIA MACRO are UNDO steps too.)",
+         [("tap", "mod_ask_cancel", press("mod_ask_cancel")), ("tap", "mod_done", press("mod_done")), ("hold", 1.6)]),
+    ]
+
+
 def where_xy(t, where):
     """the page px a finger goes to"""
     if isinstance(where, tuple) and where[0] == "row":       # ("row", list, n): a row of the pop-over's browser
@@ -615,6 +635,13 @@ def story_script(story):
                     clock["clicks"] = clock.get("clicks", 0) + 1
                     for _ in range(max(1, int(round(secs * MOD_FPS)))):
                         frame(caption, ("wheel", clock["clicks"]))
+            elif act[0] == "cc":                       # ("cc", n, a, b, s): a MIDI controller's knob sends CC n
+                _, n_, a, b, secs = act                # from a to b over s seconds (no finger: the knob is elsewhere)
+                n = max(1, int(round(secs * MOD_FPS)))
+                for k in range(n):
+                    lines.append("cc %d %d" % (n_, int(round(a + (b - a) * (k + 1) / n))))
+                    clock["clicks"] = clock.get("clicks", 0) + 1
+                    frame(caption, ("wheel", clock["clicks"]))
             elif act[0] == "turn":
                 _, w, key, a, b, secs = act
                 x, y = where_xy(t, w)
@@ -660,7 +687,7 @@ def wheel_mark(img, n):
 
 
 def do_mod(skin, out, keep=False):
-    for story in (osc_story(), filter_story()):
+    for story in (osc_story(), filter_story(), learn_story()):
         do_story(skin, out, story, keep)
 
 

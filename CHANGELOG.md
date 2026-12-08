@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **LEARN: a MIDI controller's knob for any control.** Pick mode's bar has **LEARN** (`mod_learn_cc`, shown while a
+  control is selected: `mod_tgt`): tap it and move a knob or fader on a MIDI controller, and its CC sets the selected
+  control from then on (Surge's own MIDI learn, `learn_param_from_cc`; LEARN again, or any other tap, cancels). A CC
+  Surge keeps for itself (0, 6, 32, 38, 64, 74, 98-101, 120, 123) is refused and the bar says so. MORE's panel has a
+  **MIDI CC** part: **FORGET** (`mod_forget_cc`) removes the selected control's CC, **VIA MACRO** (`mod_macro_cc`)
+  learns the next CC for the first macro that modulates nothing and routes it to the control at 25 % (the knob then
+  modulates it, by DEPTH); beside each, what it would do (`mod_n_cc`, `mod_n_macro`). LEARN, FORGET and VIA MACRO are
+  UNDO steps (each step keeps the CC mapping before and after it). A CC that moves a learned control or a macro is
+  reported to MPC, so its knob on the screen follows (macros' default CCs 41-48 too). The mapping is saved with the
+  MPC project (Surge's DAW extra state, filled before each save and read back after a restore) and survives a patch
+  load. The bar now starts at x 62 (it covers FILTER's config buttons while pick mode is on) to make room. MORE is
+  also shown when no routing exists but a control is selected. The framework's fixed CC 20-35 -> OSC page Q-Links
+  mapping is off (vst.json `"cc": false`): it took those CCs before Surge could learn them.
+  `docs/img/mod-learn.gif` shows it (`tools/screenshots.py mod`; shot_host has a `cc N V` command).
 - **A host event log, off by default.** `log.conf` in the user folder (made on first run) switches it on:
   `host_events = on`. Then `host_events.log` there records what MPC sets, what the plugin reports back, the values MPC
   reads that differ, the engine's verdict on each pick mode tap (tap, UNDO, REDO, echo), and each pad hit as a

@@ -767,3 +767,9 @@ mod_clear_ctl
 mod_n_ctl
 mod_n_page
 mod_n_src
+mod_learn_cc
+mod_tgt
+mod_forget_cc
+mod_macro_cc
+mod_n_cc
+mod_n_macro

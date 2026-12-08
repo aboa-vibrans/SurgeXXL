@@ -115,13 +115,15 @@ def popup(tab, key, x, y, w, h, **kw):
 # Pick mode: the MOD triangle in the top right corner of every page with modulation targets (gen_params.MOD_PAGES, a
 # button: gen_params.mod_start_key) shows the bar across the top (BAR): the prompt, SOURCE (that page's source list,
 # gen_params.mod_list_key: MOD_LIST, 7 columns of 58 px tall cells under their headings, over the whole page below the
-# bar), DEPTH, CLEAR and MORE, and away from them DONE. DEPTH and CLEAR are shown while a routing is selected (mod_sel),
-# MORE while there is a routing (mod_has); otherwise the bar's picture has them dimmed (the modbar's dims). MORE's
-# panel (mod_ask) drops down from the bar's right end (the modbar's ask): CONTROL, PAGE and SOURCE, each with its count,
-# and CANCEL. mod_corner() builds the same corner and bar on
+# bar), LEARN, DEPTH, CLEAR and MORE, and away from them DONE. LEARN is shown while a control is selected (mod_tgt),
+# DEPTH and CLEAR while a routing is (mod_sel), MORE while there is a routing or a control selected (mod_has);
+# otherwise the bar's picture has them dimmed (the modbar's dims). MORE's panel (mod_ask) drops down from the bar's
+# right end (the modbar's ask): CONTROL, PAGE and SOURCE, each with its count; FORGET and VIA MACRO (MIDI CC), each
+# with what it would do; CANCEL. mod_corner() builds the same corner and bar on
 # every such page (after the page's own controls: main() checks that the bar and the triangle cover no modulation
 # target, which pick mode must be able to tap). The bar may cover other controls while pick mode is on (ENV / LFO's
-# LFO buttons, FX's slot buttons, MIXER's fader names): it starts at x 176 and ends left of FILTER's Drive (x 1184),
+# LFO buttons, FX's slot buttons, MIXER's fader names, FILTER's config): it starts right of the pop-over's triangle
+# (x 62) and ends left of FILTER's Drive (x 1184),
 # and its DEPTH knob is MOD_DEPTH_S px, big enough to turn with a finger.
 MOD_LIST_GROUPS = [("MIDI", 6), ("MACROS", 8), ("ENVELOPES", 2), ("VOICE LFO", 6), ("SCENE LFO", 6),
                    ("RANDOM / MPE", 6), ("CC / KEYS", 6)]
@@ -130,7 +132,7 @@ MOD_BLUE = (0x4a, 0xa8, 0xff)
 MOD_BAR_H = 70
 MOD_TRI = 56
 MOD_DEPTH_S = 60
-BAR = (176, 2, 1004, MOD_BAR_H)
+BAR = (62, 2, 1118, MOD_BAR_H)
 
 
 def mod_corner(tab):
@@ -138,34 +140,44 @@ def mod_corner(tab):
     button(tab, gen_params.mod_start_key(tab), W - 2 - MOD_TRI, 0, MOD_TRI, MOD_TRI, "", style="clear").update(tri=True)
     x, y, w, h = BAR
     by, bh = y + 9, h - 18                           # the buttons
-    knob_cx, knob_cy, knob_s = x + 584, y + h // 2, MOD_DEPTH_S
-    clear = (x + 720, by, 86, bh)
-    more = (x + 812, by, 86, bh)
+    source = (x + 358, by, 122, bh)
+    learn = (x + 486, by, 100, bh)
+    knob_cx, knob_cy, knob_s = x + 680, y + h // 2, MOD_DEPTH_S
+    clear = (x + 816, by, 86, bh)
+    more = (x + 908, by, 86, bh)
     done = (x + w - 94, by, 86, bh)
     # MORE's panel, dropped down from the bar's right end: a heading, a row per scope (its button, what it would
-    # remove), CANCEL
-    aw, rh, rg = 500, 56, 8
+    # remove); a heading, the MIDI rows (FORGET, VIA MACRO: the button, what it would do); CANCEL
+    aw, rh, rg, hh = 500, 56, 8, 34
     ax, ay = x + w - aw, y + h - 2
-    ah = 10 + 34 + 3 * (rh + rg) + rh + 10
-    rows = [ay + 10 + 34 + r * (rh + rg) for r in range(4)]
+    rows = [ay + 10 + hh + r * (rh + rg) for r in range(3)]
+    head2 = rows[-1] + rh + rg
+    rows += [head2 + hh + r * (rh + rg) for r in range(3)]
+    ah = rows[-1] + rh + 10 - ay
+    grey = (0xcf, 0xcf, 0xcf)
     add(tab, "modbar", "mod_mode", x=x, y=y, w=w, h=h, ask=(ax, ay, aw, ah),
-        ask_texts=[(ax + 14, ay + 8, aw - 28, "CLEAR THE ROUTINGS OF", 22, (0xcf, 0xcf, 0xcf), "left")],
-        texts=[(x + 492, knob_cy - 13, 60, "DEPTH", 20, (0xcf, 0xcf, 0xcf), "right")],
-        faces=[(x + 368, by, 122, bh, "SOURCE")],
-        dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + clear + ("CLEAR",),
+        ask_texts=[(ax + 14, ay + 8, aw - 28, "CLEAR THE ROUTINGS OF", 22, grey, "left"),
+                   (ax + 14, head2 + 4, aw - 28, "MIDI CC", 22, grey, "left")],
+        texts=[(x + 590, knob_cy - 13, 56, "DEPTH", 20, grey, "right")],
+        faces=[source + ("SOURCE",)],
+        dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + learn + ("LEARN",), ("button",) + clear + ("CLEAR",),
               ("button",) + more + ("MORE",)])
-    readout(tab, "mod_bar", x + 12, y + 4, 350, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
-    popup(tab, gen_params.mod_list_key(tab), x + 368, by, 122, bh, face="SOURCE", when="mod_mode:On")
+    readout(tab, "mod_bar", x + 12, y + 4, 340, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
+    popup(tab, gen_params.mod_list_key(tab), *source, face="SOURCE", when="mod_mode:On")
+    button(tab, "mod_learn_cc", *learn, "LEARN", style="dark", fs=24).update(when="mod_tgt:On")
     knob(tab, "mod_depth", knob_cx, knob_cy, knob_s, "", value=True, value_side="right", vw=98, value_size=34,
          when="mod_sel:On")
     button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_sel:On")
     button(tab, "mod_clear_all", *more, "MORE", style="dark", fs=24).update(when="mod_has:On")
     button(tab, "mod_done", *done, "DONE", style="orange", fs=26).update(when="mod_mode:On")
-    for r, (key, text, n) in enumerate((("mod_clear_ctl", "CONTROL", "mod_n_ctl"), ("mod_clear_here", "PAGE", "mod_n_page"),
-                                        ("mod_clear_every", "SOURCE", "mod_n_src"))):
-        button(tab, key, ax + 10, rows[r], 150, rh, text, style="red", fs=24).update(when="mod_ask:On")
+    for r, (key, text, style, n) in enumerate((("mod_clear_ctl", "CONTROL", "red", "mod_n_ctl"),
+                                               ("mod_clear_here", "PAGE", "red", "mod_n_page"),
+                                               ("mod_clear_every", "SOURCE", "red", "mod_n_src"),
+                                               ("mod_forget_cc", "FORGET", "red", "mod_n_cc"),
+                                               ("mod_macro_cc", "VIA MACRO", "dark", "mod_n_macro"))):
+        button(tab, key, ax + 10, rows[r], 150, rh, text, style=style, fs=24).update(when="mod_ask:On")
         readout(tab, n, ax + 168, rows[r], aw - 176, rh, size=34, colour="ffffff").update(when="mod_ask:On")
-    button(tab, "mod_ask_cancel", ax + aw - 140, rows[3], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
+    button(tab, "mod_ask_cancel", ax + aw - 140, rows[5], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
 
 
 # Baked (static) artwork: frames with a title tab, sub-headers, text, LCD windows, lines.
