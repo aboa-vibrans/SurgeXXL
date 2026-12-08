@@ -659,7 +659,8 @@ def mod_list_rects():
         heads.append(((x, L["y"] + L["pad"], L["cw"], L["head"]), title))
         for r in range(n):
             opts.append((x, L["y"] + L["pad"] + L["head"] + L["vgap"] + r * (L["rh"] + L["vgap"]), L["cw"], L["rh"]))
-    assert len(opts) == len(panel.P["mod_pick_src"]["options"]) - 2     # option 0 (no source), the last (Rest): no cell
+    assert len(opts) == len(panel.P["mod_pick_src"]["options"]) - 1 - len(gen_params.REST_OPTS)   # option 0, the rests:
+                                                                                                  # no cell
     assert L["y"] + ph <= panel.H and L["x"] + pw <= panel.W
     return (L["x"], L["y"], pw, ph), opts, heads
 
@@ -1743,7 +1744,7 @@ def build_page(sk, t):
             opt_of = ctype[len("shPopOpt_%d_" % t):].rsplit("_", 1)[0] if ctype.startswith("shPopOpt_%d_" % t) else None
             if grids and opt_of in grids:
                 o = int(ctype.rsplit("_", 1)[1])
-                if o == 0 or o == len(panel.P[opt_of]["options"]) - 1:
+                if o == 0 or o >= len(panel.P[opt_of]["options"]) - len(gen_params.REST_OPTS):
                     continue             # no source, Rest: no cell (the engine sets one after a pick: none lit)
                 r = lrects[1][o - 1]
                 child["bounds"]["bounds"] = bstr(*r)
@@ -1898,7 +1899,7 @@ def restyle_popups(sk):
             tab, rest = rest.split("_", 1)
             pkey, i = rest.rsplit("_", 1)
             if pkey not in panel.P or (pkey in gen_params.GRID_LIST_KEYS and
-                                       int(i) in (0, len(panel.P[pkey]["options"]) - 1)):
+                                       (int(i) == 0 or int(i) >= len(panel.P[pkey]["options"]) - len(gen_params.REST_OPTS))):
                 continue             # (the MOD list's option 0 and Rest have no cell: build_page leaves them out)
             label = panel.P[pkey]["options"][int(i)]
             btn = find_sub(d, "Button")

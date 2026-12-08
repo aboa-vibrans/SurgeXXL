@@ -536,7 +536,8 @@ std::vector<std::string> reportedKeys(void *s, int blocks) {
 bool has(const std::vector<std::string> &v, const char *k) { return std::find(v.begin(), v.end(), k) != v.end(); }
 
 // MPC's UNDO history as a Force keeps it (2026-12-02): a tap's set is a step (the value MPC read before it, the value
-// set); UNDO sets the value from before, but sends nothing if the parameter reads that now; REDO sets the tap's value.
+// set); UNDO sets the value from before, but sends nothing if the parameter reads that now; REDO sets the value it read
+// after the tap (the plugin's rest).
 // What the plugin reports itself is no step. A pick mode button sends 1 once per tap (as a plate its option).
 struct MpcStep { std::string key, before, after; };
 std::vector<MpcStep> mpcUndo, mpcRedo;
@@ -554,6 +555,9 @@ void ptap(void *s, const char *k) {             // a pick mode button: 1, then l
 bool mpcUndoPress(void *s) {                    // false: MPC sent nothing
   if (mpcUndo.empty()) return false;
   MpcStep st = mpcUndo.back();
+  // what MPC's REDO sets is what it read after the tap: the rest the plugin reported then (the virtual Live III,
+  // 2026-12-08), which the parameter reads now (the steps after it, of the same parameter or not, are undone)
+  st.after = get(s, st.key.c_str());
   mpcUndo.pop_back(), mpcRedo.push_back(st);
   if (get(s, st.key.c_str()) == st.before) return false;
   set(s, st.key.c_str(), st.before.c_str());
@@ -793,6 +797,28 @@ void testPickFromControl(void *s) {
         get(s, "mod_sel") == "0", "CONTROL: %s, mark %s", get(s, "mod_bar").c_str(), get(s, "mm_f1_cutoff").c_str());
   CHECK(mpcUndoPress(s) && modCount(s) == two, "UNDO of CONTROL: %s routings (want %s)", modCount(s).c_str(), two.c_str());
   reportedKeys(s, 130);
+  CHECK(mpcRedoPress(s) && get(s, "mod_bar") == "Removed 2 routings", "REDO of CONTROL: %s, %s routings",
+        get(s, "mod_bar").c_str(), modCount(s).c_str());
+  CHECK(mpcUndoPress(s) && modCount(s) == two, "UNDO after REDO of CONTROL: %s routings", modCount(s).c_str());
+  reportedKeys(s, 130);
+  // two taps of one parameter in a row (two plates): UNDO, UNDO, REDO, REDO, each the right one (a REDO sends the
+  // rest after its tap: with two rests it was the same value as the UNDO of the tap before)
+  mpcUndo.clear(), mpcRedo.clear();
+  plate(pitch);                                  // Pitch (LFO 2's routing, from above)
+  std::string bar1 = get(s, "mod_bar");
+  plate(cutoff);                                 // Cutoff, its first routing
+  std::string bar2 = get(s, "mod_bar");
+  CHECK(bar1 != bar2 && mpcUndoPress(s) && get(s, "mod_bar") == bar1, "UNDO of the Cutoff tap: %s", get(s, "mod_bar").c_str());
+  reportedKeys(s, 130);
+  CHECK(mpcUndoPress(s) && get(s, "mod_bar").find("Filter 1 Cutoff") != std::string::npos, "UNDO of the Pitch tap: %s",
+        get(s, "mod_bar").c_str());
+  reportedKeys(s, 130);
+  CHECK(mpcRedoPress(s) && get(s, "mod_bar") == bar1, "REDO of the Pitch tap: %s", get(s, "mod_bar").c_str());
+  reportedKeys(s, 130);
+  CHECK(mpcRedoPress(s) && get(s, "mod_bar") == bar2, "REDO of the Cutoff tap: %s (want %s)", get(s, "mod_bar").c_str(),
+        bar2.c_str());
+  reportedKeys(s, 130);
+  ptap(s, "mod_clear_all");
   ptap(s, "mod_clear_ctl");                      // (the panel is down again after the UNDO)
   plate(pitch);
   ptap(s, "mod_clear");

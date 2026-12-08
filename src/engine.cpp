@@ -313,6 +313,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   };
   struct Step {
     int param, value;
+    unsigned char kBefore, kAfter;      // the rest MPC read before the tap (its UNDO sets it), and after (its REDO)
     std::vector<Route> before, after;
     PickState pb, pa;
   };
@@ -326,7 +327,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   ModSlot mlSelM{-1, 0, 0, 0};
   bool mlHasSel = false, mlAsk = false;
   std::string mlMsg;
-  bool restB[P_COUNT];                  // an undoable parameter rests at its second rest (restValue), else at 0
+  unsigned char restK[P_COUNT];         // which of its three rests an undoable parameter is at (restValue)
   bool restDue[P_COUNT];                // ... and is to be reported there (changed())
   // The pop-over (see "The pop-over" below): the sub-page shown (0: closed, 1 BROWSE, 2 VOICE, 3 the keyboard over
   // BROWSE), the one its tabs chose
@@ -561,7 +562,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     pbLoadConf();
     makeOrders();
     lim.Init();
-    for (int i = 0; i < P_COUNT; ++i) trigLast[i] = 0, trigAt[i] = 0, restB[i] = restDue[i] = false;
+    for (int i = 0; i < P_COUNT; ++i) trigLast[i] = 0, trigAt[i] = 0, restK[i] = 0, restDue[i] = false;
     for (int j = 0; j < kTargets; ++j) {
       targetParam[j] = keyIndex().at(kKeys[P_MM_FIRST + j].key + 3);   // "mm_<key>" -> <key>
       marks[j] = 0;
@@ -2474,10 +2475,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // its answers, DONE; the MOD page's CLEAR too) are reported back at a rest after each tap, so MPC's UNDO of one sets
   // it back to the rest it had before, and its REDO to the tap's value again. Each is a step here: the routings and pick
   // mode's state before and after it. MPC sends an UNDO only if it changes the value (a Force, 2026-12-02: rests of 0
-  // every time, and UNDO never came), so the rests take turns: 0 and a second (restValue), the other one after each tap.
-  // A rest other than the one reported takes back the last step if it was that parameter's (the same one is an echo);
-  // the tap's value again, with the routings as that step found them, redoes it (a new tap of the same thing would do
-  // the same). DEPTH is MPC's own: its UNDO sets the depth back, on the routing selected then, which the
+  // every time, and UNDO never came), so the rests take turns: 0, a second and a third (restValue), the next one after
+  // each tap. MPC's REDO sets the rest reported after the tap, not the tap's value (the virtual Live III, 2026-12-08); with
+  // only two rests, after two taps of one parameter the UNDO of the first and the REDO of the second sent the same
+  // value. A rest other than the one reported: the rest the last step had before it takes that step back, the one the
+  // last undone step had after it redoes it, if they are that parameter's (the same rest is an echo). The tap's value
+  // again, with the routings as that step found them, redoes it too (a new tap of the same thing would do the same). DEPTH is MPC's own: its UNDO sets the depth back, on the routing selected then, which the
   // steps after it put back first.
   static bool undoable(int i) {
     switch (i) {
@@ -2538,35 +2541,53 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     sxxl::Diag::get().log("undo: %.3f s %s = %g: %s (steps %zu, redo %zu)", frames / 44100.0, kKeys[i].key, v, what,
                           undoSteps.size(), redoSteps.size());
   }
-  // an undoable parameter's second rest: a trigger's UNDO_REST, a list's or mod_pick's last option ("Rest")
+  // an undoable parameter's rests 1 and 2 (0 is 0): a trigger's UNDO_REST and UNDO_REST2, a list's or mod_pick's last
+  // two options ("Rest", "Rest 2")
   static int restOpt(int i) { return i == P_MOD_PICK ? kTargets + 1 : kSources + 1; }
-  float restValue(int i) const { return restB[i] ? (isTrigger(i) ? UNDO_REST : (float)restOpt(i)) : 0.f; }
+  float restValue(int i) const {
+    int k = restK[i];
+    if (!k) return 0.f;
+    return isTrigger(i) ? (k == 1 ? UNDO_REST : UNDO_REST2) : (float)(restOpt(i) + k - 1);
+  }
+  // which rest host value v of parameter i is (-1: not a rest)
+  int restOf(int i, float v) const {
+    if (isTrigger(i))
+      return v >= 0.5f ? -1 : v < 0.5f * UNDO_REST ? 0 : v < 0.5f * (UNDO_REST + UNDO_REST2) ? 1 : 2;
+    int n = (int)lroundf(v);
+    return n == 0 ? 0 : n >= restOpt(i) && n <= restOpt(i) + 1 ? n - restOpt(i) + 1 : -1;
+  }
   void undoableSet(int i, float v) {
     int n = (int)lroundf(v);
     bool trig = isTrigger(i);
-    if (trig ? v < 0.5f : (n == 0 || n == restOpt(i))) {
+    if (int k = restOf(i, v); k >= 0) {
       if (trig) trigLast[i] = v;
-      bool b = trig ? v > 0.5f * UNDO_REST : n != 0;
-      if (b == restB[i]) return undoTrace(i, v, "echo");
-      restB[i] = b;
-      bool mine = !undoSteps.empty() && undoSteps.back().param == i;
-      undoStep(i);
-      return undoTrace(i, v, mine ? "UNDO" : "a rest, not the last step's");
+      if (k == restK[i]) return undoTrace(i, v, "echo");
+      restK[i] = (unsigned char)k;
+      if (!undoSteps.empty() && undoSteps.back().param == i && undoSteps.back().kBefore == k) {
+        undoStep(i);
+        return undoTrace(i, v, "UNDO");
+      }
+      if (!redoSteps.empty() && redoSteps.back().param == i && redoSteps.back().kAfter == k)
+        return undoTrace(i, v, redoStep(i, redoSteps.back().value) ? "REDO" : "REDO, but the routings changed since");
+      return undoTrace(i, v, "a rest, not the last step's");
     }
     if (trig ? !fires(i, v) : (i == P_MOD_PICK ? n > kTargets : n > kSources)) {
       restDue[i] = true;                         // MPC reads it at the tap's value: back to where it rests
       return undoTrace(i, v, "no tap");
     }
     undoTrace(i, v, !redoSteps.empty() && redoSteps.back().param == i ? "tap or REDO" : "tap");
+    unsigned char k0 = restK[i], k1 = (unsigned char)((k0 + 1) % 3);
     if (!redoStep(i, n)) {
-      Step s{i, n, routes(), {}, pickState(), {}};
+      Step s{i, n, k0, k1, routes(), {}, pickState(), {}};
       tap(i, n);
       s.after = routes(), s.pa = pickState();
       undoSteps.push_back(std::move(s));
       if (undoSteps.size() > kMaxSteps) undoSteps.erase(undoSteps.begin());
       redoSteps.clear();
     }
-    restB[i] = !restB[i], restDue[i] = true;     // changed() reports it at the other rest (a plate after its flash)
+    else
+      k1 = undoSteps.back().kAfter;              // (a REDO by the tap's value: the rest that step had after it)
+    restK[i] = k1, restDue[i] = true;            // changed() reports it at the next rest (a plate after its flash)
   }
   void tap(int i, int n) {
     if (i == P_MOD_PICK) {

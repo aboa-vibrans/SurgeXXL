@@ -779,8 +779,9 @@
 #define P_MSRC_FIRST P_MSRC_1
 // the MOD list's rows on the page
 #define ML_ROWS 7
-// pick mode's second rest (UNDO_REST): a trigger's; a list's and mod_pick's is their last option, "Rest"
+// pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options
 #define UNDO_REST 0.25f
+#define UNDO_REST2 0.4f
 // the pop-over's browser: rows per list (with the macro knobs shown, without)
 #define PB_ROWS 7
 #define PB_ROWS_MAX 9

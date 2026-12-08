@@ -135,6 +135,12 @@ def trigger(key, name):
 # its last ("Rest", no cell or plate). These triggers are the engine's to report (not momentary: the wrapper would put
 # them back to 0).
 UNDO_REST = 0.25
+# Three rests, in turn (src/engine.cpp, Undo): with two, after two taps of the same parameter MPC's UNDO of the first and
+# its REDO of the second sent the same value (a REDO sends the rest reported after the tap, not the tap's value: the
+# virtual Live III, 2026-12-08). A trigger's are 0, UNDO_REST and UNDO_REST2 (all below 0.5: no tap); a list's and
+# mod_pick's option 0 and their last two (REST_OPTS: no cell, no plate).
+UNDO_REST2 = 0.4
+REST_OPTS = ["Rest", "Rest 2"]
 
 
 def pick_trigger(key, name):
@@ -324,9 +330,9 @@ MOD_PICK_NAMES = (["Velocity", "Keytrack", "Poly AT", "Channel AT", "Pitch Bend"
 assert len(MOD_PICK_NAMES) == len(MOD_SOURCES)
 MARK_STATES = ["None", "Mod", "Source", "Can't", "Selected"]
 SRC_MARK_STATES = ["Off", "Other", "Here", "Pick", "Pick Other", "Pick Here"]
-P += [eng_opts("mod_pick_src", "Mod Pick Source", ["-"] + MOD_PICK_NAMES + ["Rest"], 0),
+P += [eng_opts("mod_pick_src", "Mod Pick Source", ["-"] + MOD_PICK_NAMES + REST_OPTS, 0),
       eng_opts("mod_mode", "Mod Pick Mode", ["Off", "On"]),
-      eng_opts("mod_pick", "Mod Pick Target", ["None"] + MOD_TARGETS + ["Rest"]),
+      eng_opts("mod_pick", "Mod Pick Target", ["None"] + MOD_TARGETS + REST_OPTS),
       pick_trigger("mod_done", "Mod Pick Done"),
       readout("mod_bar", "Mod Pick Prompt")]
 P += [eng_opts("mm_%s" % k, "Mod Mark %s" % next(p["name"] for p in P if p["key"] == k), MARK_STATES)
@@ -355,7 +361,7 @@ def mod_list_key(t):
     return "mod_pick_src" if t == 0 else "mod_pick_src_%d" % t
 
 
-P += [eng_opts(mod_list_key(t), "Mod Pick Source %s" % MOD_PAGE_NAMES[t].title(), ["-"] + MOD_PICK_NAMES + ["Rest"], 0)
+P += [eng_opts(mod_list_key(t), "Mod Pick Source %s" % MOD_PAGE_NAMES[t].title(), ["-"] + MOD_PICK_NAMES + REST_OPTS, 0)
       for t in MOD_PAGES if t]
 # The MOD page as a list of the edited scene's routings (src/engine.cpp, The MOD list), as the desktop Surge XT's
 # modulation list: ML_ROWS rows at a time, sorted by target in the pages' order (src/engine.cpp mlSlots), then source.
@@ -370,12 +376,12 @@ P += [eng_opts(mod_list_key(t), "Mod Pick Source %s" % MOD_PAGE_NAMES[t].title()
 # was done, or pick mode's prompt. The engine sets and reports all but the taps; a host write of the rest is ignored.
 ML_ROWS = 7
 MOD_LIST_PAGES = MOD_PAGES + [5]
-P += [eng_opts(mod_list_key(5), "Mod New Source", ["-"] + MOD_PICK_NAMES + ["Rest"], 0)]
+P += [eng_opts(mod_list_key(5), "Mod New Source", ["-"] + MOD_PICK_NAMES + REST_OPTS, 0)]
 MOD_LIST_KEYS = [mod_list_key(t) for t in MOD_LIST_PAGES]
 for r in range(1, ML_ROWS + 1):
     P += [eng_opts("ml_row_%d" % r, "Mod List Row %d" % r, ["Off", "On"]),
           readout("ml_num_%d" % r, "Mod List Number %d" % r),
-          eng_opts("ml_src_%d" % r, "Mod List Source %d" % r, ["-"] + MOD_PICK_NAMES + ["Rest"], 0,
+          eng_opts("ml_src_%d" % r, "Mod List Source %d" % r, ["-"] + MOD_PICK_NAMES + REST_OPTS, 0,
                    dynamic_display=True),
           readout("ml_tgt_%d" % r, "Mod List Target %d" % r),
           eng_num("ml_depth_%d" % r, "Mod List Depth %d" % r, -1.0, 1.0, 0.0)]
@@ -557,8 +563,8 @@ def main():
         f.write("#define MOD_TARGET_PAGES {%s}\n" % ", ".join(str(t) for t in MOD_TARGET_PAGE))
         f.write("#define MOD_SOURCE_COUNT %d\n#define P_MSRC_FIRST P_MSRC_1\n" % len(MOD_PICK_NAMES))
         f.write("// the MOD list's rows on the page\n#define ML_ROWS %d\n" % ML_ROWS)
-        f.write("// pick mode's second rest (UNDO_REST): a trigger's; a list's and mod_pick's is their last option, \"Rest\"\n")
-        f.write("#define UNDO_REST %gf\n" % UNDO_REST)
+        f.write("// pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options\n")
+        f.write("#define UNDO_REST %gf\n#define UNDO_REST2 %gf\n" % (UNDO_REST, UNDO_REST2))
         f.write("// the pop-over's browser: rows per list (with the macro knobs shown, without)\n#define PB_ROWS %d\n"
                 "#define PB_ROWS_MAX %d\n" % (PB_ROWS, PB_ROWS_MAX))
         f.write("// the browser's scroll bars: frames (0: none; then the thumb's top from the bottom up, its end from the top down)\n"

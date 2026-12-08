@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **REDO of pick mode's taps works.** MPC's REDO sets the value the plugin reported after the tap (its rest), not the
+  tap's value (seen on the virtual Live III), so REDO of a source pick, a plate or a button did nothing. The taps now
+  rest at three values in turn (a trigger's 0, 0.25, 0.4; a list's and `mod_pick`'s option 0 and two `Rest` options at
+  the end), and each step keeps the rest before and after it: the one before is its UNDO, the one after its REDO. (With
+  two, after two taps of the same parameter the UNDO of the first and the REDO of the second were the same value.)
 - **Pick mode starts from the control.** The MOD triangle (now `mod_start`, `mod_start_<t>`) starts pick mode with no
   source instead of opening the source list. A tap on a plate selects the control (green frame): a modulated one shows
   its routing on the bar ("LFO 1 > Filter 1 Cutoff 1/2"), and each further tap on it steps to its next routing; one
