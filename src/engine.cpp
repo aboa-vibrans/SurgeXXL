@@ -41,9 +41,11 @@
 // and routes it to the selected control; it goes back to option 0 (no cell) at once (changed()), so no cell stays lit
 // and a tap on the same source again is a change MPC sends. MORE (mod_clear_all; mod_has: there is a routing) drops
 // down a panel (mod_ask): clear the control's routings, the page's or the source's, each counted (mod_n_*); and
-// MIDI CC: FORGET, VIA MACRO. LEARN (mod_learn_cc) arms Surge's MIDI learn for the selected control (see "LEARN" below).
-// DONE ends it. The
-// marks mm_<key> (none, modulated, modulated by the picked source, can't be, selected) are worked out when display_rev changes, so the wrapper reports them with the
+// MIDI CC: CLEAR, CHANNEL. LEARN (mod_learn_cc) arms Surge's MIDI learn for the selected control or macro knob (the
+// PATCH page's macros have plates too), and a control's learned CC is one of the entries its plate steps through (see
+// "LEARN" below). The triangle selects the control last moved on the page (pickBrowse()). DONE ends it. The
+// marks mm_<key> (none, modulated, modulated by the picked source, can't be, selected) and the CC marks mcc_<key> are
+// worked out when display_rev changes, so the wrapper reports them with the
 // rest. The open list's marks msrc_<n> (wrapper/engine.h mpc_engine_popup() says which page's list is open) are
 // reported by changed() as the list opens and closes. Every page with targets has the triangle and its own list
 // (mod_pick_src on OSC, mod_pick_src_<t> on page t; the triangles likewise), so a pick says the page. MPC echoes what is reported as a set of
@@ -285,8 +287,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int pickSrc = 0;                      // the active source (0: none; the MOD triangle starts pick mode with none)
   int pickTgt = 0;                      // the selected control: its target number (mod_pick's option), 0 none
   // LEARN (MIDI learn on the selected control, Surge's own; see "LEARN" below): learnTag the Surge parameter armed
-  // (-1: none), learnMacro the macro VIA MACRO armed (-1: none) and learnTgt the control its routing goes to
-  int learnTag = -1, learnMacro = -1, learnTgt = 0;
+  // (-1: none), learnMacro the macro armed (-1: none). pickCC: the selected control's entry is its learned CC (a tap
+  // on its plate steps through its routings, then its CC): CLEAR forgets it, DEPTH is dimmed
+  int learnTag = -1, learnMacro = -1;
+  bool pickCC = false;
   std::vector<int> ccTargets[128];      // the targets each CC moves now (worked out again when rev changes)
   unsigned ccRev = ~0u;
   std::vector<int> ccDirty;             // parameters a CC moved, to report (changed()); ccFlag: in ccDirty already
@@ -307,7 +311,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   unsigned char srcMarks[kSources], srcShown[kSources];   // msrc_<n>: worked out (srcMarkStates()), reported
   unsigned srcMarksRev = 0;
   int srcMarksPage = -2;
-  int targetParam[kTargets];            // mod_pick option n's control: kKeys index of MOD_TARGETS[n - 1]
+  int targetParam[kTargets];            // mod_pick option n's control: kKeys index of PICK_TARGETS[n - 1]
+  static constexpr int kMacroFirst = MOD_MACRO_FIRST;          // targets from here (0-based) are the macro knobs
+  static constexpr int kMarkParam[kTargets] = MOD_MARK_PARAMS;     // each target's mark mm_<key>
+  static constexpr int kCcMarkParam[kTargets] = MOD_CC_MARK_PARAMS; // and its CC mark mcc_<key>
+  std::vector<int> tgtOfParam = std::vector<int>(P_COUNT, 0);   // parameter -> its target number (0: none)
+  std::vector<int> markOf = std::vector<int>(P_COUNT, -1), ccMarkOf = std::vector<int>(P_COUNT, -1);   // -> target index
+  int lastTgt[MOD_PAGE_COUNT] = {};     // per page: the control last moved (by MPC) or picked there (the triangle selects it)
   unsigned char marks[kTargets];        // mm_<key>: 0 None, 1 Mod, 2 Source, 3 Can't (markStates())
   unsigned marksRev = 0;                // the display_rev they were worked out for
   // Undo (pick mode's taps, see undoableSet())
@@ -320,9 +330,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int src, page, tgt;
     ModSlot sel;
     std::string msg;
-    int learnTag = -1, learnMacro = -1, learnTgt = 0;
+    int learnTag = -1, learnMacro = -1;
+    bool cc = false;
   };
-  // the MIDI learn mapping (LEARN, FORGET, VIA MACRO are UNDO steps too): each parameter's CC and channel, the macros'
+  // the MIDI learn mapping (LEARN, CLEAR of a CC, CHANNEL are UNDO steps too): each parameter's CC and channel, the macros'
   struct MidiMap {
     std::vector<std::array<int, 3>> p;  // Surge parameter id, midictrl, midichan
     std::array<int, n_customcontrollers> ctl{}, chan{};
@@ -583,7 +594,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     lim.Init();
     for (int i = 0; i < P_COUNT; ++i) trigLast[i] = 0, trigAt[i] = 0, restK[i] = 0, restDue[i] = false;
     for (int j = 0; j < kTargets; ++j) {
-      targetParam[j] = keyIndex().at(kKeys[P_MM_FIRST + j].key + 3);   // "mm_<key>" -> <key>
+      targetParam[j] = keyIndex().at(kKeys[kMarkParam[j]].key + 3);   // "mm_<key>" -> <key>
+      tgtOfParam[targetParam[j]] = j + 1, markOf[kMarkParam[j]] = j, ccMarkOf[kCcMarkParam[j]] = j;
       marks[j] = 0;
     }
     memset(srcMarks, 0, sizeof srcMarks), memset(srcShown, 0, sizeof srcShown);
@@ -1080,7 +1092,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     modSlot = 0;
     learn = false;
-    picked = asking = false, pickTgt = 0, pickMsg.clear();
+    picked = asking = pickCC = false, pickTgt = 0, pickMsg.clear();
     cancelLearn();
     undoSteps.clear(), redoSteps.clear();      // MPC's history of the taps before is about another patch
     bump();
@@ -2074,7 +2086,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // routing from it (or its routing from it selected); otherwise nothing is selected and a tap on a plate routes it.
   void pickStart(int src, int i, int t) {
     bool route = pickOn && pickTgt > 0 && kTargetPage[pickTgt - 1] == t;
-    pickSrc = src, pickOn = true, learn = false, asking = false;
+    pickSrc = src, pickOn = true, learn = false, asking = false, pickCC = false;
     pickPage = t;
     pickMsg.clear();
     pickUntil = frames;                         // a plate still lit goes out (changed())
@@ -2086,13 +2098,24 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
   }
 
-  // the MOD triangle of page t: pick mode with no source (started over when it is on)
+  // the MOD triangle of page t: pick mode with no source (started over when it is on). Starting it selects the control
+  // last moved or picked on the page (lastTgt): MPC doesn't tell a plugin which control it has focused (the virtual Live
+  // III, 2026-12-09: a tap that only focuses a control makes no host call), but a change of it (a drag, the data
+  // wheel, a Q-Link) reaches the plugin.
   void pickBrowse(int t) {
-    pickOn = true, pickSrc = 0, pickTgt = 0, picked = false, learn = false, asking = false;
+    bool was = pickOn;
+    pickOn = true, pickSrc = 0, pickTgt = 0, picked = false, pickCC = false, learn = false, asking = false;
     pickPage = t;
     pickMsg.clear();
     pickUntil = frames;
+    int n = lastTgt[t];
+    Parameter *p = targetParamOf(n);
+    if (!was && n > 0 && (macroOf(n) >= 0 || (p && p->ctrltype != ct_none))) return pickTarget(n, false);
     bump();
+  }
+  // MPC set parameter i (a drag, the data wheel, a Q-Link, its UNDO): if it is a target, the one last moved on its page
+  void noteMoved(int i) {
+    if (int n = tgtOfParam[i]) lastTgt[kTargetPage[n - 1]] = n;
   }
 
   // the page whose MOD triangle parameter i is (-1: not one)
@@ -2154,7 +2177,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   bool onPage(const ModSlot &m, const std::vector<long> &page) {
     return std::find(page.begin(), page.end(), m.ptag) != page.end();
   }
-  Parameter *pickTgtParam() { return pickTgt > 0 ? resolve(kKeys[targetParam[pickTgt - 1]]) : nullptr; }
+  Parameter *pickTgtParam() { return targetParamOf(pickTgt); }
   // the source SOURCE clears: the active one, else the selected routing's (0: none)
   int clearSrc() {
     ModSlot m;
@@ -2176,9 +2199,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!pickOn) return "";
     std::string what;
     if (s == 0) {
-      Parameter *p = pickTgtParam();
-      if (!p) return "No control selected";
-      what = std::string(p->get_full_name());
+      if (!pickTgt) return "No control selected";
+      what = tgtName(pickTgt);
     } else if (s == 1) {
       what = (pickSrc ? srcName() : std::string("All")) + " on " + kPageNames[pickPage];
     } else {
@@ -2215,106 +2237,101 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (asking) asking = false, pickMsg.clear();
   }
   // ---- LEARN ----
-  // MIDI learn with Surge's own: LEARN arms learn_param_from_cc with the selected control, and Surge gives the next CC
-  // to it (midictrl, midichan): from then on that CC sets its value (soft takeover as Surge's setting has it). VIA MACRO
-  // arms learn_macro_from_cc with the first free macro (no routing from it), and once a CC is learned routes that macro
-  // to the control at kNewDepth: the knob then modulates it, by DEPTH. FORGET clears the control's CC. Surge ignores a
-  // CC it keeps for itself (disallowedLearnCCs: 0, 6, 32, 38, 64, 74, 98-101, 120, 123) and stays armed; the bar says
-  // so. Any other tap in pick mode disarms (tap()). The CCs go in the state (populateDawExtraState, stateString()).
-  Parameter *targetParamOf(int n) { return n > 0 ? resolve(kKeys[targetParam[n - 1]]) : nullptr; }
+  // MIDI learn with Surge's own: LEARN arms learn_param_from_cc with the selected control (learn_macro_from_cc with a
+  // selected macro knob), and Surge gives the next CC to it (midictrl and midichan; controllers[] and controllers_chan[]
+  // for a macro), with the channel it came on: from then on that CC sets its value (soft takeover as Surge's setting
+  // has it). Unlike a routing, it sets the control itself: absolute, and MPC sees (and records) the change. A control
+  // with a CC has a CC mark, and the CC is the last of its entries a tap on its plate steps through (pickCC): CLEAR
+  // forgets it. MORE's MIDI CC rows: CLEAR, and CHANNEL (Omni, 1..16: the channel it answers). Surge ignores a CC it
+  // keeps for itself (disallowedLearnCCs: 0, 6, 32, 38, 64, 74, 98-101, 120, 123) and stays armed; the bar says so.
+  // Any other tap in pick mode disarms (tap()). The CCs go in the state (populateDawExtraState, stateString()).
+  // Surge's macros come with CCs 41-48 learned (Omni).
+  int macroOf(int n) const { return n > kMacroFirst && n <= kTargets ? n - 1 - kMacroFirst : -1; }   // target n's macro
+  Parameter *targetParamOf(int n) { return n > 0 && macroOf(n) < 0 ? resolve(kKeys[targetParam[n - 1]]) : nullptr; }
+  std::string tgtName(int n) {
+    if (int k = macroOf(n); k >= 0) return "Macro " + std::to_string(k + 1);
+    Parameter *p = targetParamOf(n);
+    return p ? std::string(p->get_full_name()) : std::string();
+  }
+  // target n's learned CC (Surge's encoding: NRPN, RPN above 0xffff) and channel (-1: Omni); false: none
+  bool tgtCC(int n, int &cc, int &ch) {
+    cc = ch = -1;
+    if (int k = macroOf(n); k >= 0) cc = synth->storage.controllers[k], ch = synth->storage.controllers_chan[k];
+    else if (Parameter *p = targetParamOf(n)) cc = p->midictrl, ch = p->midichan;
+    return cc >= 0;
+  }
+  void setTgtCC(int n, int cc, int ch) {
+    if (int k = macroOf(n); k >= 0) synth->storage.controllers[k] = cc, synth->storage.controllers_chan[k] = ch;
+    else if (Parameter *p = targetParamOf(n)) p->midictrl = cc, p->midichan = ch;
+  }
+  bool hasCC(int n) {
+    int cc, ch;
+    return tgtCC(n, cc, ch);
+  }
   void cancelLearn() {
     if (learnTag >= 0 || learnMacro >= 0) synth->learn_param_from_cc = -1, synth->learn_macro_from_cc = -1;
-    learnTag = learnMacro = -1, learnTgt = 0;
+    learnTag = learnMacro = -1;
   }
   static std::string ccName(int cc) {
     if (cc >> 16) return ((cc >> 16) == 1 ? "NRPN " : "RPN ") + std::to_string(cc & 0xffff);
     return "CC " + std::to_string(cc);
   }
-  // the first macro nothing is routed from (-1: none)
-  int freeMacro() {
-    auto v = modSlots();
-    for (int k = 0; k < n_customcontrollers; ++k)
-      if (std::none_of(v.begin(), v.end(), [&](const ModSlot &m) { return m.src == ms_ctrl1 + k; })) return k;
-    return -1;
-  }
+  static std::string chanName(int ch) { return ch < 0 ? "Omni" : "Ch " + std::to_string(ch + 1); }
   void learnArm() {
-    Parameter *p = pickTgtParam();
-    if (learnTag >= 0) {
+    if (learnTag >= 0 || learnMacro >= 0) {
       cancelLearn(), pickMsg = "LEARN cancelled";
+      return bump();
+    }
+    asking = false;
+    Parameter *p = pickTgtParam();
+    int k = macroOf(pickTgt);
+    if (pickOn && k >= 0) learnMacro = k, synth->learn_macro_from_cc = k, pickMsg.clear();
+    else if (pickOn && p && p->ctrltype != ct_none) learnTag = p->id, synth->learn_param_from_cc = (int)p->id, pickMsg.clear();
+    else pickMsg = "Tap a control first";
+    bump();
+  }
+  // the selected control's CC forgotten: the bar's CLEAR (its CC entry selected) or MORE's
+  void clearCC() {
+    int cc, ch;
+    asking = false;
+    if (!pickOn || !tgtCC(pickTgt, cc, ch)) {
+      pickMsg = "No MIDI CC to clear";
     } else {
-      cancelLearn();
-      asking = false;
-      if (!pickOn || !p || p->ctrltype == ct_none) {
-        pickMsg = "Tap a control first";
-      } else {
-        learnTag = p->id, synth->learn_param_from_cc = (int)p->id;
-        pickMsg.clear();
-      }
+      pickMsg = "Cleared " + ccName(cc) + ", " + chanName(ch) + " > " + tgtName(pickTgt);
+      setTgtCC(pickTgt, -1, -1);
+    }
+    pickCC = false;
+    bump();
+  }
+  // MORE's CHANNEL: the channel the selected control's CC answers, in turn Omni, 1..16 (the panel stays down)
+  void stepChannel() {
+    int cc, ch;
+    if (!pickOn || !tgtCC(pickTgt, cc, ch)) {
+      pickMsg = "No MIDI CC learned";
+    } else {
+      setTgtCC(pickTgt, cc, ch >= 15 ? -1 : ch + 1);
+      pickMsg.clear();
     }
     bump();
   }
-  void macroArm() {
-    Parameter *p = pickTgtParam();
-    int k = freeMacro();
-    cancelLearn();
-    asking = false;
-    if (!pickOn || !p || p->ctrltype == ct_none) pickMsg = "Tap a control first";
-    else if (k < 0) pickMsg = "No free macro";
-    else if (!synth->isValidModulation(p->id, (modsources)(ms_ctrl1 + k)))
-      pickMsg = "A macro can't modulate " + std::string(p->get_full_name());
-    else learnMacro = k, learnTgt = pickTgt, synth->learn_macro_from_cc = k, pickMsg.clear();
-    bump();
-  }
-  void forgetCC() {
-    Parameter *p = pickTgtParam();
-    asking = false;
-    if (!p || p->midictrl < 0) {
-      pickMsg = "No MIDI CC to forget";
-    } else {
-      pickMsg = "Forgot " + ccName(p->midictrl) + " > " + p->get_full_name();
-      p->midictrl = -1, p->midichan = -1;
-    }
-    bump();
-  }
-  // a learn done: the arming tap's UNDO step ends here (its UNDO forgets the CC and the macro's routing, REDO redoes them)
+  // a learn done: the arming tap's UNDO step ends here (its UNDO forgets the CC, REDO learns it again)
   void learnDone() {
     if (undoSteps.empty()) return;
     Step &s = undoSteps.back();
-    if (s.param != P_MOD_LEARN_CC && s.param != P_MOD_MACRO_CC) return;
+    if (s.param != P_MOD_LEARN_CC) return;
     s.after = routes(), s.pa = pickState(), s.ma = midiMap();
   }
-  // a CC came while LEARN or VIA MACRO was armed (after Surge's channelController saw it)
+  // a CC came while LEARN was armed (after Surge's channelController saw it): learned, the control's CC entry is
+  // selected (the bar: "CC 21 sets Filter 1 Cutoff"), or still armed
   void midiLearned(int cc) {
-    if (learnTag >= 0) {
-      if (synth->learn_param_from_cc < 0) {
-        pickMsg = ccName(cc) + " > " + paramName(learnTag);
-        learnTag = -1;
-        learnDone();
-      } else if (synth->disallowedLearnCCs.test(cc)) {
-        pickMsg = "CC " + std::to_string(cc) + " is Surge's own: move another";
-      }
-    } else if (learnMacro >= 0) {
-      if (synth->learn_macro_from_cc < 0) {
-        int k = learnMacro, n = learnTgt;
-        learnMacro = -1, learnTgt = 0;
-        Parameter *p = targetParamOf(n);
-        int src = ms_ctrl1 + k;
-        if (p) {
-          auto find = [&]() {
-            auto v = modSlots();
-            for (size_t i = 0; i < v.size(); ++i)
-              if (v[i].ptag == p->id && v[i].src == src) return (int)i;
-            return -1;
-          };
-          if (find() < 0) synth->setModDepth01(p->id, (modsources)src, scene(), 0, kNewDepth);
-          int at = find();
-          if (at >= 0 && pickOn) modSlot = at, picked = true, pickTgt = n;
-          pickMsg = ccName(cc) + " > Macro " + std::to_string(k + 1) + " > " + p->get_full_name();
-        }
-        learnDone();
-      } else if (synth->disallowedLearnCCs.test(cc)) {
-        pickMsg = "CC " + std::to_string(cc) + " is Surge's own: move another";
-      }
+    bool param = learnTag >= 0 && synth->learn_param_from_cc < 0, macro = learnMacro >= 0 && synth->learn_macro_from_cc < 0;
+    if (param || macro) {
+      learnTag = learnMacro = -1;
+      pickMsg.clear();
+      if (pickOn && pickTgt > 0 && hasCC(pickTgt)) pickCC = true, picked = false;
+      learnDone();
+    } else if ((learnTag >= 0 || learnMacro >= 0) && synth->disallowedLearnCCs.test(cc)) {
+      pickMsg = "CC " + std::to_string(cc) + " is Surge's own: move another";
     }
     bump();
   }
@@ -2323,7 +2340,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (ccRev != rev) {
       ccRev = rev;
       for (auto &v : ccTargets) v.clear();
-      for (int j = 0; j < kTargets; ++j)
+      for (int j = 0; j < kMacroFirst; ++j)
         if (Parameter *p = resolve(kKeys[targetParam[j]]); p && p->midictrl >= 0 && p->midictrl < 128)
           ccTargets[p->midictrl].push_back(targetParam[j]);
     }
@@ -2334,18 +2351,18 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (int k = 0; k < n_customcontrollers; ++k)
       if (synth->storage.controllers[k] == cc) mark(P_MACRO_1 + k);
   }
+  // MORE's MIDI CC rows: the selected control's CC ("CC 21, Ch 1 > Filter 1 Cutoff"), the channel it answers
   std::string ccText() {
-    Parameter *p = pickTgtParam();
     if (!pickOn) return "";
-    if (!p) return "No control selected";
-    return p->midictrl >= 0 ? ccName(p->midictrl) + " > " + p->get_full_name() : std::string("No MIDI CC learned");
+    if (!pickTgt) return "No control selected";
+    int cc, ch;
+    if (!tgtCC(pickTgt, cc, ch)) return "No MIDI CC learned";
+    return ccName(cc) + ", " + chanName(ch) + " > " + tgtName(pickTgt);
   }
-  std::string macroText() {
-    Parameter *p = pickTgtParam();
-    if (!pickOn) return "";
-    if (!p) return "No control selected";
-    int k = freeMacro();
-    return k >= 0 ? "Macro " + std::to_string(k + 1) + " > " + p->get_full_name() : std::string("No free macro");
+  std::string chanText() {
+    int cc, ch;
+    if (!pickOn || !tgtCC(pickTgt, cc, ch)) return "";
+    return ch < 0 ? "Omni: any channel" : "Channel " + std::to_string(ch + 1) + " only";
   }
   MidiMap midiMap() {
     MidiMap m;
@@ -2374,10 +2391,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void pickTarget(int n, bool flash = true) {
     asking = false;
     pickPage = kTargetPage[n - 1];              // the page that is up: MORE's PAGE
+    lastTgt[pickPage] = n;
     if (flash) pickShown = n, pickUntil = frames + kFlashFrames;
-    Parameter *p = resolve(kKeys[targetParam[n - 1]]);
-    bool again = pickTgt == n && picked;
-    pickTgt = n;
+    Parameter *p = targetParamOf(n);
+    bool again = pickTgt == n && (picked || pickCC), wasCC = pickCC;
+    pickTgt = n, pickCC = false;
+    if (macroOf(n) >= 0) {                      // a macro knob: no routing to it; its CC, if it has one
+      picked = false;
+      pickCC = !pickSrc && hasCC(n);
+      pickMsg = pickSrc ? "A macro can't be modulated" : "";
+      return bump();
+    }
     if (!p || p->ctrltype == ct_none) {
       pickMsg = "This control can't be modulated";
       picked = false;
@@ -2389,13 +2413,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       std::vector<int> on;
       for (size_t i = 0; i < v.size(); ++i)
         if (v[i].ptag == p->id) on.push_back((int)i);
-      int k = 0;
+      int total = (int)on.size() + (hasCC(n) ? 1 : 0), k = 0;   // the routings, then the CC
       ModSlot cur;
-      if (again && currentMod(cur))
+      if (again && wasCC) k = 0;
+      else if (again && currentMod(cur))
         for (size_t j = 0; j < on.size(); ++j)
-          if (sameSlot(v[on[j]], cur)) k = (int)(j + 1) % (int)on.size();
-      picked = !on.empty();
-      if (picked) modSlot = on[k];
+          if (sameSlot(v[on[j]], cur)) k = (int)(j + 1) % total;
+      picked = false;
+      if (k < (int)on.size()) picked = true, modSlot = on[k];
+      else if (k < total) pickCC = true;
       pickMsg.clear();
       bump();
       return;
@@ -2427,21 +2453,31 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!pickOn) return "";
     if (!pickMsg.empty()) return pickMsg;
     if (learnTag >= 0) return "Move a MIDI control: " + paramName(learnTag);
-    if (Parameter *p = learnMacro >= 0 ? targetParamOf(learnTgt) : nullptr)
-      return "Move a MIDI control: Macro " + std::to_string(learnMacro + 1) + " > " + p->get_full_name();
+    if (learnMacro >= 0) return "Move a MIDI control: Macro " + std::to_string(learnMacro + 1);
+    // which of the selected control's entries (its routings, then its CC), when it has more than one
+    auto pos = [&](int k, int n) { return n > 1 ? "  " + std::to_string(k) + "/" + std::to_string(n) : std::string(); };
+    int cc, ch;
+    Parameter *tp = pickTgtParam();
+    int nOn = 0;
+    if (tp)
+      for (auto &o : modSlots()) nOn += o.ptag == tp->id;
+    if (pickCC && tgtCC(pickTgt, cc, ch))       // a CC sets the control: "sets", not a routing's ">"
+      return ccName(cc) + " sets " + tgtName(pickTgt) + pos(nOn + 1, nOn + 1);
     ModSlot m;
     if (picked && currentMod(m)) {
       std::string s = srcNameOf(m.src) + "  >  " + paramName(m.ptag);
-      if (!pickSrc) {                           // which of the control's routings, when it has more than one
+      if (!pickSrc) {
         auto v = modSlots();
         int k = 0, n = 0;
         for (auto &o : v)
           if (o.ptag == m.ptag) k = sameSlot(o, m) ? n + 1 : k, ++n;
-        if (n > 1) s += "  " + std::to_string(k) + "/" + std::to_string(n);
+        if (tp && tp->id == m.ptag && hasCC(pickTgt)) ++n;
+        s += pos(k, n);
       }
       return s;
     }
-    if (Parameter *p = pickTgtParam(); p && !pickSrc) return std::string(p->get_full_name()) + ": no modulation";
+    if (macroOf(pickTgt) >= 0) return tgtName(pickTgt) + ": no MIDI CC";
+    if (tp && !pickSrc) return std::string(tp->get_full_name()) + ": no modulation";
     return pickSrc ? srcName() + ": tap a control" : std::string("Tap a control");
   }
 
@@ -2455,6 +2491,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Parameter *tp = pickOn ? pickTgtParam() : nullptr;     // the selected control, with a routing or not
     long selTag = pickSelected(sel) ? sel.ptag : tp ? tp->id : -1;
     for (int j = 0; j < kTargets; ++j) {
+      if (j >= kMacroFirst) {                   // a macro: not a target (veiled while a source is active), or selected
+        marks[j] = !pickOn ? 0 : pickSrc ? 3 : pickTgt == j + 1 ? 4 : 0;
+        continue;
+      }
       Parameter *p = resolve(kKeys[targetParam[j]]);
       int s = 0;
       if (!p || p->ctrltype == ct_none) {
@@ -2591,7 +2631,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PANIC: case P_MOD_LEARN: case P_MOD_CLEAR: case P_MOD_DONE: case P_MOD_CLEAR_ALL:
       case P_MOD_CLEAR_HERE: case P_MOD_CLEAR_EVERY: case P_MOD_ASK_CANCEL: case P_WAVE_TAP:
       case P_ML_UP: case P_ML_DOWN: case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
-      case P_MOD_CLEAR_CTL: case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_MACRO_CC:
+      case P_MOD_CLEAR_CTL: case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN:
         return true;
       default:
         return startPageOf(i) >= 0;
@@ -2624,6 +2664,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_CLEAR: {
         ModSlot m;
         if (pickOn) disarm();
+        if (pickOn && pickCC) {                  // the selected CC entry: forgotten
+          clearCC();
+          break;
+        }
         if (modLive(m)) {
           synth->clearModulation(m.ptag, (modsources)m.src, m.srcScene, m.index, true);
           if (pickOn) picked = false, pickMsg = "Removed: " + paramName(m.ptag);
@@ -2634,13 +2678,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_CLEAR_ALL: if (pickOn) clearAsk(); break;
       case P_MOD_CLEAR_CTL: clearScope(0); break;
       case P_MOD_LEARN_CC: learnArm(); break;
-      case P_MOD_FORGET_CC: forgetCC(); break;
-      case P_MOD_MACRO_CC: macroArm(); break;
+      case P_MOD_FORGET_CC: clearCC(); break;
+      case P_MOD_CC_CHAN: stepChannel(); break;
       case P_MOD_CLEAR_HERE: clearScope(1); break;
       case P_MOD_CLEAR_EVERY: clearScope(2); break;
       case P_MOD_ASK_CANCEL: disarm(); bump(); break;
       case P_MOD_DONE:
-        pickOn = picked = asking = false, pickSrc = pickTgt = 0, pickMsg.clear(), pickUntil = frames;
+        pickOn = picked = asking = pickCC = false, pickSrc = pickTgt = 0, pickMsg.clear(), pickUntil = frames;
         bump();
         break;
       case P_ML_UP: mlPage(-1); break;
@@ -2672,7 +2716,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_MOD_PICK: case P_MOD_CLEAR: case P_MOD_CLEAR_ALL: case P_MOD_CLEAR_HERE: case P_MOD_CLEAR_EVERY:
       case P_MOD_ASK_CANCEL: case P_MOD_DONE: case P_MOD_CLEAR_CTL:
-      case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_MACRO_CC:
+      case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN:
       case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
         return true;
       default:
@@ -2705,7 +2749,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   PickState pickState() {
     PickState st{pickOn, false, asking, mlAsk, pickSrc, pickPage, pickTgt, {-1, 0, 0, 0}, pickMsg, learnTag, learnMacro,
-                 learnTgt};
+                 pickCC};
     ModSlot m;
     if (picked && currentMod(m)) st.picked = true, st.sel = m;
     return st;
@@ -2713,7 +2757,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void setPickState(const PickState &st) {
     pickOn = st.on, asking = st.asking, mlAsk = st.mlAsk, pickSrc = st.src, pickPage = st.page, pickMsg = st.msg, picked = false;
     pickTgt = st.tgt;
-    learnTag = st.learnTag, learnMacro = st.learnMacro, learnTgt = st.learnTgt;
+    learnTag = st.learnTag, learnMacro = st.learnMacro, pickCC = st.cc;
     synth->learn_param_from_cc = learnTag, synth->learn_macro_from_cc = learnMacro;
     if (st.picked) {
       auto v = modSlots();
@@ -2783,7 +2827,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     restK[i] = k1, restDue[i] = true;            // changed() reports it at the next rest (a plate after its flash)
   }
   void tap(int i, int n) {
-    if (i != P_MOD_LEARN_CC && i != P_MOD_MACRO_CC) cancelLearn();   // anything else done in pick mode disarms LEARN
+    if (i != P_MOD_LEARN_CC) cancelLearn();   // anything else done in pick mode disarms LEARN
     if (i == P_MOD_PICK) {
       if (pickOn) pickTarget(n);
     } else if (int t = listPageOf(i); t >= 0) {
@@ -2852,6 +2896,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (k.bind != B_ENGINE) {
       Parameter *p = resolve(k);
       if (!p) return;
+      noteMoved(i);
       if (learn && i != P_SCENE) {
         learnTarget(p);
       }
@@ -2929,6 +2974,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           patch().stepsequences[scene()][lfoIndex()].steps[i - P_SEQ_1] = clampf(v, -1.f, 1.f);
         } else if (i >= P_MACRO_1 && i <= P_MACRO_8) {
           synth->setMacroParameter01(i - P_MACRO_1, clampf(v, 0.f, 1.f));
+          noteMoved(i);
         } else if (int r = mlRowOf(i); r >= 0 && (i - P_ML_ROW_1) % kRowStride == P_ML_DEPTH_1 - P_ML_ROW_1) {
           ModSlot m;
           if (mlRow(r, m)) {                     // as DEPTH: 0 keeps the routing, silent (kZeroDepth)
@@ -3091,13 +3137,18 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         ModSlot m;
         return snprintf(buf, len, "%d", pickSelected(m) ? 1 : 0);
       }
-      case P_MOD_HAS: return snprintf(buf, len, "%d", pickOn && (!modSlots().empty() || pickTgtParam()) ? 1 : 0);
+      case P_MOD_HAS: return snprintf(buf, len, "%d", pickOn && (!modSlots().empty() || pickTgt > 0) ? 1 : 0);
+      case P_MOD_CLR: {
+        ModSlot m;
+        return snprintf(buf, len, "%d", pickSelected(m) || (pickOn && pickCC) ? 1 : 0);
+      }
       case P_MOD_N_CTL: return put(buf, len, scopeText(0));
       case P_MOD_N_PAGE: return put(buf, len, scopeText(1));
       case P_MOD_N_SRC: return put(buf, len, scopeText(2));
-      case P_MOD_TGT: return snprintf(buf, len, "%d", pickOn && pickTgtParam() ? 1 : 0);
+      case P_MOD_TGT: return snprintf(buf, len, "%d", pickOn && (pickTgtParam() || macroOf(pickTgt) >= 0) ? 1 : 0);
       case P_MOD_N_CC: return put(buf, len, ccText());
-      case P_MOD_N_MACRO: return put(buf, len, macroText());
+      case P_MOD_N_CHAN: return put(buf, len, chanText());
+      case P_MOD_N_MACRO: return put(buf, len, "");          // (VIA MACRO's, unused)
       case P_MOD_ASK: return snprintf(buf, len, "%d", pickOn && asking ? 1 : 0);
       case P_WAVE_INFO: return put(buf, len, waveInfo());
       case P_ML_SEL: return snprintf(buf, len, "%d", std::max(0, mlFix() - mlTop));
@@ -3137,7 +3188,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           if (disp) return snprintf(buf, len, "%d %%", (int)lroundf(m * 100.f));
           return snprintf(buf, len, "%.6f", m);
         }
-        if (i >= P_MM_FIRST && i < P_MM_FIRST + kTargets) return snprintf(buf, len, "%d", markStates()[i - P_MM_FIRST]);
+        if (markOf[i] >= 0) return snprintf(buf, len, "%d", markStates()[markOf[i]]);
+        if (ccMarkOf[i] >= 0) return snprintf(buf, len, "%d", hasCC(ccMarkOf[i] + 1) ? 1 : 0);
         if (i >= P_MSRC_FIRST && i < P_MSRC_FIRST + kSources) return snprintf(buf, len, "%d", srcShown[i - P_MSRC_FIRST]);
         if (i >= P_WF_1 && i <= P_WF_128) return snprintf(buf, len, "%d", shownTop[i - P_WF_1]);
         if (i >= P_WB_1 && i <= P_WB_128) return snprintf(buf, len, "%d", shownBot[i - P_WB_1]);

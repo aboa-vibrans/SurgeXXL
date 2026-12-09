@@ -4598,6 +4598,14 @@
     "ret_4",
     "portamento",
     "volume",
+    "macro_1",
+    "macro_2",
+    "macro_3",
+    "macro_4",
+    "macro_5",
+    "macro_6",
+    "macro_7",
+    "macro_8",
     "Rest",
     "Rest 2"
    ],
@@ -8498,7 +8506,7 @@
   },
   {
    "key": "mod_forget_cc",
-   "name": "Mod Pick Forget CC",
+   "name": "Mod Pick Clear CC",
    "min": 0.0,
    "max": 1.0,
    "momentary": false,
@@ -8507,7 +8515,7 @@
   },
   {
    "key": "mod_macro_cc",
-   "name": "Mod Pick Learn Via Macro",
+   "name": "Mod Pick Unused",
    "min": 0.0,
    "max": 1.0,
    "momentary": false,
@@ -8525,7 +8533,859 @@
   },
   {
    "key": "mod_n_macro",
-   "name": "Mod Pick Free Macro",
+   "name": "Mod Pick Unused Text",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mm_macro_1",
+   "name": "Mod Mark Macro 1",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_2",
+   "name": "Mod Mark Macro 2",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_3",
+   "name": "Mod Mark Macro 3",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_4",
+   "name": "Mod Mark Macro 4",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_5",
+   "name": "Mod Mark Macro 5",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_6",
+   "name": "Mod Mark Macro 6",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_7",
+   "name": "Mod Mark Macro 7",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_macro_8",
+   "name": "Mod Mark Macro 8",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p1",
+   "name": "CC Mark Osc Param 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p2",
+   "name": "CC Mark Osc Param 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p3",
+   "name": "CC Mark Osc Param 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p4",
+   "name": "CC Mark Osc Param 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p5",
+   "name": "CC Mark Osc Param 5",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p6",
+   "name": "CC Mark Osc Param 6",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_p7",
+   "name": "CC Mark Osc Param 7",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_pitch",
+   "name": "CC Mark Osc Pitch",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_o1",
+   "name": "CC Mark Osc 1 Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_o2",
+   "name": "CC Mark Osc 2 Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_o3",
+   "name": "CC Mark Osc 3 Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_r12",
+   "name": "CC Mark Ring 1x2 Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_r23",
+   "name": "CC Mark Ring 2x3 Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_noise",
+   "name": "CC Mark Noise Level",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_mix_pfg",
+   "name": "CC Mark Pre-Filter Gain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fm_depth",
+   "name": "CC Mark FM Depth",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_noise_color",
+   "name": "CC Mark Noise Color",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_osc_drift",
+   "name": "CC Mark Osc Drift",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_sc_volume",
+   "name": "CC Mark Scene Volume",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_sc_pan",
+   "name": "CC Mark Scene Pan",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_sc_width",
+   "name": "CC Mark Scene Width",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f1_cutoff",
+   "name": "CC Mark Filter 1 Cutoff",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f1_res",
+   "name": "CC Mark Filter 1 Resonance",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f1_env",
+   "name": "CC Mark Filter 1 FEG Amount",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f1_ktrk",
+   "name": "CC Mark Filter 1 Keytrack",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f2_cutoff",
+   "name": "CC Mark Filter 2 Cutoff",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f2_res",
+   "name": "CC Mark Filter 2 Resonance",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f2_env",
+   "name": "CC Mark Filter 2 FEG Amount",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f2_ktrk",
+   "name": "CC Mark Filter 2 Keytrack",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_feedback",
+   "name": "CC Mark Feedback",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_f_balance",
+   "name": "CC Mark Filter Balance",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_highpass",
+   "name": "CC Mark Highpass",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_ws_drive",
+   "name": "CC Mark Waveshaper Drive",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_aeg_a",
+   "name": "CC Mark Amp EG Attack",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_aeg_d",
+   "name": "CC Mark Amp EG Decay",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_aeg_s",
+   "name": "CC Mark Amp EG Sustain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_aeg_r",
+   "name": "CC Mark Amp EG Release",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_feg_a",
+   "name": "CC Mark Filter EG Attack",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_feg_d",
+   "name": "CC Mark Filter EG Decay",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_feg_s",
+   "name": "CC Mark Filter EG Sustain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_feg_r",
+   "name": "CC Mark Filter EG Release",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_rate",
+   "name": "CC Mark LFO Rate",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_phase",
+   "name": "CC Mark LFO Phase",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_amp",
+   "name": "CC Mark LFO Amplitude",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_deform",
+   "name": "CC Mark LFO Deform",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_delay",
+   "name": "CC Mark LFO EG Delay",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_attack",
+   "name": "CC Mark LFO EG Attack",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_hold",
+   "name": "CC Mark LFO EG Hold",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_decay",
+   "name": "CC Mark LFO EG Decay",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_sustain",
+   "name": "CC Mark LFO EG Sustain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_lfo_release",
+   "name": "CC Mark LFO EG Release",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p1",
+   "name": "CC Mark FX Param 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p2",
+   "name": "CC Mark FX Param 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p3",
+   "name": "CC Mark FX Param 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p4",
+   "name": "CC Mark FX Param 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p5",
+   "name": "CC Mark FX Param 5",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p6",
+   "name": "CC Mark FX Param 6",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p7",
+   "name": "CC Mark FX Param 7",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p8",
+   "name": "CC Mark FX Param 8",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p9",
+   "name": "CC Mark FX Param 9",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p10",
+   "name": "CC Mark FX Param 10",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p11",
+   "name": "CC Mark FX Param 11",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_fx_p12",
+   "name": "CC Mark FX Param 12",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_send_1",
+   "name": "CC Mark Send 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_send_2",
+   "name": "CC Mark Send 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_send_3",
+   "name": "CC Mark Send 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_send_4",
+   "name": "CC Mark Send 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_ret_1",
+   "name": "CC Mark Return 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_ret_2",
+   "name": "CC Mark Return 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_ret_3",
+   "name": "CC Mark Return 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_ret_4",
+   "name": "CC Mark Return 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_portamento",
+   "name": "CC Mark Portamento",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_volume",
+   "name": "CC Mark Volume",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_1",
+   "name": "CC Mark Macro 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_2",
+   "name": "CC Mark Macro 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_3",
+   "name": "CC Mark Macro 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_4",
+   "name": "CC Mark Macro 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_5",
+   "name": "CC Mark Macro 5",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_6",
+   "name": "CC Mark Macro 6",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_7",
+   "name": "CC Mark Macro 7",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_macro_8",
+   "name": "CC Mark Macro 8",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_clr",
+   "name": "Mod Pick Clear Shown",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_cc_chan",
+   "name": "Mod Pick CC Channel",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_n_chan",
+   "name": "Mod Pick CC Channel Text",
    "min": 0.0,
    "max": 1.0,
    "default": 0.0,

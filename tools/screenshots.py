@@ -22,7 +22,7 @@ around the plugin (the track and plugin bar above, the page tabs below) come fro
   anim    docs/img/waveform.gif: the OSC page while its controls turn, the live waveform redrawn as on the device
   mod     docs/img/mod-pick.gif, mod-edit.gif and mod-learn.gif: the MOD corner used step by step (a tap marker where the finger goes,
           the step under the page): routing LFO 1 from the OSC page; editing and clearing routings on FILTER
-          (mod-learn: LEARN with a MIDI controller's knob, shown as the wheel's mark)
+          (mod-learn: LEARN with a MIDI controller's knob, shown as the wheel's mark; its CC mark; MORE's MIDI CC rows)
   check   the OSC page rendered in the capture's state against the capture itself: the share of identical pixels, and
           a picture of the differences (build/screenshots/check_diff.png)
 
@@ -99,7 +99,7 @@ def src_number(name):
 
 
 def target_number(key):
-    return gen_params.MOD_TARGETS.index(key) + 1
+    return gen_params.PICK_TARGETS.index(key) + 1
 
 
 def press(key):
@@ -568,9 +568,12 @@ def learn_story():
         ("3  Turn a knob on the controller: its CC 21 is learned for Cutoff",
          [("cc", 21, 70, 72, 0.3), ("hold", 1.8)]),
         ("4  From now on the knob moves Cutoff", [("cc", 21, 72, 120, 1.4), ("cc", 21, 120, 50, 1.4), ("hold", 1.0)]),
-        ("5  MORE: FORGET the CC, or VIA MACRO: the knob modulates the control, with a DEPTH",
-         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 2.8)]),
-        ("6  DONE. (LEARN, FORGET and VIA MACRO are UNDO steps too.)",
+        ("5  The amber CC mark: a CC sets the control itself (MPC sees it), a routing adds to it",
+         [("tap", "f1_cutoff", tap_plate("f1_cutoff")), ("hold", 2.4)]),
+        ("6  MORE: the MIDI CC rows: CLEAR it, or the CHANNEL it answers (Omni, 1-16)",
+         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 1.2), ("tap", "mod_cc_chan", press("mod_cc_chan")),
+          ("hold", 1.6), ("tap", "mod_cc_chan", press("mod_cc_chan")), ("hold", 1.6)]),
+        ("7  DONE. (LEARN, CLEAR and CHANNEL are UNDO steps too.)",
          [("tap", "mod_ask_cancel", press("mod_ask_cancel")), ("tap", "mod_done", press("mod_done")), ("hold", 1.6)]),
     ]
 

@@ -142,31 +142,41 @@ buttons) then steps one table or one folder; a drag on it steps a table every 40
 
 On every page with something to modulate (all but STEP SEQ and MOD), the orange triangle in the top right corner starts
 pick mode: a bar across the top says *Tap a control*, every control that can be modulated has a blue plate over it,
-and a blue dot marks those already modulated. Tap a control to select it (green frame):
+and a blue dot marks those already modulated. An amber **CC** tag marks a control a MIDI CC moves (see LEARN below).
+If you moved a control on the page before (a drag, the data wheel, a Q-Link), the triangle selects it at once. (A tap
+that only focuses a control doesn't reach the plugin, so give the data wheel a click.) Tap a control to select it
+(green frame):
 - **A modulated control** shows its routing on the bar ("LFO 1 > Filter 1 Cutoff 1/2"). When several sources modulate
   it, each further tap on it selects the next one, so you can edit a ready-made patch without knowing its sources.
+  A learned CC is its last entry ("CC 21 sets Filter 1 Cutoff 2/2").
 - **A control with no modulation** is only selected ("Filter 1 Cutoff: no modulation"); nothing is made.
+- **A macro knob** (on the PATCH page) has a plate too, for LEARN: a macro is a modulation source, so nothing routes to
+  it. Surge gives the eight macros CCs 41-48 to start with, so they have the CC tag from the start.
 
 On the bar:
 - **SOURCE** opens the modulation sources. A blue dot on a source means it already modulates something on this page;
   a blue ring, something on other pages only. Picking one routes it to the selected control (at 25 %, or selects that
   routing if it's there already). The source stays picked: from then on a tap on another control routes it there too,
   and the controls it can't modulate are hatched over. The triangle again starts over with no source.
-- **LEARN** (shown while a control is selected) makes a knob or fader on a MIDI controller move that control: tap it,
-  and the bar says *Move a MIDI control*; the first CC that arrives is learned ("CC 21 > Filter 1 Cutoff"), and from
-  then on it sets the control's value. LEARN again cancels, and so does any other tap. Surge keeps a few CCs for
-  itself (0, 6, 32, 38, 64 sustain, 74 MPE timbre, 98-101, 120, 123): the bar says so, and waits for another.
+- **LEARN** (shown while a control or macro is selected) makes a knob or fader on a MIDI controller move it: tap it,
+  and the bar says *Move a MIDI control*; the first CC that arrives is learned, with the MIDI channel it came on ("CC
+  21 sets Filter 1 Cutoff"), and from then on it sets the control's value. LEARN again cancels, and so does any other
+  tap. Surge keeps a few CCs for itself (0, 6, 32, 38, 64 sustain, 74 MPE timbre, 98-101, 120, 123): the bar says so,
+  and waits for another. A CC is not a modulation: it sets the control itself, absolutely, and MPC sees the change
+  (and records it as automation while recording); a routing adds to the control's value, and MPC never sees it. To
+  modulate with a CC, learn it for a macro and route the macro (SOURCE: Macro 1-8).
 - **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the routing stays, silent), and
-  **CLEAR** removes it; both are dimmed until a routing is selected.
+  **CLEAR** removes it. With a learned CC selected, CLEAR forgets the CC and DEPTH is dimmed; with nothing selected,
+  both are.
 - **MORE** drops down a panel to clear several routings at once, each with how many it would remove: **CONTROL** (all
   of the selected control's), **PAGE** (all on this page; only the picked source's, if one is picked), **SOURCE** (the
-  picked source's, or the selected routing's, on every page), or **CANCEL**. Under **MIDI CC**: **FORGET** removes the
-  CC learned for the selected control, and **VIA MACRO** learns the next CC for the first free macro (one that
-  modulates nothing yet) and routes that macro to the control at 25 %: the knob then modulates the control instead of
-  setting it, by the routing's **DEPTH**, and the same macro can be routed to more controls.
+  picked source's, or the selected routing's, on every page), or **CANCEL**. Under **MIDI CC**, the selected
+  control's CC and channel ("CC 21, Ch 1 > Filter 1 Cutoff"): **CLEAR** forgets it, and **CHANNEL** steps the
+  channel it answers: Omni (any), 1, 2 ... 16, Omni again. CONTROL, PAGE and SOURCE leave learned CCs alone.
 - **DONE** ends pick mode. Until then pick mode stays on when you change the oscillator or go to another page.
 
-Learned CCs are saved with the MPC project (not in a patch saved with SAVE AS) and stay when you load another patch.
+LEARN, CLEAR and CHANNEL are UNDO steps, like every tap in pick mode. Learned CCs are saved with the MPC project (not
+in a patch saved with SAVE AS) and stay when you load another patch.
 They reach SurgeXXL from the track's MIDI input, so set the track's MIDI IN to your controller (or All). The CCs 20-35
 no longer move the OSC page's first Q-Links (the plugin framework's fixed mapping): learn them instead.
 

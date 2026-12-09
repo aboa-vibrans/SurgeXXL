@@ -644,6 +644,7 @@ def find_sub(defn, ctype, name=None):
 # frame round the selected routing's control, a veil when it can't) and a tap plate (a button of mod_pick's radio
 # group).
 MOD_GREEN = (0x5c, 0xe0, 0x6a)
+CC_AMBER = (0xff, 0xc2, 0x3d)
 
 
 def mod_list_rects():
@@ -763,6 +764,55 @@ def mark_images(w, h):
     return out
 
 
+CC_BADGE = (36, 24)   # the CC mark: w, h; over the control box's top left corner, its lettering outside the box (and
+CC_OUT = (18, 14)     # so the pick mode plate's rim), clear of the selected routing's dot at the top right of a fader
+
+
+def cc_badge_spot(c, xy, cs, t=None):
+    """where control c's CC mark goes, relative to its box at xy: out over its top left corner, or (where that would
+    cover another control's touch area: a picture over one took its taps on a Force; or page t's drawn headers and
+    texts) less far out, or inside"""
+    bw, bh = CC_BADGE
+    others = []
+    for item in panel.ART.get(t, []) if t is not None else []:
+        if item[0] == "header":
+            others.append((item[1], item[2], item[3], 28))
+        elif item[0] == "text":
+            others.append((item[1], item[2], item[3], item[5] * 1.3))
+        elif item[0] == "ink":
+            hw = len(item[3]) * item[4] * 0.32
+            others.append((item[1] - hw, item[2] - item[4] * 0.6, 2 * hw, item[4] * 1.2))
+    for o in cs:
+        if o is c or o["kind"] == "modbar" or o.get("vp") or o.get("when"):
+            continue
+        try:
+            others += o["rects"] if o.get("rects") else [panel.touch_box(o)]
+        except (SystemExit, Exception):
+            pass
+        if o["kind"] == "knob" and (o.get("label") or o.get("value")):   # its name and value under it (about)
+            kw = max(o.get("vw") or 0, o.get("lmaxw") or 0, 110)
+            kh = (o.get("llines") or 1) * (o.get("lfs") or o.get("fs") or 24) * 1.3 + (o.get("value_dy") or 0)
+            kh += (o.get("value_size") or 36) * 1.1 if o.get("value") else 0
+            others.append((o["cx"] - kw / 2, o["cy"] + o["s"] / 2, kw, kh))
+    for ox, oy in ((-CC_OUT[0], -CC_OUT[1]), (-CC_OUT[0], 0), (0, 0)):
+        bx, by = xy[0] + ox, xy[1] + oy
+        if not any(bx < rx + rw and rx < bx + bw and by < ry + rh and ry < by + bh for rx, ry, rw, rh in others):
+            return ox, oy
+    return 0, 0
+
+
+def cc_badge(spot):
+    """the CC mark (a learned MIDI CC sets the control): "CC" in dark ink on an amber tag, at the box's top left (spot:
+    its offset); amber, not the modulation marks' blue or green: a CC sets the value itself (absolute), a routing adds"""
+    bw, bh = CC_BADGE
+    img = Image.new("RGBA", (bw * SS, bh * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle((0, 0, bw * SS - 1, bh * SS - 1), radius=6 * SS, fill=CC_AMBER + (255,), outline=(17, 17, 17, 255),
+                        width=2 * SS)
+    d.text((bw * SS / 2, bh * SS / 2), "CC", font=font(22 * SS), fill=(17, 17, 17, 255), anchor="mm")
+    return (img.resize((bw, bh), Image.LANCZOS),) + tuple(spot)
+
+
 def cant_veil(w, h):
     """over a control the picked source can't modulate, and over its plate: nearly black, grey hatching, a grey rim, so
     it doesn't read as a plate (and takes the tap: nothing happens)"""
@@ -827,13 +877,13 @@ def mod_parts(sk, t, cs, page_bar):
     mode's; ask: the panel over the bar's controls while CL.ALL asks; src_cells: the open source list's marked cells)"""
     import gen_params
     mode = "IndexedEnabling/1/2/Parameter %d" % sk.index["mod_mode"]
-    targets = gen_params.MOD_TARGETS
+    targets = gen_params.PICK_TARGETS                   # (the modulation targets, then the PATCH page's macros)
     nopts = len(panel.P["mod_pick"]["options"])       # (the parameter's own count: check_groups)
     seg = next(dd for k2, dd in sk.defs.items() if k2.startswith("shSeg_"))
     marks, plates, veils, src_cells = [], [], [], []
     nstates = len(gen_params.MARK_STATES)
     for c in cs:
-        if c["key"] not in targets or c.get("when"):
+        if c["key"] not in targets or c.get("when") or c.get("vp"):
             continue
         x, y, w, h = panel.touch_box(c)
         mk = "mm_" + c["key"]
@@ -844,6 +894,11 @@ def mod_parts(sk, t, cs, page_bar):
             (veils if cant else marks).append(
                 placed_comp(dk, "%s mark %d" % (c["key"], state), x + ox, y + oy, img.size[0], img.size[1],
                             handles=["IndexedEnabling/%d/%d/Parameter %d" % (state, nstates, sk.index[mk])]))
+        img, ox, oy = cc_badge(cc_badge_spot(c, (x, y), cs, t))   # a learned MIDI CC moves it (mcc_<key>), in and out of pick mode
+        dk = "sx_%d_mcc_%s" % (t, c["key"])           # (over the marks: the selected frame runs under it)
+        picture_def(sk, dk, sk.save(img, dk + ".png"), img.size[0], img.size[1], touch=False)
+        marks.append(placed_comp(dk, "%s CC mark" % c["key"], x + ox, y + oy, img.size[0], img.size[1],
+                                 handles=["IndexedEnabling/1/2/Parameter %d" % sk.index["mcc_" + c["key"]]]))
         off, on = plate_images(w, h)
         dk = "sx_%d_plate_%s" % (t, c["key"])
         comps = copy.deepcopy(seg["value"]["componentsData"])
@@ -1642,7 +1697,8 @@ def build_page(sk, t):
     own_list = gen_params.mod_list_key(t) if gen_params.mod_list_key(t) in grids else None
     if own_list and not has_mod:
         src_cells = list_cells(sk, t)
-    bar_hnds = tuple("Parameter %d" % sk.index[k] for k in ("mod_mode", "mod_sel", "mod_has", "mod_ask", "mod_tgt"))
+    bar_hnds = tuple("Parameter %d" % sk.index[k] for k in ("mod_mode", "mod_sel", "mod_has", "mod_ask", "mod_tgt",
+                                                                    "mod_clr"))
     # the framework's own pictures for the MOD list's rows and question: panel_art draws all of it
     ml_hnds = tuple("Parameter %d" % sk.index[k] for k in
                     ["ml_row_%d" % (r + 1) for r in range(gen_params.ML_ROWS)] + ["ml_ask"])

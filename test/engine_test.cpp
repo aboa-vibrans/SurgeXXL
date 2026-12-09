@@ -476,7 +476,7 @@ void testState(void *s, const char *dataDir) {
     if (!strcmp(k.key, "wave_info")) continue;   // the instance's own timing, not part of the sound
     // pick mode's taps rest where the instance's last tap left them (MPC's UNDO needs it), not part of the sound
     if (!strncmp(k.key, "mod_pick", 8) || !strncmp(k.key, "mod_clear", 9) || !strcmp(k.key, "mod_done") ||
-        !strncmp(k.key, "mod_start", 9) || !strcmp(k.key, "mod_forget_cc") || !strcmp(k.key, "mod_macro_cc") ||
+        !strncmp(k.key, "mod_start", 9) || !strcmp(k.key, "mod_forget_cc") || !strcmp(k.key, "mod_cc_chan") ||
         !strcmp(k.key, "mod_ask_cancel"))
       continue;
     // the MOD list's taps and source lists rest likewise; its selection and info are the instance's
@@ -623,7 +623,7 @@ void testPick(void *s) {
   CHECK(get(s, "mod_sel") == "1", "the rest's echo undid the tap");
   CHECK(get(s, "mm_osc_pitch") == "4", "the selection went with the flash: %s", get(s, "mm_osc_pitch").c_str());
   int cant = 0;
-  for (int j = 0; j < MOD_TARGET_COUNT; ++j)
+  for (int j = 0; j < MOD_MACRO_FIRST; ++j)
     cant += get(s, kKeys[P_MM_FIRST + j].key) == "3";
   // the list opened again: LFO 2's cell says pick mode's source, with a routing on this page; on the FX page, elsewhere
   mpc_engine_popup(s, "mod_pick_src", 1);
@@ -760,7 +760,12 @@ void testPickFromControl(void *s) {
     reportedKeys(s, 2);
   };
   std::string before = modCount(s);
+  // the control last moved on the page (MPC's set: the data wheel on a focused control) is selected by the triangle
+  set(s, "f1_res", get(s, "f1_res").c_str());
   ptap(s, "mod_start_2");
+  CHECK(get(s, "mod_mode") == "1" && get(s, "mod_bar") == "Filter 1 Resonance: no modulation" &&
+        get(s, "mm_f1_res") == "4", "the triangle after Resonance moved: %s", get(s, "mod_bar").c_str());
+  ptap(s, "mod_start_2");                        // again: started over, nothing selected
   CHECK(get(s, "mod_mode") == "1" && get(s, "mod_bar") == "Tap a control" && get(s, "mod_sel") == "0",
         "the triangle: mode %s, %s", get(s, "mod_mode").c_str(), get(s, "mod_bar").c_str());
   plate(cutoff);
@@ -835,28 +840,37 @@ void testPickFromControl(void *s) {
 // LEARN (TODO.md, in-page modulation step 2): MIDI learn on the selected control. LEARN arms it, a CC Surge keeps for
 // itself is refused (still armed), the next CC is learned; the CC then sets the control and the engine reports it; the
 // mapping goes in the state; FORGET clears it; UNDO takes back a LEARN; VIA MACRO routes a free macro learned from a CC.
-void cc(void *s, int n, int v) {
-  uint8_t m[3] = {0xb0, (uint8_t)n, (uint8_t)v};
+void cc(void *s, int n, int v, int ch = 0) {
+  uint8_t m[3] = {(uint8_t)(0xb0 | ch), (uint8_t)n, (uint8_t)v};
   E->midi(s, m, 3);
 }
+// LEARN (TODO.md, in-page modulation steps 2 and 2b): the selected control's or macro's next CC is learned, with its
+// channel; it has a CC mark and is the last entry its plate steps through ("CC 21 sets ..."), which the bar's CLEAR
+// forgets; MORE's MIDI CC rows: CLEAR, CHANNEL (Omni, 1..16). Each is a step of MPC's UNDO, a learn too.
 void testLearn(void *s, const char *dataDir) {
   const int cutoff = P_MM_F1_CUTOFF - P_MM_FIRST + 1, res = P_MM_F1_RES - P_MM_FIRST + 1;
+  const int macro1 = MOD_MACRO_FIRST + 1, lfo2 = 18;
   auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
+  auto bar = [&]() { return get(s, "mod_bar"); };
   std::string before = modCount(s);
   ptap(s, "mod_start_2");
+  ptap(s, "mod_start_2");                        // (again: started over, nothing selected)
   CHECK(get(s, "mod_tgt") == "0", "LEARN shown with no control selected");
   ptap(s, "mod_learn_cc");
-  CHECK(get(s, "mod_bar") == "Tap a control first", "LEARN with nothing selected: %s", get(s, "mod_bar").c_str());
+  CHECK(bar() == "Tap a control first", "LEARN with nothing selected: %s", bar().c_str());
   plate(cutoff);
-  CHECK(get(s, "mod_tgt") == "1" && get(s, "mod_n_cc") == "No MIDI CC learned", "Cutoff selected: tgt %s, %s",
-        get(s, "mod_tgt").c_str(), get(s, "mod_n_cc").c_str());
+  CHECK(get(s, "mod_tgt") == "1" && get(s, "mod_n_cc") == "No MIDI CC learned" && get(s, "mcc_f1_cutoff") == "0",
+        "Cutoff selected: tgt %s, %s, CC mark %s", get(s, "mod_tgt").c_str(), get(s, "mod_n_cc").c_str(),
+        get(s, "mcc_f1_cutoff").c_str());
   ptap(s, "mod_learn_cc");
-  CHECK(get(s, "mod_bar") == "Move a MIDI control: Filter 1 Cutoff", "LEARN armed: %s", get(s, "mod_bar").c_str());
+  CHECK(bar() == "Move a MIDI control: Filter 1 Cutoff", "LEARN armed: %s", bar().c_str());
   cc(s, 74, 64);                                 // Surge's own (MPE timbre): refused, still armed
-  CHECK(get(s, "mod_bar").find("CC 74 is Surge's own") == 0, "CC 74: %s", get(s, "mod_bar").c_str());
+  CHECK(bar().find("CC 74 is Surge's own") == 0, "CC 74: %s", bar().c_str());
   cc(s, 21, 0);                                  // (CC 20-35 reach the engine: vst.json "cc": false)
-  CHECK(get(s, "mod_bar") == "CC 21 > Filter 1 Cutoff" && get(s, "mod_n_cc") == "CC 21 > Filter 1 Cutoff",
-        "learned: %s / %s", get(s, "mod_bar").c_str(), get(s, "mod_n_cc").c_str());
+  CHECK(bar() == "CC 21 sets Filter 1 Cutoff" && get(s, "mod_n_cc") == "CC 21, Ch 1 > Filter 1 Cutoff" &&
+        get(s, "mcc_f1_cutoff") == "1" && get(s, "mod_clr") == "1" && get(s, "mod_sel") == "0",
+        "learned: %s / %s, CC mark %s, clear %s, depth %s", bar().c_str(), get(s, "mod_n_cc").c_str(),
+        get(s, "mcc_f1_cutoff").c_str(), get(s, "mod_clr").c_str(), get(s, "mod_sel").c_str());
   reportedKeys(s, 4);
   cc(s, 21, 127);
   auto rep = reportedKeys(s, 40);                // (Surge smooths the value: a few blocks)
@@ -866,6 +880,9 @@ void testLearn(void *s, const char *dataDir) {
   double lo = atof(get(s, "f1_cutoff").c_str());
   CHECK(has(rep, "f1_cutoff") && hi > 0.99 && lo < 0.01, "CC 21 moves Cutoff: reported %d, %.3f .. %.3f",
         (int)has(rep, "f1_cutoff"), lo, hi);
+  cc(s, 21, 127, 1);                             // learned on channel 1: channel 2 doesn't move it
+  render(s, 128 * 40);
+  CHECK(atof(get(s, "f1_cutoff").c_str()) < 0.01, "CC 21 on channel 2 moved Cutoff (learned on 1)");
   // the mapping in the state: a second instance answers CC 21 too
   void *t = E->create(dataDir);
   set(t, "state", get(s, "state").c_str());
@@ -874,27 +891,59 @@ void testLearn(void *s, const char *dataDir) {
   render(t, 128 * 40);
   CHECK(atof(get(t, "f1_cutoff").c_str()) > 0.99, "restored state: CC 21 left Cutoff at %s", get(t, "f1_cutoff").c_str());
   E->destroy(t);
-  // FORGET (MORE), its UNDO
+  // a routing too: the plate steps through the routing, then the CC
+  mpc_engine_popup(s, "mod_pick_src_2", 1);
+  mpcSeti(s, "mod_pick_src_2", lfo2);            // SOURCE: LFO 2 routed to Cutoff (selected)
+  mpc_engine_popup(s, "mod_pick_src_2", 0);
+  reportedKeys(s, 2);
+  ptap(s, "mod_start_2");                        // (started over: no source, nothing selected)
+  plate(cutoff);
+  std::string b1 = bar(), s1 = get(s, "mod_sel");
+  plate(cutoff);
+  std::string b2 = bar(), s2 = get(s, "mod_sel"), c2 = get(s, "mod_clr");
+  plate(cutoff);
+  CHECK(b1 == "LFO 2  >  Filter 1 Cutoff  1/2" && s1 == "1" && b2 == "CC 21 sets Filter 1 Cutoff  2/2" && s2 == "0" &&
+        c2 == "1" && bar() == b1, "the plate's entries: %s (depth %s) | %s (depth %s, clear %s) | %s", b1.c_str(),
+        s1.c_str(), b2.c_str(), s2.c_str(), c2.c_str(), bar().c_str());
+  ptap(s, "mod_clear");                          // the routing goes; the CC stays
+  CHECK(modCount(s) == before && get(s, "mcc_f1_cutoff") == "1", "CLEAR of the routing: %s routings, CC mark %s",
+        modCount(s).c_str(), get(s, "mcc_f1_cutoff").c_str());
+  plate(cutoff);
+  CHECK(bar() == "CC 21 sets Filter 1 Cutoff", "the CC alone: %s", bar().c_str());
+  // the bar's CLEAR on the CC entry, its UNDO
+  ptap(s, "mod_clear");
+  CHECK(bar() == "Cleared CC 21, Ch 1 > Filter 1 Cutoff" && get(s, "mcc_f1_cutoff") == "0" && get(s, "mod_clr") == "0",
+        "CLEAR of the CC: %s, mark %s", bar().c_str(), get(s, "mcc_f1_cutoff").c_str());
+  CHECK(mpcUndoPress(s) && get(s, "mcc_f1_cutoff") == "1" && bar() == "CC 21 sets Filter 1 Cutoff", "UNDO of CLEAR: %s",
+        bar().c_str());
+  reportedKeys(s, 130);
+  // MORE's CLEAR, its UNDO
   ptap(s, "mod_clear_all");
   ptap(s, "mod_forget_cc");
-  CHECK(get(s, "mod_bar") == "Forgot CC 21 > Filter 1 Cutoff" && get(s, "mod_n_cc") == "No MIDI CC learned",
-        "FORGET: %s", get(s, "mod_bar").c_str());
+  CHECK(bar() == "Cleared CC 21, Ch 1 > Filter 1 Cutoff" && get(s, "mod_n_cc") == "No MIDI CC learned",
+        "MORE's CLEAR: %s", bar().c_str());
   cc(s, 21, 127);
   render(s, 128 * 40);
-  CHECK(atof(get(s, "f1_cutoff").c_str()) < 0.01, "CC 21 still moves Cutoff after FORGET");
-  CHECK(mpcUndoPress(s) && get(s, "mod_n_cc") == "CC 21 > Filter 1 Cutoff", "UNDO of FORGET: %s",
+  CHECK(atof(get(s, "f1_cutoff").c_str()) < 0.01, "CC 21 still moves Cutoff after CLEAR");
+  CHECK(mpcUndoPress(s) && get(s, "mod_n_cc") == "CC 21, Ch 1 > Filter 1 Cutoff", "UNDO of MORE's CLEAR: %s",
         get(s, "mod_n_cc").c_str());
   reportedKeys(s, 130);
-  // UNDO of the LEARN tap that learned it (MPC's history: MORE, then LEARN before it): the CC is gone again
-  CHECK(mpcUndoPress(s), "UNDO of MORE sent nothing");
-  reportedKeys(s, 130);
-  CHECK(mpcUndoPress(s) && get(s, "mod_n_cc") == "No MIDI CC learned", "UNDO of LEARN: %s", get(s, "mod_n_cc").c_str());
-  reportedKeys(s, 130);
-  // learned again, then another patch loaded: the CC still moves Cutoff (Surge keeps a parameter's CC; the patch
-  // file has none)
-  ptap(s, "mod_learn_cc");
+  // CHANNEL: 2 .. 16, then Omni; channel 3 moves it then
+  std::string ch2;
+  for (int k = 0; k < 16; ++k) {
+    ptap(s, "mod_cc_chan");
+    if (!k) ch2 = get(s, "mod_n_chan");
+  }
+  CHECK(ch2 == "Channel 2 only" && get(s, "mod_n_chan") == "Omni: any channel" && get(s, "mod_ask") == "1" &&
+        get(s, "mod_n_cc") == "CC 21, Omni > Filter 1 Cutoff", "CHANNEL: %s, then %s (%s), panel %s", ch2.c_str(),
+        get(s, "mod_n_chan").c_str(), get(s, "mod_n_cc").c_str(), get(s, "mod_ask").c_str());
+  cc(s, 21, 127, 2);
+  render(s, 128 * 40);
+  CHECK(atof(get(s, "f1_cutoff").c_str()) > 0.99, "Omni: CC 21 on channel 3 left Cutoff at %s", get(s, "f1_cutoff").c_str());
   cc(s, 21, 0);
-  CHECK(get(s, "mod_n_cc") == "CC 21 > Filter 1 Cutoff", "learned again: %s", get(s, "mod_n_cc").c_str());
+  render(s, 128 * 40);
+  ptap(s, "mod_ask_cancel");
+  // another patch loaded: the CC still moves Cutoff (Surge keeps a parameter's CC; the patch file has none)
   std::string keep = get(s, "state");            // (put back after: the tests after this one know the patch before)
   seti(s, "patch", 3);
   tap(s, "patch_load");
@@ -907,46 +956,57 @@ void testLearn(void *s, const char *dataDir) {
   render(s, 1024);
   cc(s, 21, 0);
   render(s, 128 * 40);
-  ptap(s, "mod_start_2");                        // (the load ended pick mode's selection)
+  // LEARN, then another tap: disarmed
+  ptap(s, "mod_start_2");
   plate(cutoff);
-  // LEARN again, then another tap: disarmed
   ptap(s, "mod_learn_cc");
   plate(res);
   cc(s, 22, 10);
   CHECK(get(s, "mod_n_cc") == "No MIDI CC learned", "a plate's tap left LEARN armed: %s", get(s, "mod_n_cc").c_str());
-  // VIA MACRO: the first free macro, routed to Resonance once a CC is learned; the CC turns the macro knob
-  std::string fm = get(s, "mod_n_macro");
-  CHECK(fm.find(" > Filter 1 Resonance") != std::string::npos, "VIA MACRO's row: %s", fm.c_str());
-  int k = atoi(fm.c_str() + 6);                 // "Macro k > ..."
-  ptap(s, "mod_clear_all");
-  ptap(s, "mod_macro_cc");
-  CHECK(get(s, "mod_bar").find("Move a MIDI control: Macro ") == 0, "VIA MACRO armed: %s", get(s, "mod_bar").c_str());
+  plate(cutoff);                                 // (leave no CC behind)
+  ptap(s, "mod_clear");
+  CHECK(get(s, "mcc_f1_cutoff") == "0", "Cutoff's CC left: %s", get(s, "mod_n_cc").c_str());
+  ptap(s, "mod_done");
+  // a macro knob (the PATCH page): Surge's default CC 41 (Omni); LEARN gives it another, which turns the macro
+  ptap(s, "mod_start_7");
+  ptap(s, "mod_start_7");
+  plate(macro1);
+  CHECK(bar() == "CC 41 sets Macro 1" && get(s, "mod_n_cc") == "CC 41, Omni > Macro 1" && get(s, "mcc_macro_1") == "1" &&
+        get(s, "mm_macro_1") == "4" && get(s, "mod_tgt") == "1" && get(s, "mod_sel") == "0",
+        "Macro 1: %s / %s, CC mark %s, mark %s", bar().c_str(), get(s, "mod_n_cc").c_str(), get(s, "mcc_macro_1").c_str(),
+        get(s, "mm_macro_1").c_str());
+  ptap(s, "mod_learn_cc");
+  CHECK(bar() == "Move a MIDI control: Macro 1", "LEARN on Macro 1: %s", bar().c_str());
   cc(s, 23, 0);
-  std::string mk = "macro_" + std::to_string(k);
-  CHECK(get(s, "mod_bar") == "CC 23 > " + fm && get(s, "mod_sel") == "1" && modCount(s) != before,
-        "VIA MACRO learned: %s, sel %s", get(s, "mod_bar").c_str(), get(s, "mod_sel").c_str());
+  CHECK(bar() == "CC 23 sets Macro 1" && get(s, "mod_n_cc") == "CC 23, Ch 1 > Macro 1", "Macro 1 learned: %s / %s",
+        bar().c_str(), get(s, "mod_n_cc").c_str());
   reportedKeys(s, 4);
   cc(s, 23, 127);
   rep = reportedKeys(s, 40);
-  CHECK(has(rep, mk.c_str()) && atof(get(s, mk.c_str()).c_str()) > 0.99, "CC 23 turns %s: reported %d, %s", mk.c_str(),
-        (int)has(rep, mk.c_str()), get(s, mk.c_str()).c_str());
-  // UNDO of the VIA MACRO tap: its routing and the macro's CC are gone (the step ends with the learn); REDO: back
-  std::string routed = modCount(s);
-  CHECK(mpcUndoPress(s) && modCount(s) == before && get(s, "mod_n_macro") == fm, "UNDO of VIA MACRO: %s routings, %s",
-        modCount(s).c_str(), get(s, "mod_n_macro").c_str());
+  CHECK(has(rep, "macro_1") && atof(get(s, "macro_1").c_str()) > 0.99, "CC 23 turns Macro 1: reported %d, %s",
+        (int)has(rep, "macro_1"), get(s, "macro_1").c_str());
+  CHECK(mpcUndoPress(s) && get(s, "mod_n_cc") == "CC 41, Omni > Macro 1", "UNDO of the macro's LEARN: %s",
+        get(s, "mod_n_cc").c_str());
   reportedKeys(s, 130);
-  cc(s, 23, 0);
-  render(s, 128 * 40);
-  CHECK(atof(get(s, mk.c_str()).c_str()) > 0.99, "CC 23 still turns %s after UNDO", mk.c_str());
-  CHECK(mpcRedoPress(s) && modCount(s) == routed && get(s, "mod_bar") == "CC 23 > " + fm, "REDO of VIA MACRO: %s, %s",
-        modCount(s).c_str(), get(s, "mod_bar").c_str());
+  CHECK(mpcRedoPress(s) && get(s, "mod_n_cc") == "CC 23, Ch 1 > Macro 1", "REDO of the macro's LEARN: %s",
+        get(s, "mod_n_cc").c_str());
   reportedKeys(s, 130);
-  ptap(s, "mod_clear");                          // leave no routing behind
-  cc(s, 23, 0);
+  CHECK(mpcUndoPress(s), "UNDO sent nothing");    // (back to CC 41)
+  reportedKeys(s, 130);
+  cc(s, 23, 0), cc(s, 41, 0);
   render(s, 128 * 40);
+  // with a source active, a macro can't be selected (veiled)
+  mpc_engine_popup(s, "mod_pick_src_7", 1);
+  mpcSeti(s, "mod_pick_src_7", lfo2);
+  mpc_engine_popup(s, "mod_pick_src_7", 0);
+  reportedKeys(s, 2);
+  CHECK(get(s, "mm_macro_1") == "3", "Macro 1 with LFO 2 active: mark %s", get(s, "mm_macro_1").c_str());
   ptap(s, "mod_done");
+  CHECK(get(s, "mm_macro_1") == "0" && get(s, "mcc_macro_1") == "1", "Macro 1 after DONE: mark %s, CC mark %s",
+        get(s, "mm_macro_1").c_str(), get(s, "mcc_macro_1").c_str());
   CHECK(modCount(s) == before, "left %s routings (before %s)", modCount(s).c_str(), before.c_str());
-  printf("ok   LEARN: refused CC 74, CC 21 > Cutoff (reported, in the state, kept by a patch load), FORGET, UNDO, disarm, VIA MACRO (Macro %d)\n", k);
+  printf("ok   LEARN: refused CC 74, CC 21 > Cutoff (channel, reported, in the state, kept by a patch load), entries "
+         "routing then CC, CLEAR on the bar and in MORE, CHANNEL to Omni, UNDO, disarm, Macro 1 (CC 41, learned, UNDO/REDO)\n");
 }
 
 // The MOD list (the MOD page): NEW (the MOD page's source list) starts pick mode, whose plates make the routings; the

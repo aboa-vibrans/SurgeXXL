@@ -67,7 +67,7 @@ def options(key):
 #           cx, cy, s) | ("button", x, y, w, h, text)]: the dimmed stand-ins drawn in its picture for controls shown
 #           only sometimes, ask (x, y, w, h) and ask_texts: MORE's drop-down panel while mod_ask is On; shown while mod_mode is On, over the page, with its controls (when="mod_mode:On",
 #           "mod_sel:On", "mod_has:On", "mod_ask:On"). A page with a modbar also gets the MOD triangle (the button with tri=True)
-#           and, from panel_art, a mark and a tap plate on each of its modulation targets (gen_params.MOD_TARGETS)
+#           and, from panel_art, a mark and a tap plate on each of its modulation targets (gen_params.PICK_TARGETS)
 #   pop     value pop-overs (key: the option parameter that says which is up, 0 none, n gen_params.POP_KEYS[n - 1]): one
 #           per keys[i], w wide, over that control's value text (its row, 12 px taller, at its size) and centred on it,
 #           kept inside x0..x1 (default: the frame it is in)
@@ -147,7 +147,7 @@ def mod_corner(tab):
     more = (x + 908, by, 86, bh)
     done = (x + w - 94, by, 86, bh)
     # MORE's panel, dropped down from the bar's right end: a heading, a row per scope (its button, what it would
-    # remove); a heading, the MIDI rows (FORGET, VIA MACRO: the button, what it would do); CANCEL
+    # remove); a heading, the MIDI CC rows (CLEAR the control's CC, CHANNEL it answers: the button, its text); CANCEL
     aw, rh, rg, hh = 500, 56, 8, 34
     ax, ay = x + w - aw, y + h - 2
     rows = [ay + 10 + hh + r * (rh + rg) for r in range(3)]
@@ -167,14 +167,14 @@ def mod_corner(tab):
     button(tab, "mod_learn_cc", *learn, "LEARN", style="dark", fs=24).update(when="mod_tgt:On")
     knob(tab, "mod_depth", knob_cx, knob_cy, knob_s, "", value=True, value_side="right", vw=98, value_size=34,
          when="mod_sel:On")
-    button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_sel:On")
+    button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_clr:On")   # (a routing or the CC)
     button(tab, "mod_clear_all", *more, "MORE", style="dark", fs=24).update(when="mod_has:On")
     button(tab, "mod_done", *done, "DONE", style="orange", fs=26).update(when="mod_mode:On")
     for r, (key, text, style, n) in enumerate((("mod_clear_ctl", "CONTROL", "red", "mod_n_ctl"),
                                                ("mod_clear_here", "PAGE", "red", "mod_n_page"),
                                                ("mod_clear_every", "SOURCE", "red", "mod_n_src"),
-                                               ("mod_forget_cc", "FORGET", "red", "mod_n_cc"),
-                                               ("mod_macro_cc", "VIA MACRO", "dark", "mod_n_macro"))):
+                                               ("mod_forget_cc", "CLEAR", "red", "mod_n_cc"),
+                                               ("mod_cc_chan", "CHANNEL", "dark", "mod_n_chan"))):
         button(tab, key, ax + 10, rows[r], 150, rh, text, style=style, fs=24).update(when="mod_ask:On")
         readout(tab, n, ax + 168, rows[r], aw - 176, rh, size=34, colour="ffffff").update(when="mod_ask:On")
     button(tab, "mod_ask_cancel", ax + aw - 140, rows[5], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
@@ -893,8 +893,8 @@ def check_mod_pages():
     """gen_params.MOD_TARGET_PAGE (the engine's: which page each target is on) against where the layout puts them"""
     for t in range(len(TABS)):
         for c in controls(t):
-            if c["key"] in gen_params.MOD_TARGETS and not c.get("vp"):   # (the pop-over's are on every page)
-                want = gen_params.MOD_TARGET_PAGE[gen_params.MOD_TARGETS.index(c["key"])]
+            if c["key"] in gen_params.PICK_TARGETS and not c.get("vp"):   # (the pop-over's are on every page)
+                want = gen_params.MOD_TARGET_PAGE[gen_params.PICK_TARGETS.index(c["key"])]
                 if want != t:
                     raise SystemExit("panel: %s is on page %d, gen_params.MOD_PAGE_PREFIX says %d" % (c["key"], t, want))
     names = [n.replace(" ", "") for n in gen_params.MOD_PAGE_NAMES]
@@ -905,7 +905,7 @@ def check_mod_pages():
     for t in gen_params.MOD_PAGES:
         tri = next(touch_box(c) for c in controls(t) if c.get("tri"))
         for c in controls(t):
-            if c["key"] not in gen_params.MOD_TARGETS or c.get("when") or c.get("vp"):
+            if c["key"] not in gen_params.PICK_TARGETS or c.get("when") or c.get("vp"):
                 continue
             for r in (c["rects"] if c["kind"] == "seg" else [touch_box(c)]):
                 for name, b in (("bar", BAR), ("MOD triangle", tri)):

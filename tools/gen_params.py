@@ -321,6 +321,11 @@ P += [eng_opts("value_pop", "Value Pop-over", ["Off"] + POP_KEYS)]
 # at least; the same three with "Pick": it is pick mode's source). All these the engine sets and reports; they are
 # display only: a host write that isn't a tap is ignored.
 MOD_TARGETS = [p["key"] for p in P if p["bind"][0] == "cont"]
+# pick mode's plates: the modulation targets, then the PATCH page's macro knobs (2026-12-09: selected for LEARN, a CC
+# learned to a macro; a source can't modulate a macro, so with one active their plates are veiled, Can't). mod_pick's
+# options 1.. are PICK_TARGETS; the macros' marks mm_macro_<k> are appended (MOD_MARK_KEYS: every plate's mark).
+MACRO_TARGETS = ["macro_%d" % (i + 1) for i in range(8)]
+PICK_TARGETS = MOD_TARGETS + MACRO_TARGETS
 # the source list's names: Surge's, short enough for its cells; its group headings in panel.py (MOD_LIST_GROUPS)
 MOD_PICK_NAMES = (["Velocity", "Keytrack", "Poly AT", "Channel AT", "Pitch Bend", "Mod Wheel"] +
                   ["Macro %d" % (i + 1) for i in range(8)] + ["Amp EG", "Filter EG"] +
@@ -332,7 +337,7 @@ MARK_STATES = ["None", "Mod", "Source", "Can't", "Selected"]
 SRC_MARK_STATES = ["Off", "Other", "Here", "Pick", "Pick Other", "Pick Here"]
 P += [eng_opts("mod_pick_src", "Mod Pick Source", ["-"] + MOD_PICK_NAMES + REST_OPTS, 0),
       eng_opts("mod_mode", "Mod Pick Mode", ["Off", "On"]),
-      eng_opts("mod_pick", "Mod Pick Target", ["None"] + MOD_TARGETS + REST_OPTS),
+      eng_opts("mod_pick", "Mod Pick Target", ["None"] + PICK_TARGETS + REST_OPTS),
       pick_trigger("mod_done", "Mod Pick Done"),
       readout("mod_bar", "Mod Pick Prompt")]
 P += [eng_opts("mm_%s" % k, "Mod Mark %s" % next(p["name"] for p in P if p["key"] == k), MARK_STATES)
@@ -347,8 +352,8 @@ P += [eng_opts("mod_ask", "Mod Pick Clear Ask", ["Off", "On"]),
 # the page each target is on (panel.py checks it against the layout): the source list's "Here" marks
 MOD_PAGE_PREFIX = [("osc_p", 0), ("mix_", 1), ("fm_", 1), ("noise_", 1), ("osc_drift", 1), ("sc_", 1), ("f1_", 2),
                    ("f2_", 2), ("feedback", 2), ("f_balance", 2), ("highpass", 2), ("ws_", 2), ("aeg_", 3), ("feg_", 3),
-                   ("lfo_", 3), ("send_", 6), ("ret_", 6), ("fx_", 6), ("portamento", 7), ("volume", 7)]
-MOD_TARGET_PAGE = [next(t for pre, t in MOD_PAGE_PREFIX if k.startswith(pre)) for k in MOD_TARGETS]
+                   ("lfo_", 3), ("send_", 6), ("ret_", 6), ("fx_", 6), ("portamento", 7), ("volume", 7), ("macro_", 7)]
+MOD_TARGET_PAGE = [next(t for pre, t in MOD_PAGE_PREFIX if k.startswith(pre)) for k in PICK_TARGETS]
 # Every page with a target has the MOD triangle (panel.mod_corner) and its own source list: mod_pick_src on page 0 (OSC,
 # the first), mod_pick_src_<t> on page t (appended later), so the engine knows the page a source was picked on. The
 # page names (panel.py TABS, which checks them) go into CL.ALL's question.
@@ -517,13 +522,24 @@ P += [pick_trigger(mod_start_key(t), "Mod Pick Start %s" % MOD_PAGE_NAMES[t].tit
 P += [pick_trigger("mod_clear_ctl", "Mod Pick Clear Control"), readout("mod_n_ctl", "Mod Pick Control Count"),
       readout("mod_n_page", "Mod Pick Page Count"), readout("mod_n_src", "Mod Pick Source Count")]
 # LEARN (TODO.md, in-page modulation step 2): MIDI learn on the selected control, with Surge's own (learn_param_from_cc:
-# the next CC sets the control's value from then on). LEARN on the bar (mod_learn_cc; shown while a control is selected,
-# mod_tgt) arms it, or disarms it; the next CC is learned. MORE's panel has two rows more: FORGET (mod_forget_cc) the
-# selected control's CC, and VIA MACRO (mod_macro_cc: the next CC drives the first free macro, routed to the control,
-# so the knob modulates it with a DEPTH), each with what it would do beside it (mod_n_cc, mod_n_macro).
+# the next CC sets the control's value from then on; learn_macro_from_cc for a macro knob: the CC turns the macro).
+# LEARN on the bar (mod_learn_cc; shown while a control or macro is selected, mod_tgt) arms it, or disarms it; the
+# next CC is learned. MORE's panel has two rows more (step 2b, 2026-12-09): CLEAR (mod_forget_cc, the key kept) the
+# selected control's CC, beside it the CC, its channel and what it sets (mod_n_cc); CHANNEL (mod_cc_chan) steps the
+# channel it answers: Omni, 1..16 (mod_n_chan). A control with a learned CC has a CC mark (mcc_<key>, PICK_TARGETS'
+# order), and a tap on its plate steps through its routings and then its CC: with the CC selected (mod_clr On,
+# mod_sel Off) DEPTH is dimmed and CLEAR forgets the CC. mod_macro_cc and mod_n_macro (VIA MACRO, step 2) are unused.
 P += [pick_trigger("mod_learn_cc", "Mod Pick MIDI Learn"), eng_opts("mod_tgt", "Mod Pick Control Selected", ["Off", "On"]),
-      pick_trigger("mod_forget_cc", "Mod Pick Forget CC"), pick_trigger("mod_macro_cc", "Mod Pick Learn Via Macro"),
-      readout("mod_n_cc", "Mod Pick Control CC"), readout("mod_n_macro", "Mod Pick Free Macro")]
+      pick_trigger("mod_forget_cc", "Mod Pick Clear CC"), pick_trigger("mod_macro_cc", "Mod Pick Unused"),
+      readout("mod_n_cc", "Mod Pick Control CC"), readout("mod_n_macro", "Mod Pick Unused Text")]
+# step 2b (2026-12-09): the macros' marks, the CC marks (Off, On: a learned CC moves it), CLEAR shown (mod_clr: a
+# routing or the CC selected), CHANNEL and its text
+P += [eng_opts("mm_%s" % k, "Mod Mark Macro %s" % k[6:], MARK_STATES) for k in MACRO_TARGETS]
+P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"] == k), ["Off", "On"])
+      for k in PICK_TARGETS]
+P += [eng_opts("mod_clr", "Mod Pick Clear Shown", ["Off", "On"]), pick_trigger("mod_cc_chan", "Mod Pick CC Channel"),
+      readout("mod_n_chan", "Mod Pick CC Channel Text")]
+MOD_MARK_KEYS = ["mm_" + k for k in PICK_TARGETS]
 # a drag on the OSC page's name or folder: a step for every WT_DRAG_PX px of finger (its pad's knob WT_DRAG_STEPS
 # steps tall: the whole of wt_nav's range)
 WT_DRAG_STEPS, WT_DRAG_PX = 20, 40
@@ -565,8 +581,12 @@ def main():
         for i, k in enumerate(keys):
             f.write("#define P_%s %d\n" % (k.upper(), i))
         f.write("#define P_COUNT %d\n" % len(keys))
-        f.write("// the modulation targets (MOD_TARGETS, mod_pick's options 1..): their marks mm_<key> are in the same order\n")
-        f.write("#define MOD_TARGET_COUNT %d\n#define P_MM_FIRST P_MM_%s\n" % (len(MOD_TARGETS), MOD_TARGETS[0].upper()))
+        f.write("// pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from\n"
+                "// MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>\n")
+        f.write("#define MOD_TARGET_COUNT %d\n#define MOD_MACRO_FIRST %d\n#define P_MM_FIRST P_MM_%s\n" % (
+            len(PICK_TARGETS), len(MOD_TARGETS), MOD_TARGETS[0].upper()))
+        f.write("#define MOD_MARK_PARAMS {%s}\n" % ", ".join("P_%s" % k.upper() for k in MOD_MARK_KEYS))
+        f.write("#define MOD_CC_MARK_PARAMS {%s}\n" % ", ".join("P_MCC_%s" % k.upper() for k in PICK_TARGETS))
         f.write("// the page (panel.py TABS) each target is on, and the source list's marks msrc_<n> (mod_pick_src's options 1..)\n")
         f.write("#define MOD_TARGET_PAGES {%s}\n" % ", ".join(str(t) for t in MOD_TARGET_PAGE))
         f.write("#define MOD_SOURCE_COUNT %d\n#define P_MSRC_FIRST P_MSRC_1\n" % len(MOD_PICK_NAMES))
