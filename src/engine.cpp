@@ -78,6 +78,7 @@
 
 #include "SurgeSynthesizer.h"
 #include "SurgeStorage.h"
+#include "ModulatorPresetManager.h"
 #include "dsp/Effect.h"
 #include "dsp/Oscillator.h"
 #include "dsp/oscillators/AliasOscillator.h"
@@ -367,8 +368,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   static constexpr uint64_t kSpeedFrames = 44100 / 10;  // a drag's speed: over its last moves this long
   static constexpr size_t kKbMax = 40;                  // the keyboard's text, at most
   int vpView = 0, vpPage = 1;
-  // A browser's catalog (see "The pop-over" and "The wavetable browser" below): 0 the patches (BROWSE), 1 the
-  // wavetables (the OSC page's browser). Every item's source and type (per position in patchOrder or wtOrder), the
+  // A browser's catalog (see "The pop-over", "The wavetable browser" and "Modulator presets" below): 0 the patches
+  // (BROWSE), 1 the wavetables (the OSC page's browser), 2 the modulator presets (pick mode's PRESET). Every item's source and type (per position in patchOrder or wtOrder), the
   // lists, what is selected and shown; the same lists, pads and parameters show whichever catalog's view is up.
   struct Cat {
     std::vector<std::string> sources, typeNames;
@@ -387,7 +388,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     std::string find;                     // the search text
     std::vector<std::string> words;       // ... lower case, its words
   };
-  Cat cats[2];
+  Cat cats[3];
   int pbFocus = 0, pbLastFocus = 3;     // the column the data wheel steps (PB_FOCUS: 0 none shown yet), the last one
   float navHost = 0.5f;                 // pb_nav as reported to MPC (its next move is from there, or ...)
   float navMpc = 0.5f;                  // ... from the value MPC set last, when it didn't take the one reported
@@ -428,6 +429,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   uint64_t auditionAt = 0;
   int auditionCat = 0;                  // ... a patch (0) or a wavetable (1)
   int wtBrowse = -1;                    // the wavetable selected in the browser while it waits to load (wtOrder)
+  // the modulator presets (catalog 2, see "Modulator presets"): every .modpreset, the user's first, in Surge's order
+  struct ModPreset {
+    std::string name, path, src, type, sub;   // its source (Factory, User), type (its top folder), the folder under it
+  };
+  std::vector<ModPreset> mpList;
+  int mpBrowse = -1;                    // the preset selected (mpList): waiting to load, or loaded
+  int mpLoaded = -1;                    // the preset loaded last into the LFO (-1: none since PRESET)
+  int mpScene = 0, mpLfo = -1;          // the LFO the presets load into: its scene, Surge's LFO (0-5 voice, 6-11 scene)
+  long mpPtag = -1;                     // the control PRESET was for
+  bool mpNew = false, mpMade = false;   // the LFO had no routing: the routing to the control is made at the first load
+  bool slotPreset = false;              // the bar's slot: PRESET (else LEARN); browser.conf bar_button
   // the OSC page's wavetable name and folder pads (wt_tap, wt_cat_tap on wt_nav): the one touched last has the wheel
   int wtFocus = 0;                      // 1 the name (steps the table), 2 the folder
   bool wtTouched = false;               // a pad was touched: wt_nav moving soon after it is a drag
@@ -971,7 +983,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (st.wt_list[id].category >= st.firstUserWTCategory) wtOrder.push_back(id);
     for (int id : st.wtOrdering)
       if (st.wt_list[id].category < st.firstUserWTCategory) wtOrder.push_back(id);
-    pbBuild(0), pbBuild(1);
+    mpScan();
+    pbBuild(0), pbBuild(1), pbBuild(2);
   }
   int numPatches() { return (int)patchOrder.size(); }
   int patchAt(int pos) {
@@ -1129,20 +1142,31 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (auto &c : s) c = (char)tolower((unsigned char)c);
     return s;
   }
-  // the catalog the lists show: the wavetables' while the wavetable browser (or the keyboard over it) is up
-  int catIdx() const { return vpView == 4 || (vpView == 3 && kbBack == 4) ? 1 : 0; }
+  // the catalog the lists show: the wavetables' while the wavetable browser (or the keyboard over it) is up, the
+  // modulator presets' while theirs is
+  int catIdx() const {
+    int v = vpView == 3 ? kbBack : vpView;
+    return v == 4 ? 1 : v == 5 ? 2 : 0;
+  }
   Cat &cur() { return cats[catIdx()]; }
-  int itemCount(int k) { return k ? (int)wtOrder.size() : numPatches(); }
+  int itemCount(int k) { return k == 2 ? (int)mpList.size() : k ? (int)wtOrder.size() : numPatches(); }
   std::string itemName(int k, int pos) {
     auto &st = synth->storage;
     if (pos < 0 || pos >= itemCount(k)) return "";
+    if (k == 2) return mpList[pos].name;
     return k ? st.wt_list[wtOrder[pos]].name : st.patch_list[patchAt(pos)].name;
   }
+  // the item catalog k has selected (the browse position, the wavetable or preset waiting to load): pbItem() reads it
+  int &browseOf(int k) { return k == 2 ? mpBrowse : k ? wtBrowse : browse; }
   // an item's source and type: a factory category is its type ("Basses"; "Tutorials/Formula Modulator": Tutorials;
   // a wavetable's "Basic"), a third-party one "<author>/<type>" (an author's files outside a folder: Unsorted), a user
   // one the folder under the user's Patches (Wavetables)
   void sourceAndType(int k, int pos, std::string &src, std::string &type) {
     auto &st = synth->storage;
+    if (k == 2) {
+      src = mpList[pos].src, type = mpList[pos].type;
+      return;
+    }
     int cat = k ? st.wt_list[wtOrder[pos]].category : st.patch_list[patchAt(pos)].category;
     auto &cats_ = k ? st.wt_category : st.patch_category;
     int user = k ? st.firstUserWTCategory : st.firstUserCategory;
@@ -1246,7 +1270,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // the selected item's source and type selected (the view opening on an item the lists don't have)
   void pbFromBrowse(int k) {
     Cat &c = cats[k];
-    int pos = k ? wtPosOrNone() : browse;
+    int pos = k == 2 ? pbItem(2) : k ? wtPosOrNone() : browse;
     if (pos < 0 || pos >= itemCount(k)) return;
     c.src = c.posSource[pos];
     c.wantType = c.typeNames[c.posType[pos]];
@@ -1264,6 +1288,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // the item selected: the browse position (a patch), the wavetable waiting to load or else the oscillator's own
   int pbItem(int k) {
     if (!k) return browse;
+    if (k == 2) return auditionDue && auditionCat == 2 ? mpBrowse : mpLoaded;
     return auditionDue && auditionCat == 1 ? wtBrowse : wtPosOrNone();
   }
   int pbSel(int k, int l) {
@@ -1275,7 +1300,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auto it = std::find(c.list.begin(), c.list.end(), item);
     return it == c.list.end() ? -1 : (int)(it - c.list.begin());
   }
-  bool browsing() const { return vpView == 1 || vpView == 4; }
+  bool browsing() const { return vpView == 1 || vpView == 4 || vpView == 5; }
   // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or no list is)
   int pbRow(int l) {
     int k = catIdx(), sel = pbSel(k, l), top = cats[k].top[l];
@@ -1372,8 +1397,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       c.wantType = pbTypeName(k, c.type);
       pbFilter(k, c.wantType);
     } else {
-      if (k) wtBrowse = c.list[idx];
-      else browse = c.list[idx];
+      browseOf(k) = c.list[idx];
       auditionDue = true, auditionCat = k, auditionAt = frames + kAuditionFrames;
     }
     pbShow(k, l);
@@ -1393,7 +1417,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int idx = cats[k].top[l] + r;
     if (!gliding && pbPickable(k, l, idx) && idx != pbSel(k, l)) {
       touch.undo = true;
-      touch.prevSel = pbSel(k, l), touch.prevBrowse = k ? wtBrowse : browse, touch.prevType = cats[k].wantType;
+      touch.prevSel = pbSel(k, l), touch.prevBrowse = browseOf(k), touch.prevType = cats[k].wantType;
       touch.prevDue = auditionDue, touch.prevAt = auditionAt, touch.prevCat = auditionCat;
       pbSelect(l, idx);
     }
@@ -1413,7 +1437,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int top = c.top[l];
     if (l == 2) {
       if (!auditionDue) return;                // (loaded already: it stays)
-      (k ? wtBrowse : browse) = touch.prevBrowse;
+      browseOf(k) = touch.prevBrowse;
       auditionDue = touch.prevDue, auditionAt = touch.prevAt, auditionCat = touch.prevCat;
       return;
     }
@@ -1546,7 +1570,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pbFocusOn(l + 1);
     } else {
       pbFocusOn(2);
-      if (k) {
+      if (k == 2) {
+        if (pbSel(2, 2) >= 0 && mpBrowse != mpLoaded) auditionDue = true, auditionCat = 2, auditionAt = frames;
+      } else if (k) {
         int pos = pbItem(1);
         if (pbSel(1, 2) >= 0 && !wtIsLoaded(pos)) wtBrowse = pos, auditionDue = true, auditionCat = 1, auditionAt = frames;
       } else {
@@ -1567,7 +1593,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Cat &c = cats[k];
     int idx = c.top[l] + r;
     if (l == 2 && !pbCount(k, 2) && r == 0)
-      return c.words.empty() ? "" : std::string(k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
+      return c.words.empty() ? "" : std::string(k == 2 ? "No preset has \"" : k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
     if (idx < 0 || idx >= pbCount(k, l)) return "";
     if (l == 0) return c.sources[idx];
     if (l == 1) return pbTypeName(k, idx);
@@ -1598,6 +1624,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int idx = c.top[2] + r;
     if (!pbInfo || idx < 0 || idx >= pbCount(k, 2) || c.list[idx] < 0) return "";
     std::string s;
+    if (k == 2) {                              // a preset: its source, type, the folder under it ("MSEG, 1 Chords")
+      auto &m = mpList[c.list[idx]];
+      if (c.src == 0 && !pbGrouped(k) && m.src != "Factory") s = m.src;
+      if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + m.type;
+      if (!m.sub.empty()) s += (s.empty() ? "" : ", ") + m.sub;
+      return s;
+    }
     if (c.src == 0 && !pbGrouped(k)) s = c.sources[c.posSource[c.list[idx]]];
     if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + c.typeNames[c.posType[c.list[idx]]];
     return s;
@@ -1631,6 +1664,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         else if (sscanf(line, " drag_speed_up = %f", &f) == 1) dragAccel = std::max(1.f, std::min(10.f, f));
         else if (sscanf(line, " glide = %f", &f) == 1) flingTime = std::max(0.f, std::min(3.f, f));
         else if (sscanf(line, " log_moves = %15s", v) == 1) logMoves = !strcmp(v, "on");
+        else if (sscanf(line, " bar_button = %15s", v) == 1) slotPreset = !strcmp(v, "preset");
       }
       fclose(f_);
     }
@@ -1650,8 +1684,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
                  "# glide seconds (0: no glide)\n"
                  "drag_speed = %g\ndrag_speed_up = %g\nglide = %g\n"
                  "# log_moves: every move MPC sends for a drag or the wheel goes to surgexxl.log (to tune the above)\n"
-                 "log_moves = %s\n",
-              pbGroup ? "on" : "off", pbInfo ? "on" : "off", pbMacros ? "on" : "off", dragSpeed, dragAccel, flingTime, logMoves ? "on" : "off");
+                 "log_moves = %s\n"
+                 "# bar_button: pick mode's bar has LEARN (learn) or PRESET (preset); MORE has the other\n"
+                 "bar_button = %s\n",
+              pbGroup ? "on" : "off", pbInfo ? "on" : "off", pbMacros ? "on" : "off", dragSpeed, dragAccel, flingTime, logMoves ? "on" : "off",
+              slotPreset ? "preset" : "learn");
       fclose(f);
     }
   }
@@ -1661,7 +1698,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return n >= 1 && n <= KB_KEY_COUNT ? keys[n - 1] : "";
   }
   void kbOpen() {
-    kbBack = vpView == 4 ? 4 : 1;              // (catIdx() stays the list's)
+    kbBack = vpView == 4 || vpView == 5 ? vpView : 1;   // (catIdx() stays the list's)
     kbText = cur().find, kbShift = 0, pbOpts = false;
     vpView = 3;
     bump();
@@ -1690,7 +1727,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   std::string kbInfo() {
     int k = catIdx();
     Cat &c = cats[k];
-    const char *one = k ? "wavetable" : "patch", *many = k ? "wavetables" : "patches";
+    const char *one = k == 2 ? "preset" : k ? "wavetable" : "patch";
+    const char *many = k == 2 ? "presets" : k ? "wavetables" : "patches";
     if (c.words.empty()) return std::string("Type a part of a ") + one + " name";
     if (!c.items) return std::string("No ") + one + " found";
     return c.items == 1 ? std::string("1 ") + one + " found" : std::to_string(c.items) + " " + many + " found";
@@ -1711,6 +1749,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void auditionTick() {
     if (!auditionDue || loading || frames < auditionAt) return;
     auditionDue = false;
+    if (auditionCat == 2) {
+      if (mpBrowse >= 0 && mpBrowse != mpLoaded) mpLoad(mpBrowse);
+      return;
+    }
     if (auditionCat == 1) {
       if (wtBrowse < 0 || wtBrowse >= (int)wtOrder.size() || wtIsLoaded(wtBrowse)) return;
       keepRevert();
@@ -1734,12 +1776,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auditionDue = false;
     finishLoad(true);
     int o = osc, l = lfo, f = fxPos;             // the sound back, the pages showing what they show (OSC 2 stays)
+    int tgt = pickOn ? pickTgt : 0;              // (and pick mode's control: a load selects none)
     setState(revertState.c_str());
     osc = o, lfo = l, fxPos = f;
+    if (tgt > 0) pickTarget(tgt, false);
     haveRevert = false, revertArmed = true, loadedPath.clear();
+    mpLoaded = -1, mpMade = false;               // (the LFO as before: a routing PRESET made is gone too)
     browse = armBrowse = revertBrowse;  // the selection as before the browsing (lit if it's in the list shown);
                                         // SOURCE and TYPE stay where the browsing was
-    pbShow(0, 2), pbShow(1, 2);
+    pbShow(0, 2), pbShow(1, 2), pbShow(2, 2);
     sxxl::Diag::get().log("REVERT: %s", loadedName.c_str());
     bump();
   }
@@ -1814,13 +1859,169 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     for (int i = 0; i < abs(steps); ++i) wtStepFolder(steps > 0 ? 1 : -1);
   }
+  // ---- Modulator presets ----
+  // Surge's .modpreset files (data/modulator_presets: Envelope, Formula, LFO, MSEG, Step Seq; the user's Modulator
+  // Presets folder), each a whole LFO: its shape and parameters, and its MSEG, step sequence or formula. PRESET (pick
+  // mode's bar, or MORE when the bar's slot is LEARN) opens the pop-over's view Mods for the selected control: the
+  // patch browser's lists on the same parameters (catIdx() 2: cats[2], from mpList), SOURCE (All, Factory, User), TYPE
+  // (the top folders) and the presets (the folder under the type, "1 Chords", in each row's info). The presets load
+  // into the selected routing's LFO; when the selected entry is not an LFO's routing (none, another source's, the CC),
+  // into the first LFO with no routings at all (LFO 1-3 first, then S-LFO 1-3: those the ENV / LFO page shows), routed
+  // to the control at kNewDepth at the first load. A preset selected loads once the selection rests, as a patch does,
+  // and REVERT (the first load kept the whole sound) puts back the sound from before, the routing PRESET made too. The
+  // header says which LFO (mp_target), the line under the lists what else it modulates (mp_info: a preset changes
+  // those too); the knobs under it are the LFO's (the ENV / LFO page's, so they show only for an LFO it shows:
+  // mp_knobs, and the page's LFO selection follows it). Some presets use what SurgeXXL has no editor for yet (MSEG,
+  // Formula): they load and play all the same.
+  void mpScan() {
+    auto &st = synth->storage;
+    mpList.clear();
+    if (!st.modulatorPreset) return;
+    st.modulatorPreset->forcePresetRescan();
+    std::string user = (st.userDataPath / fs::path("Modulator Presets")).generic_string();
+    std::vector<ModPreset> factory;
+    for (auto &c : st.modulatorPreset->getPresets(&st)) {
+      std::string cp = c.path;
+      std::replace(cp.begin(), cp.end(), '\\', '/');
+      size_t sl = cp.find('/');
+      for (auto &p : c.presets) {
+        ModPreset m;
+        m.name = p.name, m.path = p.path.generic_string();
+        m.src = !user.empty() && m.path.compare(0, user.size(), user) == 0 ? "User" : "Factory";
+        m.type = cp.substr(0, sl), m.sub = sl == std::string::npos ? "" : cp.substr(sl + 1);
+        if (m.type.empty()) m.type = "Unsorted";
+        (m.src == "User" ? mpList : factory).push_back(m);
+      }
+    }
+    mpList.insert(mpList.end(), factory.begin(), factory.end());
+  }
+  static int lfoSource(int id) { return ms_lfo1 + id; }   // Surge's LFO id (0-11): its modulation source
+  // the routings from LFO id of scene sc
+  std::vector<ModSlot> lfoRoutings(int sc, int id) {
+    std::vector<ModSlot> out;
+    for (auto &m : modSlots())
+      if (m.src == lfoSource(id) && m.srcScene == sc) out.push_back(m);
+    return out;
+  }
+  // the ENV / LFO page's LFO (lfo, 0-5) that is Surge's LFO id (-1: the page doesn't show it)
+  static int lfoShown(int id) { return id < 3 ? id : id >= 6 && id < 9 ? id - 3 : -1; }
+  void mpOpen() {
+    if (loading) return;
+    asking = false;
+    Parameter *p = pickTgtParam();
+    if (!pickOn || !p || p->ctrltype == ct_none) {
+      pickMsg = !pickOn || !pickTgt ? "Tap a control first" : macroOf(pickTgt) >= 0 ? "A macro has no LFO"
+                                                                                     : "This control can't be modulated";
+      return bump();
+    }
+    ModSlot m;
+    int sc = scene(), id = -1;
+    bool fresh = false;
+    if (picked && currentMod(m) && isLFO((modsources)m.src)) {
+      sc = m.srcScene, id = m.src - ms_lfo1;
+    } else {
+      for (int k : {0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11})
+        if (lfoRoutings(sc, k).empty() && synth->isValidModulation(p->id, (modsources)lfoSource(k))) {
+          id = k, fresh = true;
+          break;
+        }
+      if (id < 0) {
+        pickMsg = "Every LFO has routings: select an LFO routing";
+        return bump();
+      }
+    }
+    cancelLearn();
+    mpScene = sc, mpLfo = id, mpPtag = p->id, mpNew = fresh, mpMade = false, mpLoaded = -1;
+    if (lfoShown(id) >= 0 && sc == scene()) lfo = lfoShown(id);
+    if (!vpView) revertArmed = true, armBrowse = browse;
+    vpView = 5;
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    if (cats[2].fresh) {                       // the first time: the presets of the LFO's own kind (Step Seq, MSEG...)
+      int shape = patch().scene[sc].lfo[id].shape.val.i;
+      const char *type = shape == lt_mseg ? "MSEG" : shape == lt_stepseq ? "Step Seq" : shape == lt_envelope ? "Envelope"
+                       : shape == lt_formula ? "Formula" : "LFO";
+      cats[2].wantType = type, cats[2].fresh = false;
+      pbFilter(2, type);
+    }
+    pbShow(2, 2);
+    sxxl::Diag::get().log("PRESET: %s into %s scene %d", paramName(p->id).c_str(), srcNameOf(lfoSource(id)).c_str(), sc);
+    bump();
+  }
+  void mpLoad(int pos) {
+    if (pos < 0 || pos >= (int)mpList.size() || mpLfo < 0 || !synth->storage.modulatorPreset) return;
+    keepRevert();
+    auto &st = synth->storage;
+    st.modulatorPreset->loadPresetFrom(fs::path(mpList[pos].path), &st, mpScene, mpLfo);
+    if (mpNew && !mpMade && mpPtag >= 0) {     // the control's routing from the LFO: made, and selected
+      synth->setModDepth01(mpPtag, (modsources)lfoSource(mpLfo), mpScene, 0, kNewDepth);
+      mpMade = true;
+      auto v = modSlots();
+      for (size_t i = 0; i < v.size(); ++i)
+        if (v[i].ptag == mpPtag && v[i].src == lfoSource(mpLfo) && v[i].srcScene == mpScene && v[i].index == 0)
+          modSlot = (int)i, picked = pickOn, pickCC = false, pickSrc = 0;
+    }
+    mpLoaded = pos;
+    sxxl::Diag::get().log("PRESET %s: %s", srcNameOf(lfoSource(mpLfo)).c_str(), mpList[pos].path.c_str());
+    bump();
+  }
+  std::string mpTarget() {
+    if (mpLfo < 0) return "";
+    return "into " + srcNameOf(lfoSource(mpLfo)) + (mpNew && !mpMade ? " (new)" : "") + "  >  " + paramName(mpPtag);
+  }
+  // the box under SOURCE (THE LFO): what loading a preset does to the LFO, wrapped into MP_INFO_LINES lines
+  std::string mpInfo() {
+    if (mpLfo < 0) return "";
+    std::string lfoName = srcNameOf(lfoSource(mpLfo));
+    std::vector<std::string> others;
+    for (auto &m : lfoRoutings(mpScene, mpLfo))
+      if (m.ptag != mpPtag) others.push_back(paramName(m.ptag));
+    std::string s;
+    if (mpNew && !mpMade)
+      s = lfoName + " is free: the first preset routes it here at " + std::to_string((int)lroundf(kNewDepth * 100)) +
+          "% depth.";
+    else if (others.empty()) s = lfoName + " modulates only this control.";
+    else {
+      s = lfoName + " also modulates " + others[0];
+      if (others.size() == 2) s += " and " + others[1];
+      if (others.size() > 2) s += " and " + std::to_string(others.size() - 1) + " more";
+      s += ": they change too.";
+    }
+    if (lfoShown(mpLfo) < 0 || mpScene != scene()) s += " Its knobs are not on ENV / LFO.";
+    return s;
+  }
+  static constexpr size_t kInfoChars = 20;      // a line of the box (its 224 px)
+  std::string mpInfoLine(int n) {
+    std::vector<std::string> lines(1);
+    std::string w, text = mpInfo() + " ";
+    for (char ch : text) {
+      if (ch != ' ') {
+        w += ch;
+        continue;
+      }
+      if (w.empty()) continue;
+      if (!lines.back().empty() && lines.back().size() + 1 + w.size() > kInfoChars) lines.emplace_back();
+      lines.back() += (lines.back().empty() ? "" : " ") + w;
+      w.clear();
+    }
+    if ((int)lines.size() > MP_INFO_LINES) lines[MP_INFO_LINES - 1] += "...";
+    return n < (int)lines.size() && n < MP_INFO_LINES ? lines[n] : "";
+  }
+  bool mpKnobs() { return mpLfo >= 0 && lfoShown(mpLfo) >= 0 && mpScene == scene() && lfo == lfoShown(mpLfo); }
+  // browser.conf's bar_button: the bar's slot
+  void setSlot(bool preset) {
+    if (slotPreset == preset) return;
+    slotPreset = preset;
+    pbSaveConf();
+    bump();
+  }
+
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
   bool vpSet(int i, float v) {
     int n = (int)lroundf(v);
     switch (i) {
       case P_VP_OPEN:                          // (over the wavetable browser, or a page without it: the patch pop-over)
         if (fires(i, v)) {
-          if (catIdx() == 1) vpView = vpPage, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling(), pbShow(0, 2), bump();
+          if (catIdx() != 0) vpView = vpPage, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling(), pbShow(0, 2), bump();
           else vpToggle(vpView == 0);
         }
         return true;
@@ -1842,6 +2043,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_WT_TAP: if (fires(i, v)) wtPad(1); return true;
       case P_WT_CAT_TAP: if (fires(i, v)) wtPad(2); return true;
       case P_WT_NAV: wtNav(v); return true;
+      case P_MOD_PRESET: case P_MOD_PRESET_MORE: if (fires(i, v)) mpOpen(); return true;
+      case P_MOD_BAR_SLOT: setSlot(n == 1); return true;
+      case P_MP_TARGET: case P_MP_INFO: case P_MP_KNOBS: case P_MP_INFO_2: case P_MP_INFO_3: case P_MP_INFO_4:
+        return true;   // the engine's to report
       default: break;
     }
     if (loading && catIdx() == 1) return true; // (the wavetable lists read the oscillator: not while the load has it)
@@ -1855,7 +2060,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         bool &opt = i == P_PB_GROUP ? pbGroup : i == P_PB_INFO ? pbInfo : pbMacros;
         if (opt != (n != 0)) {
           opt = n != 0;
-          for (int k = 0; k < 2; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
+          for (int k = 0; k < 3; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
           pbSaveConf();
           bump();
         }
@@ -1915,6 +2120,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_KB_SHIFT: return snprintf(buf, len, "%d", vpView == 3 ? kbShift + 1 : 0);
       case P_PBS_BAR_END: case P_PBT_BAR_END: case P_PBP_BAR_END:
         return snprintf(buf, len, "%.6f", cur().barEnd[i - P_PBS_BAR_END]);
+      case P_MOD_PRESET: case P_MOD_PRESET_MORE: return snprintf(buf, len, "0");
+      case P_MOD_BAR_SLOT: return snprintf(buf, len, "%d", slotPreset ? 1 : 0);
+      case P_MP_TARGET: return put(buf, len, catIdx() == 2 ? mpTarget() : "");   // (only while the presets are up)
+      case P_MP_INFO: return put(buf, len, catIdx() == 2 ? mpInfoLine(0) : "");
+      case P_MP_INFO_2: case P_MP_INFO_3: case P_MP_INFO_4:
+        return put(buf, len, catIdx() == 2 ? mpInfoLine(i - P_MP_INFO_2 + 1) : "");
+      case P_MP_KNOBS: return snprintf(buf, len, "%d", vpView == 5 && mpKnobs() ? 1 : 0);
       case P_OSC_PNAME_1: case P_OSC_PNAME_2: case P_OSC_PNAME_3: case P_OSC_PNAME_4: case P_OSC_PNAME_5:
       case P_OSC_PNAME_6: case P_OSC_PNAME_7: {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
@@ -2318,7 +2530,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void learnDone() {
     if (undoSteps.empty()) return;
     Step &s = undoSteps.back();
-    if (s.param != P_MOD_LEARN_CC) return;
+    if (s.param != P_MOD_LEARN_CC && s.param != P_MOD_LEARN_MORE) return;
     s.after = routes(), s.pa = pickState(), s.ma = midiMap();
   }
   // a CC came while LEARN was armed (after Surge's channelController saw it): learned, the control's CC entry is
@@ -2631,7 +2843,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PANIC: case P_MOD_LEARN: case P_MOD_CLEAR: case P_MOD_DONE: case P_MOD_CLEAR_ALL:
       case P_MOD_CLEAR_HERE: case P_MOD_CLEAR_EVERY: case P_MOD_ASK_CANCEL: case P_WAVE_TAP:
       case P_ML_UP: case P_ML_DOWN: case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
-      case P_MOD_CLEAR_CTL: case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN:
+      case P_MOD_CLEAR_CTL: case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN: case P_MOD_LEARN_MORE:
         return true;
       default:
         return startPageOf(i) >= 0;
@@ -2678,6 +2890,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_CLEAR_ALL: if (pickOn) clearAsk(); break;
       case P_MOD_CLEAR_CTL: clearScope(0); break;
       case P_MOD_LEARN_CC: learnArm(); break;
+      case P_MOD_LEARN_MORE: asking = false, learnArm(); break;
       case P_MOD_FORGET_CC: clearCC(); break;
       case P_MOD_CC_CHAN: stepChannel(); break;
       case P_MOD_CLEAR_HERE: clearScope(1); break;
@@ -2716,7 +2929,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_MOD_PICK: case P_MOD_CLEAR: case P_MOD_CLEAR_ALL: case P_MOD_CLEAR_HERE: case P_MOD_CLEAR_EVERY:
       case P_MOD_ASK_CANCEL: case P_MOD_DONE: case P_MOD_CLEAR_CTL:
-      case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN:
+      case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN: case P_MOD_LEARN_MORE:
       case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
         return true;
       default:
@@ -2827,7 +3040,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     restK[i] = k1, restDue[i] = true;            // changed() reports it at the next rest (a plate after its flash)
   }
   void tap(int i, int n) {
-    if (i != P_MOD_LEARN_CC) cancelLearn();   // anything else done in pick mode disarms LEARN
+    if (i != P_MOD_LEARN_CC && i != P_MOD_LEARN_MORE) cancelLearn();   // anything else done in pick mode disarms LEARN
     if (i == P_MOD_PICK) {
       if (pickOn) pickTarget(n);
     } else if (int t = listPageOf(i); t >= 0) {

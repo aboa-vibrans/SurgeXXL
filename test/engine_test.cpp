@@ -1584,6 +1584,109 @@ void testWavetableBrowser(void *s) {
   printf("ok   the wavetable browser: the OSC page's wheel and drag, the lists, loading, OSC 2, search, REVERT\n");
 }
 
+// modulator presets: PRESET on a control with no LFO routing (a new LFO, routed at the first load), the lists (SOURCE,
+// TYPE of the LFO's kind, the presets), a load, a Step Seq one, REVERT (the routing gone too), the shared LFO's
+// warning, a macro, the search, the bar's slot (browser.conf) and MORE's other button
+std::string lfoBox(void *s) {                    // THE LFO's lines, joined
+  std::string out;
+  for (const char *k : {"mp_info", "mp_info_2", "mp_info_3", "mp_info_4"})
+    if (!get(s, k).empty()) out += (out.empty() ? "" : " ") + get(s, k);
+  return out;
+}
+void testModPresets(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  const int cutoff = P_MM_F1_CUTOFF - P_MM_FIRST + 1, pitch = P_MM_OSC_PITCH - P_MM_FIRST + 1, lfo2 = 18;
+  const int macro1 = MOD_MACRO_FIRST + 1;
+  auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
+  auto shape = [&](int lfo) { seti(s, "lfo_sel", lfo); render(s, 128); return atoi(get(s, "lfo_shape").c_str()); };
+  std::string before = modCount(s);
+  ptap(s, "mod_start_2");
+  plate(cutoff);
+  tap(s, "mod_preset");
+  CHECK(get(s, "vp_view") == "5" && get(s, "mp_target") == "into LFO 1 (new)  >  Filter 1 Cutoff" &&
+        lfoBox(s) == "LFO 1 is free: the first preset routes it here at 25% depth." && get(s, "mp_knobs") == "1",
+        "PRESET with no LFO routing: view %s, %s | %s | knobs %s", get(s, "vp_view").c_str(), get(s, "mp_target").c_str(),
+        lfoBox(s).c_str(), get(s, "mp_knobs").c_str());
+  CHECK(row(s, 's', 1) == "All" && row(s, 's', 2) == "Factory" && get(s, "pbt_sel") != "0" &&
+        row(s, 't', atoi(get(s, "pbt_sel").c_str())) == "LFO" && atoi(get(s, "pb_pos").c_str()) == 9,
+        "the lists: %s, %s; TYPE %s; %s presets", row(s, 's', 1).c_str(), row(s, 's', 2).c_str(),
+        row(s, 't', atoi(get(s, "pbt_sel").c_str())).c_str(), get(s, "pb_pos").c_str());
+  int r = rowOf(s, 'p', "Noise");
+  CHECK(r > 0, "the LFO presets have Noise");
+  touchRow(s, 'p', r);
+  render(s, 44100 * 4 / 10);
+  CHECK(get(s, "vp_back") == "1" && get(s, "mp_target") == "into LFO 1  >  Filter 1 Cutoff" && modCount(s) != before &&
+        get(s, "pbp_sel") == std::to_string(r), "a preset loaded: back %s, %s, routings %s, lit %s",
+        get(s, "vp_back").c_str(), get(s, "mp_target").c_str(), modCount(s).c_str(), get(s, "pbp_sel").c_str());
+  CHECK(shape(0) == 4, "LFO 1 is Noise (%d)", shape(0));
+  // a Step Seq one
+  settle(s);
+  touchRow(s, 't', rowOf(s, 't', "Step Seq"));
+  int first = 1;                                 // (grouped by source: a title row first)
+  while (first < PB_ROWS && kind(s, first) == 1) ++first;
+  std::string info = get(s, ("pbp_info_" + std::to_string(first)).c_str());
+  CHECK(!row(s, 'p', first).empty() && (info == "Melodic" || info == "Rhythmic" || info == "Waveforms"),
+        "Step Seq's first preset: %s (%s)", row(s, 'p', first).c_str(), info.c_str());
+  settle(s);
+  touchRow(s, 'p', first);
+  render(s, 44100 * 4 / 10);
+  CHECK(shape(0) == 7, "LFO 1 is a step sequence (%d)", shape(0));
+  // REVERT: LFO 1 a sine again, its routing gone
+  tap(s, "vp_revert");
+  render(s, 4410);
+  CHECK(shape(0) == 0 && modCount(s) == before && get(s, "mp_target") == "into LFO 1 (new)  >  Filter 1 Cutoff",
+        "REVERT: shape %d, routings %s (%s), %s", shape(0), modCount(s).c_str(), before.c_str(), get(s, "mp_target").c_str());
+  // the search
+  tap(s, "pb_find_open");
+  type(s, "major");
+  CHECK(get(s, "kb_info").find("presets found") != std::string::npos, "search: %s", get(s, "kb_info").c_str());
+  seti(s, "kb_key", kbKey("DONE"));
+  CHECK(get(s, "vp_view") == "5", "search: DONE, back to the presets (%s)", get(s, "vp_view").c_str());
+  tap(s, "pb_find_clear");
+  tap(s, "vp_close");
+  CHECK(get(s, "vp_view") == "0" && get(s, "mod_mode") == "1" && get(s, "mod_bar").find("Filter 1 Cutoff") != std::string::npos,
+        "CLOSE after REVERT: pick mode, Cutoff still selected (%s, %s)", get(s, "mod_mode").c_str(),
+        get(s, "mod_bar").c_str());
+  // a shared LFO: LFO 2 to Pitch and Cutoff; PRESET on Cutoff's says Pitch changes too
+  mpc_engine_popup(s, "mod_pick_src_2", 1);
+  mpcSeti(s, "mod_pick_src_2", lfo2);
+  mpc_engine_popup(s, "mod_pick_src_2", 0);
+  reportedKeys(s, 2);
+  plate(pitch);
+  plate(cutoff);
+  tap(s, "mod_preset");
+  CHECK(get(s, "mp_target") == "into LFO 2  >  Filter 1 Cutoff" &&
+        lfoBox(s) == "LFO 2 also modulates Osc 1 Pitch: they change too." && get(s, "mp_info") == "LFO 2 also modulates",
+        "PRESET on a shared LFO: %s | %s", get(s, "mp_target").c_str(), lfoBox(s).c_str());
+  tap(s, "vp_close");
+  // a macro: no LFO
+  ptap(s, "mod_start_7");
+  plate(macro1);
+  tap(s, "mod_preset");
+  CHECK(get(s, "vp_view") == "0" && get(s, "mod_bar") == "A macro has no LFO", "PRESET on a macro: %s",
+        get(s, "mod_bar").c_str());
+  // the bar's slot: PRESET; MORE's other button is LEARN (and PRESET the other way round)
+  set(s, "mod_bar_slot", "1");
+  CHECK(get(s, "mod_bar_slot") == "1", "the slot: PRESET");
+  ptap(s, "mod_start_2");
+  plate(cutoff);
+  ptap(s, "mod_clear_all");
+  ptap(s, "mod_learn_more");
+  CHECK(get(s, "mod_ask") == "0" && get(s, "mod_bar").find("Move a MIDI control") == 0, "MORE's LEARN: ask %s, %s",
+        get(s, "mod_ask").c_str(), get(s, "mod_bar").c_str());
+  set(s, "mod_bar_slot", "0");
+  ptap(s, "mod_clear_all");
+  tap(s, "mod_preset_more");
+  CHECK(get(s, "vp_view") == "5" && get(s, "mod_ask") == "0", "MORE's PRESET: view %s", get(s, "vp_view").c_str());
+  tap(s, "vp_close");
+  ptap(s, "mod_done");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   modulator presets: a new LFO routed at the first load, the lists, Noise, a step sequence, REVERT, a shared "
+         "LFO's warning, a macro, the search, the bar's slot and MORE\n");
+}
+
 int waveRun(void *s, int blocks, int *maxPerBlock, bool *order) {
   int total = 0;
   char key[64];
@@ -1887,6 +1990,7 @@ int main(int argc, char **argv) {
   testModList(s);
   testPopover(s);
   testWavetableBrowser(s);
+  testModPresets(s, init);
   testFilmstripPurge();
   testState(s, data.c_str());
   testAudioIn(s);

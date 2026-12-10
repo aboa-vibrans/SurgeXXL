@@ -20,9 +20,10 @@ around the plugin (the track and plugin bar above, the page tabs below) come fro
   tables  docs/img/wavetables.png: the OSC page's wavetable browser (BROWSE WAVETABLES): opened on a Wavetable
           oscillator's table, then a third-party author's folder and a table picked and Morph turned (half size)
   anim    docs/img/waveform.gif: the OSC page while its controls turn, the live waveform redrawn as on the device
-  mod     docs/img/mod-pick.gif, mod-edit.gif and mod-learn.gif: the MOD corner used step by step (a tap marker where the finger goes,
+  mod     docs/img/mod-pick.gif, mod-edit.gif, mod-learn.gif and mod-preset.gif: the MOD corner used step by step (a tap marker where the finger goes,
           the step under the page): routing LFO 1 from the OSC page; editing and clearing routings on FILTER
-          (mod-learn: LEARN with a MIDI controller's knob, shown as the wheel's mark; its CC mark; MORE's MIDI CC rows)
+          (mod-learn: LEARN with a MIDI controller's knob, shown as the wheel's mark; its CC mark; MORE's MIDI CC rows;
+          mod-preset: PRESET, a modulator preset loaded into a new LFO routed to Cutoff)
   check   the OSC page rendered in the capture's state against the capture itself: the share of identical pixels, and
           a picture of the differences (build/screenshots/check_diff.png)
 
@@ -578,6 +579,44 @@ def learn_story():
     ]
 
 
+def preset_story():
+    t, page = 2, "FILTER"
+    before = ["pick f1_type LP 24 dB", "pick f2_type HP 12 dB", "set f1_cutoff 0.45", "set f1_res 0.35"]
+    tap = lambda k: ["tap " + k]
+    types = ["All"] + sorted(set(os.path.dirname(os.path.relpath(p_, PRESETS)).split(os.sep)[0]
+                                 for p_ in preset_files()), key=str.lower)
+    mseg = types.index("MSEG") + 1
+    return page, "mod-preset.gif", before, [
+        ("The FILTER page. An LFO for Cutoff, from Surge's modulator presets: PRESET", [("hold", 1.6)]),
+        ("1  Tap the triangle, then Cutoff: no modulation yet", [("tap", "tri", press(gen_params.mod_start_key(t))),
+                                                                 ("hold", 0.8), ("tap", "f1_cutoff",
+                                                                                 tap_plate("f1_cutoff")),
+                                                                 ("hold", 1.4)]),
+        ("2  PRESET: the presets for the first free LFO, LFO 1 (the LFO presets: it is a sine now)",
+         [("tap", "mod_preset", tap("mod_preset")), ("hold", 2.6)]),
+        ("3  TYPE MSEG, then a preset: it loads into LFO 1, routed to Cutoff",
+         [("tap", ("row", "t", mseg), tap("pbt_tap_%d" % mseg)), ("hold", 1.2),
+          ("tap", ("row", "p", 3), tap("pbp_tap_3")), ("hold", 2.4)]),
+        ("4  Another one: the knobs under the lists are LFO 1's",
+         [("tap", ("row", "p", 6), tap("pbp_tap_6")), ("hold", 2.2)]),
+        ("5  CLOSE: the routing is selected, DEPTH sets how much", [("tap", "vp_close", tap("vp_close")),
+                                                                     ("hold", 2.4)]),
+        ("6  MORE: its last row has the button the bar hasn't; ON BAR swaps them",
+         [("tap", "mod_clear_all", press("mod_clear_all")), ("hold", 1.4),
+          ("tap", ("opt", "mod_bar_slot", 1), [sel("mod_bar_slot", 1), "run 4"]), ("hold", 1.8),
+          ("tap", "mod_ask_cancel", press("mod_ask_cancel")), ("hold", 1.6)]),
+        ("7  DONE. (REVERT in the browser takes the LFO and its routing back.)",
+         [("tap", "mod_done", press("mod_done") + [sel("mod_bar_slot", 0)]), ("hold", 1.6)]),
+    ]
+
+
+PRESETS = os.path.join(ROOT, "third_party", "surge", "resources", "data", "modulator_presets")
+
+
+def preset_files():
+    return [os.path.join(d, f) for d, _, fs in os.walk(PRESETS) for f in fs if f.endswith(".modpreset")]
+
+
 def where_xy(t, where):
     """the page px a finger goes to"""
     if isinstance(where, tuple) and where[0] == "row":       # ("row", list, n): a row of the pop-over's browser
@@ -690,7 +729,7 @@ def wheel_mark(img, n):
 
 
 def do_mod(skin, out, keep=False):
-    for story in (osc_story(), filter_story(), learn_story()):
+    for story in (osc_story(), filter_story(), learn_story(), preset_story()):
         do_story(skin, out, story, keep)
 
 

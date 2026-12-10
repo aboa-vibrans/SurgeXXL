@@ -411,7 +411,8 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 PB_ROWS = 7
 PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
-VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables"]   # Tables: the wavetable browser (WB_ below), the OSC page's
+VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods"]   # Tables: the wavetable browser (WB_ below), the OSC
+# page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
       eng_opts("vp_page", "Voice Patch Sub-page", VP_VIEWS[1:3]),
       eng_opts("vp_view", "Voice Patch View", VP_VIEWS),
@@ -540,6 +541,25 @@ P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"
 P += [eng_opts("mod_clr", "Mod Pick Clear Shown", ["Off", "On"]), pick_trigger("mod_cc_chan", "Mod Pick CC Channel"),
       readout("mod_n_chan", "Mod Pick CC Channel Text")]
 MOD_MARK_KEYS = ["mm_" + k for k in PICK_TARGETS]
+# Modulator presets (TODO.md, in-page modulation step 3, 2026-12-10; src/engine.cpp, Modulator presets): Surge's
+# .modpreset files (data/modulator_presets: Envelope, Formula, LFO, MSEG, Step Seq; the user's Modulator Presets), each
+# a whole LFO. PRESET (mod_preset, on the bar while a control is selected) shows the pop-over's view Mods: the patch
+# browser's lists on the same parameters (SOURCE, TYPE, PRESETS), a preset selected loads into the selected routing's
+# LFO once the selection rests (or, when the selected entry is no LFO's routing, into the first LFO with no routings,
+# routed to the control at the first load), REVERT puts the sound back. mp_target: the header's "into LFO 2 > Cutoff";
+# mp_info: what else the LFO modulates (the preset changes those too), the first of its lines; mp_knobs: the LFO is one the ENV / LFO page
+# shows (LFO 1-3, S-LFO 1-3): its knobs under the lists. The bar's slot (mod_bar_slot, browser.conf bar_button): LEARN or
+# PRESET; MORE's last row has the other (mod_learn_more, mod_preset_more) and the switch.
+P += [trigger("mod_preset", "Mod Pick Preset"), eng_opts("mod_bar_slot", "Mod Pick Bar Button", ["Learn", "Preset"]),
+      pick_trigger("mod_learn_more", "Mod Pick MIDI Learn More"), trigger("mod_preset_more", "Mod Pick Preset More"),
+      readout("mp_target", "Mod Preset Target"), readout("mp_info", "Mod Preset Info"),
+      eng_opts("mp_knobs", "Mod Preset Knobs", ["Off", "On"])]
+# (2026-12-10, after the first rendering: the line under the lists didn't fit: what else the LFO modulates is a box in
+# SOURCE's rows 4-7, which the presets never fill (All, Factory, User): mp_info and mp_info_2..4, its lines)
+P += [readout("mp_info_%d" % n, "Mod Preset Info %d" % n) for n in (2, 3, 4)]
+MP_INFO_LINES = 4
+MP_KNOBS = [("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lfo_amp", "Amplitude"), ("lfo_deform", "Deform"),
+            ("lfo_attack", "Attack"), ("lfo_decay", "Decay"), ("lfo_sustain", "Sustain"), ("lfo_release", "Release")]
 # a drag on the OSC page's name or folder: a step for every WT_DRAG_PX px of finger (its pad's knob WT_DRAG_STEPS
 # steps tall: the whole of wt_nav's range)
 WT_DRAG_STEPS, WT_DRAG_PX = 20, 40
@@ -591,6 +611,8 @@ def main():
         f.write("#define MOD_TARGET_PAGES {%s}\n" % ", ".join(str(t) for t in MOD_TARGET_PAGE))
         f.write("#define MOD_SOURCE_COUNT %d\n#define P_MSRC_FIRST P_MSRC_1\n" % len(MOD_PICK_NAMES))
         f.write("// the MOD list's rows on the page\n#define ML_ROWS %d\n" % ML_ROWS)
+        f.write("// the modulator presets' box (THE LFO): its lines mp_info, mp_info_2..\n#define MP_INFO_LINES %d\n" %
+                MP_INFO_LINES)
         f.write("// pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options\n")
         f.write("#define UNDO_REST %gf\n#define UNDO_REST2 %gf\n" % (UNDO_REST, UNDO_REST2))
         f.write("// the pop-over's browser: rows per list (with the macro knobs shown, without)\n#define PB_ROWS %d\n"

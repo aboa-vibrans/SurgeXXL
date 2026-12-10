@@ -138,6 +138,8 @@ buttons) then steps one table or one folder; a drag on it steps a table every 40
 
 ![Learning a MIDI controller's knob for Cutoff, step by step](docs/img/mod-learn.gif)
 
+![Loading a modulator preset into a new LFO for Cutoff, step by step](docs/img/mod-preset.gif)
+
 *Rendered by `tools/screenshots.py` from the plugin, not filmed: the white circle is where the finger goes.*
 
 On every page with something to modulate (all but STEP SEQ and MOD), the orange triangle in the top right corner starts
@@ -165,6 +167,16 @@ On the bar:
   and waits for another. A CC is not a modulation: it sets the control itself, absolutely, and MPC sees the change
   (and records it as automation while recording); a routing adds to the control's value, and MPC never sees it. To
   modulate with a CC, learn it for a macro and route the macro (SOURCE: Macro 1-8).
+- **PRESET** (in LEARN's place if you choose so, see MORE; otherwise in MORE) loads one of Surge's modulator presets
+  into an LFO for the selected control: 100 factory ones, Envelope, Formula, LFO, MSEG and Step Seq, and your own from
+  the `Modulator Presets` folder. With an LFO's routing selected, they load into that LFO; otherwise into the first
+  LFO with no routings at all (LFO 1-3 first, then S-LFO 1-3), routed to the control at 25 % with the first preset.
+  The browser is the patch browser's (the lists, the touch, the wheel, the search), its TYPE opening on the LFO's own
+  kind. A preset selected loads a moment later; **REVERT** puts the sound back as it was, a routing PRESET made too.
+  The box under SOURCE says what the preset will change: when the LFO also modulates other controls, they change
+  too. Under the lists, the LFO's Rate, Phase, Amplitude, Deform and envelope (for LFO 1-3 and S-LFO 1-3, the ones the
+  ENV / LFO page shows; it selects that LFO). Some presets use an MSEG or a formula, which SurgeXXL has no editor for
+  yet: they load and play all the same.
 - **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the routing stays, silent), and
   **CLEAR** removes it. With a learned CC selected, CLEAR forgets the CC and DEPTH is dimmed; with nothing selected,
   both are.
@@ -172,7 +184,9 @@ On the bar:
   of the selected control's), **PAGE** (all on this page; only the picked source's, if one is picked), **SOURCE** (the
   picked source's, or the selected routing's, on every page), or **CANCEL**. Under **MIDI CC**, the selected
   control's CC and channel ("CC 21, Ch 1 > Filter 1 Cutoff"): **CLEAR** forgets it, and **CHANNEL** steps the
-  channel it answers: Omni (any), 1, 2 ... 16, Omni again. CONTROL, PAGE and SOURCE leave learned CCs alone.
+  channel it answers: Omni (any), 1, 2 ... 16, Omni again. CONTROL, PAGE and SOURCE leave learned CCs alone. The
+  last row has the one of LEARN and PRESET the bar doesn't, and **ON BAR** chooses which the bar has (kept in
+  `browser.conf`, the same for every instance).
 - **DONE** ends pick mode. Until then pick mode stays on when you change the oscillator or go to another page.
 
 LEARN, CLEAR and CHANNEL are UNDO steps, like every tap in pick mode. Learned CCs are saved with the MPC project (not
@@ -325,7 +339,8 @@ Releases: mpc-vst-plugins' `tools/release.py` (docs/RELEASING.md there), license
   wavetables (picture numbers, a user wavetable added and rescanned); SAVE; the state restored on a second instance;
   LEARN; pick mode; the MOD list (NEW, rows by target, depth and source in place, CLEAR, CLEAR ALL, UNDO, paging); the
   pop-over's patch browser; the wavetable browser (the OSC page's wheel and drag on the name and folder, the lists,
-  loading into OSC 1 and a Classic OSC 2, the search, REVERT). On
+  loading into OSC 1 and a Classic OSC 2, the search, REVERT); the modulator presets (PRESET into a new LFO routed at
+  the first load, the lists, a step sequence, REVERT, a shared LFO's warning, the bar's slot). On
   x86 and as the Force build under `qemu-arm`.
 - mpc-vst-plugins' `tools/host_test.c` on the whole plugin (wrapper and engine): names, set/get, option stepping by
   wheel and Q-Link, the long lists' stepping, popups, note to audio, MPC's STOP quirk, the chunk, CC Q-Links, two threads.

@@ -867,7 +867,17 @@
 #define P_MOD_CLR 864
 #define P_MOD_CC_CHAN 865
 #define P_MOD_N_CHAN 866
-#define P_COUNT 867
+#define P_MOD_PRESET 867
+#define P_MOD_BAR_SLOT 868
+#define P_MOD_LEARN_MORE 869
+#define P_MOD_PRESET_MORE 870
+#define P_MP_TARGET 871
+#define P_MP_INFO 872
+#define P_MP_KNOBS 873
+#define P_MP_INFO_2 874
+#define P_MP_INFO_3 875
+#define P_MP_INFO_4 876
+#define P_COUNT 877
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 81
@@ -881,6 +891,8 @@
 #define P_MSRC_FIRST P_MSRC_1
 // the MOD list's rows on the page
 #define ML_ROWS 7
+// the modulator presets' box (THE LFO): its lines mp_info, mp_info_2..
+#define MP_INFO_LINES 4
 // pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options
 #define UNDO_REST 0.25f
 #define UNDO_REST2 0.4f

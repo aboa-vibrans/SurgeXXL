@@ -7120,7 +7120,8 @@
     "Browse",
     "Voice",
     "Keys",
-    "Tables"
+    "Tables",
+    "Mods"
    ],
    "default": 0
   },
@@ -9386,6 +9387,96 @@
   {
    "key": "mod_n_chan",
    "name": "Mod Pick CC Channel Text",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mod_preset",
+   "name": "Mod Pick Preset",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_bar_slot",
+   "name": "Mod Pick Bar Button",
+   "options": [
+    "Learn",
+    "Preset"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_learn_more",
+   "name": "Mod Pick MIDI Learn More",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mod_preset_more",
+   "name": "Mod Pick Preset More",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mp_target",
+   "name": "Mod Preset Target",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mp_info",
+   "name": "Mod Preset Info",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mp_knobs",
+   "name": "Mod Preset Knobs",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mp_info_2",
+   "name": "Mod Preset Info 2",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mp_info_3",
+   "name": "Mod Preset Info 3",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "mp_info_4",
+   "name": "Mod Preset Info 4",
    "min": 0.0,
    "max": 1.0,
    "default": 0.0,

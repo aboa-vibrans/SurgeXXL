@@ -918,6 +918,15 @@ def mod_parts(sk, t, cs, page_bar):
         dk = "sx_%d_modbar_%d" % (t, r)
         picture_def(sk, dk, sk.save(down(crop(bar_img, (x, y, w, h)), w, h), dk + ".png"), w, h, touch=True)
         bar.append(placed_comp(dk, "Pick mode bar %d" % (r + 1), x, y, w, h, handles=[mode]))
+    # the slot's other dimmed faces (PRESET over LEARN's), each while its setting is chosen
+    for (sx, sy, sw, sh), label, key, o in bc.get("slot_dims", []):
+        img = bar_img.copy()
+        draw_mod_dims(img, {"dims": [("button", sx, sy, sw, sh, label)]})
+        dk = "sx_%d_modslot_%s" % (t, label.lower())
+        picture_def(sk, dk, sk.save(down(crop(img, (sx, sy, sw, sh)), sw, sh), dk + ".png"), sw, sh, touch=True)
+        bar.append(placed_comp(dk, "Pick mode bar %s" % label, sx, sy, sw, sh,
+                               handles=[mode, "IndexedEnabling/%d/%d/Parameter %d" % (
+                                   o, len(panel.P[key]["options"]), sk.index[key])]))
     ax, ay, aw, ah = bc["ask"]
     dk = "sx_%d_modask" % t
     ask_img = page_bar.copy()                         # MORE's panel: dropped down from the bar, outlined as it is
@@ -1092,7 +1101,7 @@ def vp_pictures(sk):
         return sk.vp
     sk.vp = {}
     page0 = PAGE[0]
-    for view in ("browse", "rows", "voice", "keys", "tables"):
+    for view in ("browse", "rows", "voice", "keys", "tables", "mods", "modsbare"):
         PAGE[0] = "pop-over " + view
         img = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -1245,6 +1254,10 @@ def list_parts(sk, view):
         # OPTIONS' macro knobs: on, VP_ROWS rows; off, VP_ROWS_MAX (the rows past VP_ROWS, the longer bars and frames)
         macros = {True: shown("pb_macros", 1, 2)[:1], False: shown("pb_macros", 0, 2)[:1]}
         variants = ((True, panel.VP_ROWS), (False, panel.VP_ROWS_MAX))
+    elif view == "mods":                          # the modulator presets: BROWSE's columns, with the strip under them
+        cols, head_w, find, rows, pfx = panel.VP_COLS, panel.VP_HEAD_W, panel.VP_FIND, panel.VP_ROWS, "sx_mp"
+        macros = {True: []}
+        variants = ((True, panel.VP_ROWS),)
     else:
         cols, head_w, find, rows, pfx = panel.WB_COLS, panel.WB_HEAD_W, panel.WB_FIND, panel.WB_ROWS, "sx_wb"
         macros = {True: []}                       # (its knobs are always there)
@@ -1339,6 +1352,13 @@ def vp_pads(sk):
     return sk.vp_parts
 
 
+def mp_pads(sk):
+    """(under, over): the modulator presets' lists' components (list_parts), on every page with pick mode's bar"""
+    if not getattr(sk, "mp_parts", None):
+        sk.mp_parts = list_parts(sk, "mods")
+    return sk.mp_parts
+
+
 def wb_pads(sk):
     """(under, over): the wavetable browser's lists' components (list_parts), the OSC page's"""
     if not getattr(sk, "wb_parts", None):
@@ -1425,7 +1445,7 @@ def build_page(sk, t):
     def pfx(c):
         """a definition's and image's name: the page's own, or the pop-over's (the same on every page, made once; the
         wavetable browser's own, as its copies of BROWSE's and the page's controls have other sizes)"""
-        return ("sx_wb" if c.get("view") == "tables" else "sx_vp") if c.get("vp") else "sx_%d" % t
+        return {"tables": "sx_wb", "mods": "sx_mp"}.get(c.get("view"), "sx_vp") if c.get("vp") else "sx_%d" % t
     wheel = sk.wheel          # the definitions that take the data wheel (FOCUS_RING): the film controls, option fields
     pics = []          # Image components added to every sub-page: (image, x, y, w, h, handles)
     pics_after = []    # components added to every sub-page as they are (the live waveform's columns)
@@ -1709,19 +1729,28 @@ def build_page(sk, t):
     if any(c.get("view") == "tables" for c in cs):     # the wavetable browser (the OSC page's)
         wb_under, wb_over = wb_pads(sk)
         vp_under, vp_over = vp_under + wb_under, vp_over + wb_over
+    has_mp = any(c.get("view") == "mods" for c in cs)
+    if has_mp:                                         # the modulator presets (every page with pick mode's bar)
+        mp_under, mp_over = mp_pads(sk)
+        vp_under, vp_over = vp_under + mp_under, vp_over + mp_over
     lrects = mod_list_rects() if grids else None
     # the pop-over's pictures, over the page and pick mode's bar, under its controls; they take every other touch
     nviews = len(gen_params.VP_VIEWS)
     # (BROWSE's two: with the macro strip, or every row's band: OPTIONS' macro knobs, pb_macros)
     pbm = sk.index["pb_macros"]
+    # (the modulator presets' two: with the knobs' names, or without: mp_knobs)
+    mpk = sk.index["mp_knobs"]
+    view_of = {"rows": "Browse", "modsbare": "Mods"}
     vp_comps = [placed_comp("sx_vp_%s" % v, "Pop-over %s" % v, 0, 0, panel.W, panel.H,
                             handles=["IndexedEnabling/%d/%d/Parameter %d" % (
-                                gen_params.VP_VIEWS.index("Browse" if v == "rows" else v.title()), nviews,
+                                gen_params.VP_VIEWS.index(view_of.get(v, v.title())), nviews,
                                 sk.index["vp_view"])] +
                             (["IndexedEnabling/%d/2/Parameter %d" % (v == "browse", pbm)] if v in ("browse", "rows")
+                             else []) +
+                            (["IndexedEnabling/%d/2/Parameter %d" % (v == "mods", mpk)] if v in ("mods", "modsbare")
                              else []))
                 for v in ("browse", "rows", "voice", "keys") + (("tables",) if any(c.get("view") == "tables" for c in cs)
-                                                                else ())]
+                                                                else ()) + (("mods", "modsbare") if has_mp else ())]
 
     def placement(key, child, occ):
         """the placement of key this child of the framework's is: a key on the page and in the pop-over has a child (a

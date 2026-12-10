@@ -118,8 +118,8 @@ def popup(tab, key, x, y, w, h, **kw):
 # bar), LEARN, DEPTH, CLEAR and MORE, and away from them DONE. LEARN is shown while a control is selected (mod_tgt),
 # DEPTH and CLEAR while a routing is (mod_sel), MORE while there is a routing or a control selected (mod_has);
 # otherwise the bar's picture has them dimmed (the modbar's dims). MORE's panel (mod_ask) drops down from the bar's
-# right end (the modbar's ask): CONTROL, PAGE and SOURCE, each with its count; FORGET and VIA MACRO (MIDI CC), each
-# with what it would do; CANCEL. mod_corner() builds the same corner and bar on
+# right end (the modbar's ask): CONTROL, PAGE and SOURCE, each with its count; CLEAR and CHANNEL (MIDI CC), each
+# with what it would do; the one of LEARN and PRESET the bar hasn't, ON BAR (mod_bar_slot: which it has), CANCEL. mod_corner() builds the same corner and bar on
 # every such page (after the page's own controls: main() checks that the bar and the triangle cover no modulation
 # target, which pick mode must be able to tap). The bar may cover other controls while pick mode is on (ENV / LFO's
 # LFO buttons, FX's slot buttons, MIXER's fader names, FILTER's config): it starts right of the pop-over's triangle
@@ -148,7 +148,7 @@ def mod_corner(tab):
     done = (x + w - 94, by, 86, bh)
     # MORE's panel, dropped down from the bar's right end: a heading, a row per scope (its button, what it would
     # remove); a heading, the MIDI CC rows (CLEAR the control's CC, CHANNEL it answers: the button, its text); CANCEL
-    aw, rh, rg, hh = 500, 56, 8, 34
+    aw, rh, rg, hh = 560, 56, 8, 34
     ax, ay = x + w - aw, y + h - 2
     rows = [ay + 10 + hh + r * (rh + rg) for r in range(3)]
     head2 = rows[-1] + rh + rg
@@ -157,14 +157,19 @@ def mod_corner(tab):
     grey = (0xcf, 0xcf, 0xcf)
     add(tab, "modbar", "mod_mode", x=x, y=y, w=w, h=h, ask=(ax, ay, aw, ah),
         ask_texts=[(ax + 14, ay + 8, aw - 28, "CLEAR THE ROUTINGS OF", 22, grey, "left"),
-                   (ax + 14, head2 + 4, aw - 28, "MIDI CC", 22, grey, "left")],
+                   (ax + 14, head2 + 4, aw - 28, "MIDI CC", 22, grey, "left"),
+                   (ax + 166, rows[5] + 8, 52, "ON", 18, grey, "center"),
+                   (ax + 166, rows[5] + 28, 52, "BAR", 18, grey, "center")],
         texts=[(x + 590, knob_cy - 13, 56, "DEPTH", 20, grey, "right")],
         faces=[source + ("SOURCE",)],
         dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + learn + ("LEARN",), ("button",) + clear + ("CLEAR",),
-              ("button",) + more + ("MORE",)])
+              ("button",) + more + ("MORE",)],
+        slot_dims=[(learn, "PRESET", "mod_bar_slot", 1)])    # (the slot's dimmed face when it is PRESET: over LEARN's)
     readout(tab, "mod_bar", x + 12, y + 4, 340, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
     popup(tab, gen_params.mod_list_key(tab), *source, face="SOURCE", when="mod_mode:On")
-    button(tab, "mod_learn_cc", *learn, "LEARN", style="dark", fs=24).update(when="mod_tgt:On")
+    # the slot: LEARN or PRESET (mod_bar_slot); MORE's last row has the other one and the switch
+    button(tab, "mod_learn_cc", *learn, "LEARN", style="dark", fs=24).update(when="mod_tgt:On", also="mod_bar_slot:Learn")
+    button(tab, "mod_preset", *learn, "PRESET", style="dark", fs=24).update(when="mod_tgt:On", also="mod_bar_slot:Preset")
     knob(tab, "mod_depth", knob_cx, knob_cy, knob_s, "", value=True, value_side="right", vw=98, value_size=34,
          when="mod_sel:On")
     button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_clr:On")   # (a routing or the CC)
@@ -177,6 +182,12 @@ def mod_corner(tab):
                                                ("mod_cc_chan", "CHANNEL", "dark", "mod_n_chan"))):
         button(tab, key, ax + 10, rows[r], 150, rh, text, style=style, fs=24).update(when="mod_ask:On")
         readout(tab, n, ax + 168, rows[r], aw - 176, rh, size=34, colour="ffffff").update(when="mod_ask:On")
+    button(tab, "mod_preset_more", ax + 10, rows[5], 150, rh, "PRESET", style="dark", fs=24).update(
+        when="mod_ask:On", also="mod_bar_slot:Learn")
+    button(tab, "mod_learn_more", ax + 10, rows[5], 150, rh, "LEARN", style="dark", fs=24).update(
+        when="mod_ask:On", also="mod_bar_slot:Preset")
+    seg(tab, "mod_bar_slot", [(ax + 222, rows[5], 96, rh), (ax + 322, rows[5], 96, rh)], ["LEARN", "PRESET"],
+        fs=20).update(when="mod_ask:On", seg_when=True)
     button(tab, "mod_ask_cancel", ax + aw - 140, rows[5], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
 
 
@@ -516,9 +527,9 @@ VP_OPTS = (628, 62, 640, 236)                 # the OPTIONS panel
 VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch"),
                 ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
-VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": []}
+VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": []}
 VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", "tables": "vp_view:Tables",
-                None: "vp_shown:On"}
+                "mods": "vp_view:Mods", None: "vp_shown:On"}
 
 
 def vp_rows(x, n=VP_ROWS_MAX, cols=None):
@@ -724,6 +735,73 @@ VP_ART["tables"] += [("text", 12 + 7 * 157 + 4, VP_MACRO_Y + 11, 149, "Pitch", 2
                      ("text", WB_LCD[0] + 10, WB_WAVE[1] + gen_params.WAVE_LEVELS + 24, WB_LCD[2] - 20,
                       "Q-Links: the knobs below", 22, (0x8a, 0x8a, 0x8a), "center")]
 
+# ---------------------------------------------------------------------------------------------------------- LFO PRESETS
+# The modulator presets (src/engine.cpp, Modulator presets): the pop-over's view Mods, from pick mode's PRESET on any
+# page with the bar. Its header: LFO PRESETS, the LFO and the control they load into (mp_target), REVERT where the patch
+# pop-over has it, CLOSE. BROWSE's lists in BROWSE's columns on the same parameters (the engine fills them with the
+# presets): SOURCE, TYPE, PRESETS (the search, the count), VP_ROWS rows each. SOURCE has at most three (All, Factory,
+# User): under them a box, THE LFO, says what else it modulates (mp_info, mp_info_2..: a line each, the engine wraps
+# them). Under the lists where BROWSE has the macros: the LFO's knobs (the ENV / LFO page's: shown with their names
+# only while mp_knobs is On, the picture "mods"; "modsbare" without the names).
+MP_HEADER = (70, 30, "LFO PRESETS")
+MP_TARGET = (300, 4, 560, VP_HEAD - 8)
+MP_SRC_ROWS = 3                       # SOURCE's rows the presets can fill; the box under them
+MP_BOX = (12, VP_ROW_Y + MP_SRC_ROWS * VP_ROW_P + 4, VP_COLS["s"][1] - VP_BAR_W - 4,
+          VP_MACRO_Y - 8 - (VP_ROW_Y + MP_SRC_ROWS * VP_ROW_P + 4))
+MP_LINE_Y, MP_LINE_P = MP_BOX[1] + 34, 40
+MP_KNOB_Y = VP_MACRO_Y + 74           # the knobs' centre (as BROWSE's macros): their names over them
+
+
+def mp_view(tab):
+    """the modulator presets on page tab"""
+    def vp(c):
+        c.update(vp=True, view="mods", when=VP_VIEW_WHEN["mods"])
+        return c
+
+    vp(readout(tab, "mp_target", *MP_TARGET, size=32, colour="ffffff"))
+    vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
+    ty, th = VP_TITLE
+    for x, (cx0, cw, title) in VP_COLS.items():
+        vp(button(tab, "pb%s_up" % x, cx0 + cw - 132, ty, 64, th, "UP", fs=22))
+        vp(button(tab, "pb%s_dn" % x, cx0 + cw - 64, ty, 64, th, "DOWN", fs=22))
+        for r, (rx, ry, rw, rh) in enumerate(vp_rows(x, VP_ROWS)):
+            if x == "p":
+                vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - VP_INFO_W, rh, size=36, colour="ffffff"))
+                vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - VP_INFO_W, ry, VP_INFO_W, rh, size=26,
+                           colour="9a9a9a", align="right"))
+                vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"))
+            else:
+                vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=34, colour="e8e8e8"))
+    fx, fy, fw, fh = VP_FIND
+    vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"))
+    vp(button(tab, "pb_find_open", fx, fy, fw, fh, "", style="clear"))
+    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 44, fh, "X", fs=24)).update(when="pb_find_state:Text",
+                                                                                also="vp_view:Mods")
+    vp(readout(tab, "pb_pos", fx + fw + 50, ty, 1132 - (fx + fw + 50) - 4, th, size=30, colour="cfcfcf", align="right"))
+    bx, by, bw, bh = MP_BOX
+    for n in range(gen_params.MP_INFO_LINES):
+        vp(readout(tab, "mp_info" if n == 0 else "mp_info_%d" % (n + 1), bx + 12, MP_LINE_Y + n * MP_LINE_P, bw - 24,
+                   MP_LINE_P - 2, size=34, colour="ffc23d"))
+    for i, (key, _) in enumerate(gen_params.MP_KNOBS):
+        x0 = 12 + i * 157
+        vp(knob(tab, key, x0 + 40, MP_KNOB_Y, 60, "", value=True, value_side="right", vw=86, value_size=32,
+                nofocus=True)).update(also="mp_knobs:On")
+
+
+for _t in gen_params.MOD_PAGES:
+    mp_view(_t)
+VP_ART["mods"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("field",) + VP_FIND,
+                   ("text", MP_HEADER[0], 14, 220, MP_HEADER[2], MP_HEADER[1], (0xff, 0xff, 0xff), "left")]
+for _x, (_cx, _cw, _title) in VP_COLS.items():
+    VP_ART["mods"].append(("text", _cx + 4, 72, 200, "PRESETS" if _x == "p" else _title, 24, (0xcf, 0xcf, 0xcf),
+                           "left"))
+VP_ART["mods"] += [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x, MP_SRC_ROWS if _x == "s" else VP_ROWS)]
+VP_ART["mods"] += [("lcd",) + MP_BOX, ("text", MP_BOX[0] + 12, MP_BOX[1] + 8, MP_BOX[2] - 24, "THE LFO", 22,
+                                       (0xcf, 0xcf, 0xcf), "left")]
+VP_ART["modsbare"] = list(VP_ART["mods"])
+VP_ART["mods"] += [("text", 12 + i * 157 + 4, VP_MACRO_Y + 11, 149, _n, 26, (0xff, 0xff, 0xff), "center")
+                   for i, (_k, _n) in enumerate(gen_params.MP_KNOBS)]
+
 # ---------------------------------------------------------------------------------------------------------- Q-Links
 # The first order of each page's knobs (16 per Q-Link page, two banks of 8); qlinks.json (the Q-Link Map) replaces it. "-": empty knob.
 DEFAULT_QLINKS = {
@@ -862,8 +940,8 @@ def layout_lines():
                 y1 = max(r[1] + r[3] for r in c["rects"])
                 L.append('enum_h cx=%d cy=%d w=%d h=%d label="" key=%s' % ((x0 + x1) // 2, (y0 + y1) // 2 + Y0,
                                                                          x1 - x0, y1 - y0, c["key"]))
-                if c.get("vp"):          # (the pop-over's: hidden with it; MOD's row selection never had its when=)
-                    L[-1] += " when=%s" % c["when"]
+                if c.get("vp") or c.get("seg_when"):   # (the pop-over's: hidden with it; MOD's row selection never had
+                    L[-1] += " when=%s" % c["when"]       # its when=; MORE's bar switch is hidden with MORE: seg_when)
                 continue
             x, y, w, h = touch_box(c)
             cx, cy = x + w // 2, y + h // 2 + Y0

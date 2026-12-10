@@ -1,6 +1,19 @@
 # Changelog
 
 ## Unreleased
+- **Modulator presets: PRESET.** Pick mode loads Surge's modulator presets (`data/modulator_presets`: Envelope,
+  Formula, LFO, MSEG, Step Seq, 100 in all, and the user's `Modulator Presets`) into an LFO for the selected control
+  (`mod_preset`): into the selected routing's LFO, or, when the selected entry is not an LFO's routing, into the first
+  LFO with no routings (LFO 1-3, S-LFO 1-3, LFO 4-6, S-LFO 4-6), routed to the control at 25 % at the first load. The
+  browser is the pop-over's new view **Mods** (`vp_view`): the patch browser's lists, pads, wheel, drag, search and
+  REVERT on a third catalog (Surge's `ModulatorPreset`: SOURCE Factory / User, TYPE the top folder, the folder under it
+  in each row's info), TYPE opening on the LFO's kind. A preset loads once the selection rests; REVERT takes back the
+  sound and the routing PRESET made. The header says where it loads (`mp_target`: "into LFO 1 (new) > Filter 1
+  Cutoff"); a box under SOURCE (`mp_info`, `mp_info_2..4`) what it changes ("LFO 2 also modulates Osc 1 Pitch: they
+  change too"); under the lists the LFO's eight knobs (`mp_knobs`: for an LFO the ENV / LFO page shows, which it
+  selects). Presets for an MSEG or a formula load and play without an editor for them yet. The bar's slot is LEARN or
+  PRESET (`mod_bar_slot`, `browser.conf` `bar_button`): MORE's last row has the other (`mod_learn_more`,
+  `mod_preset_more`) and the **ON BAR** switch; MORE is 60 px wider. `docs/img/mod-preset.gif` shows it.
 - **LEARN: a MIDI controller's knob for any control or macro.** Pick mode's bar has **LEARN** (`mod_learn_cc`, shown
   while a control is selected: `mod_tgt`): tap it and move a knob or fader on a MIDI controller, and its CC sets the
   selected control from then on (Surge's own MIDI learn, `learn_param_from_cc`, with the channel it came on; LEARN
