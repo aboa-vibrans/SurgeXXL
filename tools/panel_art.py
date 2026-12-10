@@ -936,6 +936,7 @@ def mod_parts(sk, t, cs, page_bar):
                  width=3 * SS)
     for tx, ty, tw, ts, size, colour, align in bc.get("ask_texts", []):
         text_at(da, tx, ty, tw, ts, size, colour, align)
+    draw_mod_dims(ask_img, {"dims": bc.get("ask_dims", [])})   # (under its buttons: seen while one is disabled)
     picture_def(sk, dk, sk.save(down(crop(ask_img, (ax, ay, aw, ah)), aw, ah), dk + ".png"), aw, ah, touch=True)
     ask = [placed_comp(dk, "Pick mode question", ax, ay, aw, ah,
                        handles=["IndexedEnabling/1/2/Parameter %d" % sk.index["mod_ask"]])]

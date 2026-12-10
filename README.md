@@ -159,7 +159,7 @@ On the bar:
 - **SOURCE** opens the modulation sources. A blue dot on a source means it already modulates something on this page;
   a blue ring, something on other pages only. Picking one routes it to the selected control (at 25 %, or selects that
   routing if it's there already). The source stays picked: from then on a tap on another control routes it there too,
-  and the controls it can't modulate are hatched over. The triangle again starts over with no source.
+  and the controls it can't modulate are hatched over.
 - **LEARN** (shown while a control or macro is selected) makes a knob or fader on a MIDI controller move it: tap it,
   and the bar says *Move a MIDI control*; the first CC that arrives is learned, with the MIDI channel it came on ("CC
   21 sets Filter 1 Cutoff"), and from then on it sets the control's value. LEARN again cancels, and so does any other
@@ -168,9 +168,11 @@ On the bar:
   (and records it as automation while recording); a routing adds to the control's value, and MPC never sees it. To
   modulate with a CC, learn it for a macro and route the macro (SOURCE: Macro 1-8).
 - **PRESET** (in LEARN's place if you choose so, see MORE; otherwise in MORE) loads one of Surge's modulator presets
-  into an LFO for the selected control: 100 factory ones, Envelope, Formula, LFO, MSEG and Step Seq, and your own from
+  into an LFO: 100 factory ones, Envelope, Formula, LFO, MSEG and Step Seq, and your own from
   the `Modulator Presets` folder. With an LFO's routing selected, they load into that LFO; otherwise into the first
   LFO with no routings at all (LFO 1-3 first, then S-LFO 1-3), routed to the control at 25 % with the first preset.
+  With no control selected, PRESET loads into the picked source if it is an LFO, otherwise into the first free LFO.
+  That LFO then becomes the picked source ("LFO 1: tap a control"), and a tap on a control routes it there.
   The browser is the patch browser's (the lists, the touch, the wheel, the search), its TYPE opening on the LFO's own
   kind. A preset selected loads a moment later; **REVERT** puts the sound back as it was, a routing PRESET made too.
   The box under SOURCE says what the preset will change: when the LFO also modulates other controls, they change
@@ -180,14 +182,18 @@ On the bar:
 - **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the routing stays, silent), and
   **CLEAR** removes it. With a learned CC selected, CLEAR forgets the CC and DEPTH is dimmed; with nothing selected,
   both are.
-- **MORE** drops down a panel to clear several routings at once, each with how many it would remove: **CONTROL** (all
+- **MORE** (always there in pick mode) drops down a panel to clear several routings at once, each with how many it
+  would remove; a button is dimmed while there is nothing for it to do, and the text beside it says why. **CONTROL** (all
   of the selected control's), **PAGE** (all on this page; only the picked source's, if one is picked), **SOURCE** (the
   picked source's, or the selected routing's, on every page), or **CANCEL**. Under **MIDI CC**, the selected
   control's CC and channel ("CC 21, Ch 1 > Filter 1 Cutoff"): **CLEAR** forgets it, and **CHANNEL** steps the
   channel it answers: Omni (any), 1, 2 ... 16, Omni again. CONTROL, PAGE and SOURCE leave learned CCs alone. The
   last row has the one of LEARN and PRESET the bar doesn't, and **ON BAR** chooses which the bar has (kept in
   `browser.conf`, the same for every instance).
-- **DONE** ends pick mode. Until then pick mode stays on when you change the oscillator or go to another page.
+- **DONE** ends pick mode, and so does either corner triangle. Until then pick mode stays on when you change the
+  oscillator or go to another page, the MOD page included: its bar says "tap a control on another page". Pick mode
+  and the pop-overs don't overlap: the VOICE / PATCH triangle and the wavetable browser end pick mode, and the MOD
+  triangle closes an open pop-over. PRESET's browser is pick mode's own: closing it goes back to the bar.
 
 LEARN, CLEAR and CHANNEL are UNDO steps, like every tap in pick mode. Learned CCs are saved with the MPC project (not
 in a patch saved with SAVE AS) and stay when you load another patch.
@@ -210,9 +216,11 @@ its **SOURCE**, its **TARGET** and its **DEPTH**:
   depths are the page's Q-Links 1-7.
 
 Under the rows:
-- **NEW** opens the source list. Picking a source starts pick mode with that source picked. Go to the page of the
-  control you want to modulate and tap it.
-- **CLEAR** removes the selected row's routing.
+- **NEW** opens the source list. Picking a source starts pick mode with that source picked, and the list gets a pending
+  row at the top ("+ LFO 2 tap a control", selected; its SOURCE changes the picked source). Go to the page of the
+  control you want to modulate and tap it: the row becomes that routing. Pick mode from another page shows the pending
+  row too, whenever a source is picked and no control is selected yet.
+- **CLEAR** removes the selected row's routing (the pending row: pick mode ends).
 - **CLEAR ALL** asks first: **YES** removes every routing in the list, **CANCEL** keeps them.
 - **UP** / **DOWN** show the previous / next seven rows. The count beside them says which ones are shown ("8-14 / 16").
 

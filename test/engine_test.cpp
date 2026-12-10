@@ -554,6 +554,12 @@ void ptap(void *s, const char *k) {             // a pick mode button: 1, then l
   mpcSet(s, k, "1");
   reportedKeys(s, 130);
 }
+// pick mode started again (DONE first when it is on: the triangle in pick mode is DONE); it selects the control last
+// moved or picked on the page
+void restartPick(void *s, const char *start) {
+  if (get(s, "mod_mode") == "1") ptap(s, "mod_done");
+  ptap(s, start);
+}
 bool mpcUndoPress(void *s) {                    // false: MPC sent nothing
   if (mpcUndo.empty()) return false;
   MpcStep st = mpcUndo.back();
@@ -652,11 +658,12 @@ void testPick(void *s) {
   mpcSeti(s, "mod_pick", pitch);
   CHECK(modCount(s) == made, "a second pick made another routing: %s -> %s", made.c_str(), modCount(s).c_str());
   CHECK(fabs(atof(get(s, "mod_depth").c_str()) + 0.6) < 1e-3, "selected routing's depth %s", get(s, "mod_depth").c_str());
-  ptap(s, "mod_clear");                                         // (the control stays selected: its frame)
-  CHECK(get(s, "mm_osc_pitch") == "4", "pitch mark after CLEAR: %s", get(s, "mm_osc_pitch").c_str());
+  ptap(s, "mod_clear");                          // (LFO 2 picked: no control selected after it, "LFO 2: tap a control")
+  CHECK(get(s, "mm_osc_pitch") != "4" && get(s, "mod_tgt") == "0", "pitch mark after CLEAR: %s",
+        get(s, "mm_osc_pitch").c_str());
   CHECK(get(s, "mod_bar").find("Removed") == 0, "prompt after CLEAR: %s", get(s, "mod_bar").c_str());
   CHECK(modCount(s) == before, "CLEAR left %s routings (before: %s)", modCount(s).c_str(), before.c_str());
-  CHECK(get(s, "mod_sel") == "0" && get(s, "mod_has") == "1", "after CLEAR: DEPTH/CLEAR shown, or MORE hidden with Pitch selected");
+  CHECK(get(s, "mod_sel") == "0" && get(s, "ml_pending") == "1", "after CLEAR: DEPTH/CLEAR shown, or no pending row");
   std::string other = get(s, "mod_slot_display");
   ptap(s, "mod_clear");                                         // nothing picked now: CLEAR does nothing
   CHECK(get(s, "mod_slot_display") == other, "CLEAR with nothing picked removed a routing");
@@ -702,8 +709,8 @@ void testPick(void *s) {
   CHECK(modCount(s) == three && get(s, "mm_osc_p2") == "4", "UNDO of THIS PAGE: %s routings (want %s), osc_p2 %s",
         modCount(s).c_str(), three.c_str(), get(s, "mm_osc_p2").c_str());
   CHECK(mpcRedoPress(s), "REDO of THIS PAGE sent nothing");
-  CHECK(get(s, "mm_osc_p2") == "4" && get(s, "mod_sel") == "0" && get(s, "mm_f1_cutoff") == "2",
-        "REDO of THIS PAGE: osc_p2 %s (selected, no routing), sel %s, f1_cutoff %s", get(s, "mm_osc_p2").c_str(),
+  CHECK(get(s, "mm_osc_p2") != "4" && get(s, "mod_sel") == "0" && get(s, "mm_f1_cutoff") == "2",
+        "REDO of THIS PAGE: osc_p2 %s (LFO 2 picked: none selected), sel %s, f1_cutoff %s", get(s, "mm_osc_p2").c_str(),
         get(s, "mod_sel").c_str(), get(s, "mm_f1_cutoff").c_str());
   CHECK(mpcUndoPress(s) && modCount(s) == three, "UNDO again after REDO: %s routings", modCount(s).c_str());
   for (int k = 0; k < 4; ++k) CHECK(mpcUndoPress(s), "UNDO %d of CL.ALL, THIS PAGE unasked, CANCEL, CL.ALL", k + 1);
@@ -765,7 +772,10 @@ void testPickFromControl(void *s) {
   ptap(s, "mod_start_2");
   CHECK(get(s, "mod_mode") == "1" && get(s, "mod_bar") == "Filter 1 Resonance: no modulation" &&
         get(s, "mm_f1_res") == "4", "the triangle after Resonance moved: %s", get(s, "mod_bar").c_str());
-  ptap(s, "mod_start_2");                        // again: started over, nothing selected
+  ptap(s, "mod_start_2");                        // again: DONE (either triangle ends pick mode)
+  CHECK(get(s, "mod_mode") == "0", "the triangle in pick mode: mode %s, %s", get(s, "mod_mode").c_str(),
+        get(s, "mod_bar").c_str());
+  ptap(s, "mod_start_6");                        // (a page with nothing moved: nothing selected)
   CHECK(get(s, "mod_mode") == "1" && get(s, "mod_bar") == "Tap a control" && get(s, "mod_sel") == "0",
         "the triangle: mode %s, %s", get(s, "mod_mode").c_str(), get(s, "mod_bar").c_str());
   plate(cutoff);
@@ -778,13 +788,11 @@ void testPickFromControl(void *s) {
         "SOURCE with a control selected: sel %s, %s", get(s, "mod_sel").c_str(), get(s, "mod_bar").c_str());
   plate(pitch);                                  // LFO 2 active: a tap routes it, as before
   CHECK(get(s, "mod_bar") == "LFO 2  >  Osc 1 Pitch", "a tap with LFO 2 active: %s", get(s, "mod_bar").c_str());
-  ptap(s, "mod_start_2");                        // the triangle again: no source
-  plate(cutoff);
+  restartPick(s, "mod_start_2");                 // pick mode again: no source, Cutoff (the last picked) selected
   CHECK(get(s, "mod_sel") == "1" && get(s, "mod_bar") == "LFO 2  >  Filter 1 Cutoff", "Cutoff, one routing: %s",
         get(s, "mod_bar").c_str());
   pick(lfo3);                                    // a second source on Cutoff
-  ptap(s, "mod_start_2");
-  plate(cutoff);
+  restartPick(s, "mod_start_2");
   std::string a = get(s, "mod_bar");
   plate(cutoff);
   std::string b = get(s, "mod_bar");
@@ -853,8 +861,7 @@ void testLearn(void *s, const char *dataDir) {
   auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
   auto bar = [&]() { return get(s, "mod_bar"); };
   std::string before = modCount(s);
-  ptap(s, "mod_start_2");
-  ptap(s, "mod_start_2");                        // (again: started over, nothing selected)
+  restartPick(s, "mod_start_6");                 // (a page with nothing moved: nothing selected)
   CHECK(get(s, "mod_tgt") == "0", "LEARN shown with no control selected");
   ptap(s, "mod_learn_cc");
   CHECK(bar() == "Tap a control first", "LEARN with nothing selected: %s", bar().c_str());
@@ -896,8 +903,7 @@ void testLearn(void *s, const char *dataDir) {
   mpcSeti(s, "mod_pick_src_2", lfo2);            // SOURCE: LFO 2 routed to Cutoff (selected)
   mpc_engine_popup(s, "mod_pick_src_2", 0);
   reportedKeys(s, 2);
-  ptap(s, "mod_start_2");                        // (started over: no source, nothing selected)
-  plate(cutoff);
+  restartPick(s, "mod_start_2");                 // (no source, Cutoff selected: its first entry)
   std::string b1 = bar(), s1 = get(s, "mod_sel");
   plate(cutoff);
   std::string b2 = bar(), s2 = get(s, "mod_sel"), c2 = get(s, "mod_clr");
@@ -957,8 +963,7 @@ void testLearn(void *s, const char *dataDir) {
   cc(s, 21, 0);
   render(s, 128 * 40);
   // LEARN, then another tap: disarmed
-  ptap(s, "mod_start_2");
-  plate(cutoff);
+  restartPick(s, "mod_start_2");                 // (Cutoff selected)
   ptap(s, "mod_learn_cc");
   plate(res);
   cc(s, 22, 10);
@@ -968,8 +973,7 @@ void testLearn(void *s, const char *dataDir) {
   CHECK(get(s, "mcc_f1_cutoff") == "0", "Cutoff's CC left: %s", get(s, "mod_n_cc").c_str());
   ptap(s, "mod_done");
   // a macro knob (the PATCH page): Surge's default CC 41 (Omni); LEARN gives it another, which turns the macro
-  ptap(s, "mod_start_7");
-  ptap(s, "mod_start_7");
+  restartPick(s, "mod_start_7");
   plate(macro1);
   CHECK(bar() == "CC 41 sets Macro 1" && get(s, "mod_n_cc") == "CC 41, Omni > Macro 1" && get(s, "mcc_macro_1") == "1" &&
         get(s, "mm_macro_1") == "4" && get(s, "mod_tgt") == "1" && get(s, "mod_sel") == "0",
@@ -1047,9 +1051,27 @@ void testModList(void *s) {
   mpcSeti(s, "mod_pick_src_5", lfo2);
   mpc_engine_popup(s, "mod_pick_src_5", 0);
   reportedKeys(s, 2);
-  CHECK(get(s, "mod_mode") == "1" && get(s, "ml_info").find("any page") != std::string::npos,
-        "NEW: mode %s, info %s", get(s, "mod_mode").c_str(), get(s, "ml_info").c_str());
-  for (int n : {cutoff, pitch}) mpcSeti(s, "mod_pick", n), reportedKeys(s, 130);
+  CHECK(get(s, "mod_mode") == "1" && get(s, "mod_bar_ml") == "LFO 2: tap a control on another page",
+        "NEW: mode %s, the MOD page's bar %s", get(s, "mod_mode").c_str(), get(s, "mod_bar_ml").c_str());
+  // the pending row: first, selected, no depth; its source list changes the active source
+  CHECK(get(s, "ml_pending") == "1" && get(s, "ml_num_1") == "+" && get(s, "ml_tgt_1") == "tap a control" &&
+        get(s, "ml_src_1_display") == "LFO 2" && get(s, "ml_sel") == "0" && get(s, "ml_depth_1_display") == "",
+        "the pending row: %s %s | %s | %s, sel %s", get(s, "ml_pending").c_str(), get(s, "ml_num_1").c_str(),
+        get(s, "ml_src_1_display").c_str(), get(s, "ml_tgt_1").c_str(), get(s, "ml_sel").c_str());
+  CHECK(get(s, "ml_num_2") == (before ? "1" : ""), "the row after the pending one: %s", get(s, "ml_num_2").c_str());
+  mpcSeti(s, "ml_src_1", velocity);
+  reportedKeys(s, 2);
+  CHECK(get(s, "mod_bar") == "Velocity: tap a control" && get(s, "ml_src_1_display") == "Velocity",
+        "the pending row's source: %s", get(s, "mod_bar").c_str());
+  mpcSeti(s, "ml_src_1", lfo2);
+  reportedKeys(s, 2);
+  mpcSeti(s, "mod_pick", cutoff), reportedKeys(s, 130);
+  int rsel = atoi(get(s, "ml_sel").c_str()) + 1;
+  CHECK(get(s, "ml_pending") == "0" && get(s, ("ml_tgt_" + std::to_string(rsel)).c_str()) == "Filter 1 Cutoff" &&
+        get(s, ("ml_src_" + std::to_string(rsel) + "_display").c_str()) == "LFO 2",
+        "the pending row made: pending %s, row %d selected: %s", get(s, "ml_pending").c_str(), rsel,
+        get(s, ("ml_tgt_" + std::to_string(rsel)).c_str()).c_str());
+  mpcSeti(s, "mod_pick", pitch), reportedKeys(s, 130);
   ptap(s, "mod_done");
   CHECK(mlCount(s) == before + 2, "NEW made %d routings, not 2", mlCount(s) - before);
   int rc = mlFind(s, "Cutoff"), nc = atoi(get(s, ("ml_num_" + std::to_string(rc)).c_str()).c_str());
@@ -1593,6 +1615,103 @@ std::string lfoBox(void *s) {                    // THE LFO's lines, joined
     if (!get(s, k).empty()) out += (out.empty() ? "" : " ") + get(s, k);
   return out;
 }
+// Pick mode and the pop-overs exclude each other (docs/ui: no pick mode hidden under a pop-over): either triangle in
+// pick mode is DONE (its preset browser closes with it), the MOD triangle over a pop-over closes it, and the wavetable
+// browser opening ends pick mode
+void testPickExclusive(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  const int cutoff = P_MM_F1_CUTOFF - P_MM_FIRST + 1;
+  auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
+  restartPick(s, "mod_start_2");
+  tap(s, "vp_open");
+  CHECK(get(s, "mod_mode") == "0" && get(s, "vp_view") == "0", "the left triangle in pick mode: mode %s, view %s",
+        get(s, "mod_mode").c_str(), get(s, "vp_view").c_str());
+  ptap(s, "mod_start_2");
+  plate(cutoff);
+  tap(s, "mod_preset");
+  CHECK(get(s, "vp_view") == "5", "PRESET: view %s", get(s, "vp_view").c_str());
+  tap(s, "vp_open");
+  CHECK(get(s, "mod_mode") == "0" && get(s, "vp_view") == "0", "the left triangle over the presets: mode %s, view %s",
+        get(s, "mod_mode").c_str(), get(s, "vp_view").c_str());
+  ptap(s, "mod_start_2");
+  plate(cutoff);
+  tap(s, "mod_preset");
+  ptap(s, "mod_start_2");
+  CHECK(get(s, "mod_mode") == "0" && get(s, "vp_view") == "0", "the MOD triangle over the presets: mode %s, view %s",
+        get(s, "mod_mode").c_str(), get(s, "vp_view").c_str());
+  tap(s, "vp_open");
+  CHECK(get(s, "vp_view") == "1", "the pop-over: view %s", get(s, "vp_view").c_str());
+  ptap(s, "mod_start_2");
+  CHECK(get(s, "mod_mode") == "1" && get(s, "vp_view") == "0", "the MOD triangle over the pop-over: mode %s, view %s",
+        get(s, "mod_mode").c_str(), get(s, "vp_view").c_str());
+  tap(s, "wt_browse");
+  CHECK(get(s, "mod_mode") == "0" && get(s, "vp_view") == "4", "the wavetable browser in pick mode: mode %s, view %s",
+        get(s, "mod_mode").c_str(), get(s, "vp_view").c_str());
+  tap(s, "vp_close");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   pick mode and the pop-overs exclude each other: either triangle is DONE (the presets close too), the MOD "
+         "triangle closes the pop-over, the wavetable browser ends pick mode\n");
+}
+
+// PRESET with no control selected (MORE shows in pick mode with none too): a preset into a free LFO, which becomes
+// the active source ("LFO 1: tap a control", the MOD list's pending row); a tap on a control routes it. MORE's buttons
+// that would do nothing are hidden. REVERT puts the source back.
+void testPresetNoControl(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  const int cutoff = P_MM_F1_CUTOFF - P_MM_FIRST + 1;
+  auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
+  auto shape = [&](int lfo) { seti(s, "lfo_sel", lfo); render(s, 128); return atoi(get(s, "lfo_shape").c_str()); };
+  restartPick(s, "mod_start_6");                 // (nothing selected)
+  ptap(s, "mod_clear_all");
+  CHECK(get(s, "mod_tgt") == "0" && get(s, "mod_ask") == "1" && get(s, "mod_can_ctl") == "0" &&
+        get(s, "mod_can_cc") == "0" && get(s, "mod_can_learn") == "0",
+        "MORE with no control: ask %s, CONTROL %s, CC %s, LEARN %s", get(s, "mod_ask").c_str(),
+        get(s, "mod_can_ctl").c_str(), get(s, "mod_can_cc").c_str(), get(s, "mod_can_learn").c_str());
+  tap(s, "mod_preset_more");
+  CHECK(get(s, "vp_view") == "5" && get(s, "mp_target") == "into LFO 1 (new)  >  a control you tap" &&
+        lfoBox(s) == "LFO 1 modulates nothing yet: after the preset, tap a control to route it.",
+        "PRESET with no control: view %s, %s | %s", get(s, "vp_view").c_str(), get(s, "mp_target").c_str(),
+        lfoBox(s).c_str());
+  tap(s, "pb_find_clear");                       // (the lists as the test before left them: no search, TYPE LFO)
+  settle(s);
+  touchRow(s, 't', rowOf(s, 't', "LFO"));
+  settle(s);
+  int r = rowOf(s, 'p', "Noise");
+  CHECK(r > 0, "the LFO presets have Noise");
+  touchRow(s, 'p', r);
+  render(s, 44100 * 4 / 10);
+  CHECK(shape(0) == 4, "LFO 1 is Noise (%d)", shape(0));
+  tap(s, "vp_close");
+  CHECK(get(s, "vp_view") == "0" && get(s, "mod_bar") == "LFO 1: tap a control" && get(s, "ml_pending") == "1" &&
+        get(s, "ml_src_1_display") == "LFO 1", "after the preset: view %s, %s, pending %s (%s)",
+        get(s, "vp_view").c_str(), get(s, "mod_bar").c_str(), get(s, "ml_pending").c_str(),
+        get(s, "ml_src_1_display").c_str());
+  plate(cutoff);
+  CHECK(get(s, "mod_bar") == "LFO 1  >  Filter 1 Cutoff" && get(s, "ml_pending") == "0", "the tap routed it: %s",
+        get(s, "mod_bar").c_str());
+  // REVERT: the source as before (none)
+  restartPick(s, "mod_start_6");
+  ptap(s, "mod_clear_all");
+  tap(s, "mod_preset_more");
+  CHECK(get(s, "mp_target") == "into LFO 2 (new)  >  a control you tap", "the next free LFO: %s",
+        get(s, "mp_target").c_str());
+  touchRow(s, 'p', rowOf(s, 'p', "Noise"));
+  render(s, 44100 * 4 / 10);
+  tap(s, "vp_revert");
+  render(s, 4410);
+  tap(s, "vp_close");
+  CHECK(get(s, "mod_bar") == "Tap a control" && get(s, "ml_pending") == "0", "REVERT: %s, pending %s",
+        get(s, "mod_bar").c_str(), get(s, "ml_pending").c_str());
+  ptap(s, "mod_done");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   PRESET with no control: MORE without one, a free LFO, then LFO 1: tap a control (the pending row), "
+         "routed by a tap, REVERT\n");
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -1601,7 +1720,7 @@ void testModPresets(void *s, const std::string &init) {
   auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
   auto shape = [&](int lfo) { seti(s, "lfo_sel", lfo); render(s, 128); return atoi(get(s, "lfo_shape").c_str()); };
   std::string before = modCount(s);
-  ptap(s, "mod_start_2");
+  restartPick(s, "mod_start_2");
   plate(cutoff);
   tap(s, "mod_preset");
   CHECK(get(s, "vp_view") == "5" && get(s, "mp_target") == "into LFO 1 (new)  >  Filter 1 Cutoff" &&
@@ -1661,7 +1780,7 @@ void testModPresets(void *s, const std::string &init) {
         "PRESET on a shared LFO: %s | %s", get(s, "mp_target").c_str(), lfoBox(s).c_str());
   tap(s, "vp_close");
   // a macro: no LFO
-  ptap(s, "mod_start_7");
+  restartPick(s, "mod_start_7");
   plate(macro1);
   tap(s, "mod_preset");
   CHECK(get(s, "vp_view") == "0" && get(s, "mod_bar") == "A macro has no LFO", "PRESET on a macro: %s",
@@ -1669,7 +1788,7 @@ void testModPresets(void *s, const std::string &init) {
   // the bar's slot: PRESET; MORE's other button is LEARN (and PRESET the other way round)
   set(s, "mod_bar_slot", "1");
   CHECK(get(s, "mod_bar_slot") == "1", "the slot: PRESET");
-  ptap(s, "mod_start_2");
+  restartPick(s, "mod_start_2");
   plate(cutoff);
   ptap(s, "mod_clear_all");
   ptap(s, "mod_learn_more");
@@ -1991,6 +2110,8 @@ int main(int argc, char **argv) {
   testPopover(s);
   testWavetableBrowser(s);
   testModPresets(s, init);
+  testPickExclusive(s, init);
+  testPresetNoControl(s, init);
   testFilmstripPurge();
   testState(s, data.c_str());
   testAudioIn(s);

@@ -65,8 +65,9 @@ def options(key):
 #   modbar  pick mode's prompt bar (modulation from the page, gen_params mod_pick): x, y, w, h, texts [(x, y, w, s,
 #           size, colour, align)], faces [(x, y, w, h, text)]: its popups drawn as buttons (SOURCE), dims [("knob",
 #           cx, cy, s) | ("button", x, y, w, h, text)]: the dimmed stand-ins drawn in its picture for controls shown
-#           only sometimes, ask (x, y, w, h) and ask_texts: MORE's drop-down panel while mod_ask is On; shown while mod_mode is On, over the page, with its controls (when="mod_mode:On",
-#           "mod_sel:On", "mod_has:On", "mod_ask:On"). A page with a modbar also gets the MOD triangle (the button with tri=True)
+#           only sometimes, ask (x, y, w, h), ask_texts and ask_dims (its stand-ins): MORE's drop-down panel while mod_ask is On; shown while mod_mode is On, over the page, with its controls (when="mod_mode:On",
+#           "mod_sel:On", "mod_has:On", "mod_ask:On"). A control with dimmed= (a condition) has a dimmed stand-in in a picture, seen
+#           while that holds and its when= doesn't: a disabled button (tools/ui_explore.py counts it as shown). A page with a modbar also gets the MOD triangle (the button with tri=True)
 #           and, from panel_art, a mark and a tap plate on each of its modulation targets (gen_params.PICK_TARGETS)
 #   pop     value pop-overs (key: the option parameter that says which is up, 0 none, n gen_params.POP_KEYS[n - 1]): one
 #           per keys[i], w wide, over that control's value text (its row, 12 px taller, at its size) and centred on it,
@@ -135,9 +136,12 @@ MOD_DEPTH_S = 60
 BAR = (62, 2, 1118, MOD_BAR_H)
 
 
-def mod_corner(tab):
+def mod_corner(tab, own=True):
+    """page tab's MOD corner: the triangle and pick mode's bar; own=False (the MOD page, whose NEW is its source list
+    and which has no targets): the bar alone, without SOURCE, so pick mode shows on every page"""
     """the MOD triangle and pick mode's bar on page tab"""
-    button(tab, gen_params.mod_start_key(tab), W - 2 - MOD_TRI, 0, MOD_TRI, MOD_TRI, "", style="clear").update(tri=True)
+    if own:
+        button(tab, gen_params.mod_start_key(tab), W - 2 - MOD_TRI, 0, MOD_TRI, MOD_TRI, "", style="clear").update(tri=True)
     x, y, w, h = BAR
     by, bh = y + 9, h - 18                           # the buttons
     source = (x + 358, by, 122, bh)
@@ -161,31 +165,37 @@ def mod_corner(tab):
                    (ax + 166, rows[5] + 8, 52, "ON", 18, grey, "center"),
                    (ax + 166, rows[5] + 28, 52, "BAR", 18, grey, "center")],
         texts=[(x + 590, knob_cy - 13, 56, "DEPTH", 20, grey, "right")],
-        faces=[source + ("SOURCE",)],
-        dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + learn + ("LEARN",), ("button",) + clear + ("CLEAR",),
-              ("button",) + more + ("MORE",)],
-        slot_dims=[(learn, "PRESET", "mod_bar_slot", 1)])    # (the slot's dimmed face when it is PRESET: over LEARN's)
-    readout(tab, "mod_bar", x + 12, y + 4, 340, h - 8, size=38, colour="7cc4ff").update(when="mod_mode:On")
-    popup(tab, gen_params.mod_list_key(tab), *source, face="SOURCE", when="mod_mode:On")
+        faces=[source + ("SOURCE",)] if own else [],
+        dims=[("knob", knob_cx, knob_cy, knob_s), ("button",) + learn + ("LEARN",), ("button",) + clear + ("CLEAR",)],
+        slot_dims=[],    # (MORE and PRESET show all through pick mode since 2026-12-10: no dimmed faces for them)
+        ask_dims=[("button", ax + 10, rows[r], 150, rh, text) for r, text in
+                  enumerate(("CONTROL", "PAGE", "SOURCE", "CLEAR", "CHANNEL", "LEARN"))])
+    readout(tab, "mod_bar" if own else "mod_bar_ml", x + 12, y + 4, 340 if own else 460, h - 8, size=38,
+            colour="7cc4ff").update(when="mod_mode:On")
+    if own:
+        popup(tab, gen_params.mod_list_key(tab), *source, face="SOURCE", when="mod_mode:On")
     # the slot: LEARN or PRESET (mod_bar_slot); MORE's last row has the other one and the switch
     button(tab, "mod_learn_cc", *learn, "LEARN", style="dark", fs=24).update(when="mod_tgt:On", also="mod_bar_slot:Learn")
-    button(tab, "mod_preset", *learn, "PRESET", style="dark", fs=24).update(when="mod_tgt:On", also="mod_bar_slot:Preset")
+    button(tab, "mod_preset", *learn, "PRESET", style="dark", fs=24).update(when="mod_mode:On", also="mod_bar_slot:Preset")
     knob(tab, "mod_depth", knob_cx, knob_cy, knob_s, "", value=True, value_side="right", vw=98, value_size=34,
          when="mod_sel:On")
     button(tab, "mod_clear", *clear, "CLEAR", style="red", fs=24).update(when="mod_clr:On")   # (a routing or the CC)
-    button(tab, "mod_clear_all", *more, "MORE", style="dark", fs=24).update(when="mod_has:On")
+    button(tab, "mod_clear_all", *more, "MORE", style="dark", fs=24).update(when="mod_mode:On")
     button(tab, "mod_done", *done, "DONE", style="orange", fs=26).update(when="mod_mode:On")
-    for r, (key, text, style, n) in enumerate((("mod_clear_ctl", "CONTROL", "red", "mod_n_ctl"),
-                                               ("mod_clear_here", "PAGE", "red", "mod_n_page"),
-                                               ("mod_clear_every", "SOURCE", "red", "mod_n_src"),
-                                               ("mod_forget_cc", "CLEAR", "red", "mod_n_cc"),
-                                               ("mod_cc_chan", "CHANNEL", "dark", "mod_n_chan"))):
-        button(tab, key, ax + 10, rows[r], 150, rh, text, style=style, fs=24).update(when="mod_ask:On")
+    for r, (key, text, style, n, can) in enumerate((("mod_clear_ctl", "CONTROL", "red", "mod_n_ctl", "mod_can_ctl"),
+                                                    ("mod_clear_here", "PAGE", "red", "mod_n_page", "mod_can_page"),
+                                                    ("mod_clear_every", "SOURCE", "red", "mod_n_src", "mod_can_src"),
+                                                    ("mod_forget_cc", "CLEAR", "red", "mod_n_cc", "mod_can_cc"),
+                                                    ("mod_cc_chan", "CHANNEL", "dark", "mod_n_chan", "mod_can_cc"))):
+        # (the button while it would do something, its can flag; otherwise its dimmed stand-in in MORE's picture,
+        # ask_dims: shown, so the user sees the function exists, and its text says why not now)
+        button(tab, key, ax + 10, rows[r], 150, rh, text, style=style, fs=24).update(when=can + ":On",
+                                                                                    dimmed="mod_ask:On")
         readout(tab, n, ax + 168, rows[r], aw - 176, rh, size=34, colour="ffffff").update(when="mod_ask:On")
     button(tab, "mod_preset_more", ax + 10, rows[5], 150, rh, "PRESET", style="dark", fs=24).update(
         when="mod_ask:On", also="mod_bar_slot:Learn")
     button(tab, "mod_learn_more", ax + 10, rows[5], 150, rh, "LEARN", style="dark", fs=24).update(
-        when="mod_ask:On", also="mod_bar_slot:Preset")
+        when="mod_can_learn:On", also="mod_bar_slot:Preset", dimmed="mod_ask:On")   # (PRESET covers its stand-in)
     seg(tab, "mod_bar_slot", [(ax + 222, rows[5], 96, rh), (ax + 322, rows[5], 96, rh)], ["LEARN", "PRESET"],
         fs=20).update(when="mod_ask:On", seg_when=True)
     button(tab, "mod_ask_cancel", ax + aw - 140, rows[5], 130, rh, "CANCEL", style="dark", fs=24).update(when="mod_ask:On")
@@ -414,7 +424,7 @@ for r in range(gen_params.ML_ROWS):
             colour="ffffff").update(when="ml_row_%d:On" % n)
     add(T, "hslider", "ml_depth_%d" % n, x=ML_COLS["depth"][0], y=y, w=ML_COLS["depth"][1], h=ML["rh"],
         value_rect=(ML_COLS["value"][0], y, ML_COLS["value"][1], ML["rh"]), value_size=36,
-        when="ml_row_%d:On" % n, qlink=True)
+        when="ml_row_%d:On" % n, qlink=True, **({"also": "ml_pending:Off"} if n == 1 else {}))
 # the selection: a radio group over the target cells (a tap selects the row), the selected one outlined
 add(T, "seg", "ml_sel", rects=[(ML_COLS["tgt"][0], ml_row_y(r), ML_COLS["tgt"][1], ML["rh"])
                                for r in range(gen_params.ML_ROWS)], texts=[""] * gen_params.ML_ROWS, fs=22,
@@ -490,6 +500,7 @@ button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
 # ---------------------------------------------------------------------------------------------------------- MOD corners
 for _t in gen_params.MOD_PAGES:
     mod_corner(_t)
+mod_corner(gen_params.MOD_PAGE_NAMES.index("MOD"), own=False)
 
 # ---------------------------------------------------------------------------------------------------------- VOICE / PATCH
 # The pop-over (src/engine.cpp, The pop-over): the triangle in every page's top left corner (vp_open) opens it over the

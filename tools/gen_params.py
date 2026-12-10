@@ -558,6 +558,21 @@ P += [trigger("mod_preset", "Mod Pick Preset"), eng_opts("mod_bar_slot", "Mod Pi
 # SOURCE's rows 4-7, which the presets never fill (All, Factory, User): mp_info and mp_info_2..4, its lines)
 P += [readout("mp_info_%d" % n, "Mod Preset Info %d" % n) for n in (2, 3, 4)]
 MP_INFO_LINES = 4
+# UI pruning/simplification: no control shown that does nothing, pick mode never unseen.
+# MORE shows in pick mode with no control selected too (its PRESET: a preset into a free LFO,
+# which a tap on a control then routes); its buttons each show only when they would do something:
+# CONTROL, PAGE, SOURCE while they have routings to clear (mod_can_ctl, mod_can_page, mod_can_src),
+# the CC's CLEAR and CHANNEL while the control has a CC (mod_can_cc), LEARN while a control is 
+# selected (mod_can_learn). The MOD page's bar has its own prompt (mod_bar_ml: "LFO 2: tap a control
+# on another page"). The MOD list's pending row (ml_pending: row 1 is it): pick mode's source with no
+# control yet, the routing a tap will make.
+P += [eng_opts(k, n, ["Off", "On"]) for k, n in (("mod_can_ctl", "Mod Pick Can Clear Control"),
+                                                 ("mod_can_page", "Mod Pick Can Clear Page"),
+                                                 ("mod_can_src", "Mod Pick Can Clear Source"),
+                                                 ("mod_can_cc", "Mod Pick Has CC"),
+                                                 ("mod_can_learn", "Mod Pick Can Learn"),
+                                                 ("ml_pending", "Mod List Pending Row"))]
+P += [readout("mod_bar_ml", "Mod Pick Prompt Mod Page")]
 MP_KNOBS = [("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lfo_amp", "Amplitude"), ("lfo_deform", "Deform"),
             ("lfo_attack", "Attack"), ("lfo_decay", "Decay"), ("lfo_sustain", "Sustain"), ("lfo_release", "Release")]
 # a drag on the OSC page's name or folder: a step for every WT_DRAG_PX px of finger (its pad's knob WT_DRAG_STEPS

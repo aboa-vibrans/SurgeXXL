@@ -31,8 +31,10 @@
 // reports it like a waveform column. A list (a Surge whole-number parameter: Twist's engines, a filter's subtypes) of
 // which at least kPopListShare of the values are cut pops up for every value, so turning through it doesn't flicker
 // between a pop-over and none. value_fit.inc (tools/panel_art.py) says what MPC cuts.
-// Pick mode (modulation from any page): a page's MOD triangle (mod_start_<t>) turns it on (mod_mode) with no source,
-// or starts it over. The skin shows a prompt bar and a plate over every control that can be a modulation target, so a
+// Pick mode (modulation from any page): a page's MOD triangle (mod_start_<t>) turns it on (mod_mode) with no source;
+// in pick mode either triangle is DONE. Pick mode and the pop-overs exclude each other (docs/ui, tools/ui_explore.py:
+// no pick mode unseen): the MOD triangle closes a pop-over, the pop-over and the wavetable browser end pick mode; its
+// own pop-over, the modulator preset browser (PRESET), closes with it. The MOD page shows the bar too. The skin shows a prompt bar and a plate over every control that can be a modulation target, so a
 // tap reaches the plate, not the control (its value doesn't move), while Q-Links still turn the controls. A plate's tap
 // sets mod_pick to its target's number and selects that control (pickTgt): with no source, its first routing, then
 // on each further tap the next (none: nothing made); with an active source, the routing from it, made or selected.
@@ -43,7 +45,7 @@
 // down a panel (mod_ask): clear the control's routings, the page's or the source's, each counted (mod_n_*); and
 // MIDI CC: CLEAR, CHANNEL. LEARN (mod_learn_cc) arms Surge's MIDI learn for the selected control or macro knob (the
 // PATCH page's macros have plates too), and a control's learned CC is one of the entries its plate steps through (see
-// "LEARN" below). The triangle selects the control last moved on the page (pickBrowse()). DONE ends it. The
+// "LEARN" below). The triangle selects the control last moved on the page (pickBrowse()). DONE ends it (pickEnd()). The
 // marks mm_<key> (none, modulated, modulated by the picked source, can't be, selected) and the CC marks mcc_<key> are
 // worked out when display_rev changes, so the wrapper reports them with the
 // rest. The open list's marks msrc_<n> (wrapper/engine.h mpc_engine_popup() says which page's list is open) are
@@ -355,7 +357,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   static constexpr int kRowStride = P_ML_ROW_2 - P_ML_ROW_1;   // a row's parameters: row, num, src, tgt, depth
   int mlTop = 0;
   ModSlot mlSelM{-1, 0, 0, 0};
-  bool mlHasSel = false, mlAsk = false;
+  bool mlHasSel = false, mlAsk = false, mlWasPending = false;
   std::string mlMsg;
   unsigned char restK[P_COUNT];         // which of its three rests an undoable parameter is at (restValue)
   bool restDue[P_COUNT];                // ... and is to be reported there (changed())
@@ -437,7 +439,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int mpBrowse = -1;                    // the preset selected (mpList): waiting to load, or loaded
   int mpLoaded = -1;                    // the preset loaded last into the LFO (-1: none since PRESET)
   int mpScene = 0, mpLfo = -1;          // the LFO the presets load into: its scene, Surge's LFO (0-5 voice, 6-11 scene)
-  long mpPtag = -1;                     // the control PRESET was for
+  long mpPtag = -1;                     // the control PRESET was for (-1: none, the LFO becomes the active source)
+  int mpPrevSrc = 0;                    // ... the active source before (REVERT)
   bool mpNew = false, mpMade = false;   // the LFO had no routing: the routing to the control is made at the first load
   bool slotPreset = false;              // the bar's slot: PRESET (else LEARN); browser.conf bar_button
   // the OSC page's wavetable name and folder pads (wt_tap, wt_cat_tap on wt_nav): the one touched last has the wheel
@@ -1736,6 +1739,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // the pop-over opened (on the sub-page last shown) or closed
   void vpToggle(bool open) {
     if (open == (vpView != 0)) return;
+    if (open && pickOn) pickEnd();               // (pick mode and the other pop-overs exclude each other)
+    if (open) mlAsk = false, mlMsg.clear();      // (and the MOD list's question)
     vpView = open ? vpPage : 0;
     pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();   // the wheel's column framed again once a pad has the focus
     if (open) {
@@ -1781,6 +1786,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     osc = o, lfo = l, fxPos = f;
     if (tgt > 0) pickTarget(tgt, false);
     haveRevert = false, revertArmed = true, loadedPath.clear();
+    if (mpMade && mpPtag < 0 && pickOn) pickSrc = mpPrevSrc;   // (PRESET with no control: the source before)
     mpLoaded = -1, mpMade = false;               // (the LFO as before: a routing PRESET made is gone too)
     browse = armBrowse = revertBrowse;  // the selection as before the browsing (lit if it's in the list shown);
                                         // SOURCE and TYPE stay where the browsing was
@@ -1802,6 +1808,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // WT_DRAG_PX px; wt_nav goes back to the middle as pb_nav does.
   void wbOpen() {
     if (vpView == 4 || loading) return;
+    if (pickOn) pickEnd();                       // (pick mode and the other pop-overs exclude each other)
+    mlAsk = false, mlMsg.clear();
     if (!vpView) revertArmed = true, armBrowse = browse;
     vpView = 4;
     pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
@@ -1908,16 +1916,30 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void mpOpen() {
     if (loading) return;
     asking = false;
+    if (!pickOn) return;
     Parameter *p = pickTgtParam();
-    if (!pickOn || !p || p->ctrltype == ct_none) {
-      pickMsg = !pickOn || !pickTgt ? "Tap a control first" : macroOf(pickTgt) >= 0 ? "A macro has no LFO"
-                                                                                     : "This control can't be modulated";
+    if (pickTgt && (!p || p->ctrltype == ct_none)) {
+      pickMsg = macroOf(pickTgt) >= 0 ? "A macro has no LFO" : "This control can't be modulated";
       return bump();
     }
     ModSlot m;
     int sc = scene(), id = -1;
     bool fresh = false;
-    if (picked && currentMod(m) && isLFO((modsources)m.src)) {
+    if (!p) {                                  // no control: the active source if it is an LFO, else a free LFO; a
+      if (pickSrc > 0 && isLFO((modsources)pickSrc)) {   // tap on a control routes it afterwards
+        id = pickSrc - ms_lfo1, fresh = lfoRoutings(sc, id).empty();
+      } else {
+        for (int k : {0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11})
+          if (lfoRoutings(sc, k).empty()) {
+            id = k, fresh = true;
+            break;
+          }
+        if (id < 0) {
+          pickMsg = "Every LFO has routings: select an LFO routing";
+          return bump();
+        }
+      }
+    } else if (picked && currentMod(m) && isLFO((modsources)m.src)) {
       sc = m.srcScene, id = m.src - ms_lfo1;
     } else {
       for (int k : {0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11})
@@ -1931,7 +1953,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       }
     }
     cancelLearn();
-    mpScene = sc, mpLfo = id, mpPtag = p->id, mpNew = fresh, mpMade = false, mpLoaded = -1;
+    mpScene = sc, mpLfo = id, mpPtag = p ? (long)p->id : -1, mpNew = fresh, mpMade = false, mpLoaded = -1;
+    mlAsk = false, mlMsg.clear();              // (a pop-over: the MOD list's question goes, as under the others)
     if (lfoShown(id) >= 0 && sc == scene()) lfo = lfoShown(id);
     if (!vpView) revertArmed = true, armBrowse = browse;
     vpView = 5;
@@ -1944,7 +1967,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pbFilter(2, type);
     }
     pbShow(2, 2);
-    sxxl::Diag::get().log("PRESET: %s into %s scene %d", paramName(p->id).c_str(), srcNameOf(lfoSource(id)).c_str(), sc);
+    sxxl::Diag::get().log("PRESET: %s into %s scene %d", p ? paramName(p->id).c_str() : "(no control)", srcNameOf(lfoSource(id)).c_str(), sc);
     bump();
   }
   void mpLoad(int pos) {
@@ -1959,6 +1982,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       for (size_t i = 0; i < v.size(); ++i)
         if (v[i].ptag == mpPtag && v[i].src == lfoSource(mpLfo) && v[i].srcScene == mpScene && v[i].index == 0)
           modSlot = (int)i, picked = pickOn, pickCC = false, pickSrc = 0;
+    } else if (mpPtag < 0 && !mpMade) {        // no control: the LFO is the active source ("LFO 1: tap a control")
+      mpPrevSrc = pickSrc, mpMade = true;
+      if (pickOn) pickSrc = lfoSource(mpLfo), picked = false, pickMsg.clear();
     }
     mpLoaded = pos;
     sxxl::Diag::get().log("PRESET %s: %s", srcNameOf(lfoSource(mpLfo)).c_str(), mpList[pos].path.c_str());
@@ -1966,7 +1992,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   std::string mpTarget() {
     if (mpLfo < 0) return "";
-    return "into " + srcNameOf(lfoSource(mpLfo)) + (mpNew && !mpMade ? " (new)" : "") + "  >  " + paramName(mpPtag);
+    return "into " + srcNameOf(lfoSource(mpLfo)) + (mpNew && !mpMade ? " (new)" : "") + "  >  " +
+           (mpPtag >= 0 ? paramName(mpPtag) : std::string("a control you tap"));
   }
   // the box under SOURCE (THE LFO): what loading a preset does to the LFO, wrapped into MP_INFO_LINES lines
   std::string mpInfo() {
@@ -1976,7 +2003,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (auto &m : lfoRoutings(mpScene, mpLfo))
       if (m.ptag != mpPtag) others.push_back(paramName(m.ptag));
     std::string s;
-    if (mpNew && !mpMade)
+    if (mpPtag < 0 && others.empty())
+      s = lfoName + " modulates nothing yet: after the preset, tap a control to route it.";
+    else if (mpNew && !mpMade)
       s = lfoName + " is free: the first preset routes it here at " + std::to_string((int)lroundf(kNewDepth * 100)) +
           "% depth.";
     else if (others.empty()) s = lfoName + " modulates only this control.";
@@ -2021,14 +2050,22 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_VP_OPEN:                          // (over the wavetable browser, or a page without it: the patch pop-over)
         if (fires(i, v)) {
-          if (catIdx() != 0) vpView = vpPage, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling(), pbShow(0, 2), bump();
+          if (pickOn) {
+            if (!presetsShown()) vpView = 0;   // (the triangle in pick mode is DONE)
+            pickEnd();
+          } else if (catIdx() != 0) vpView = vpPage, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling(), pbShow(0, 2), bump();
           else vpToggle(vpView == 0);
         }
         return true;
       case P_VP_CLOSE: if (fires(i, v)) vpToggle(false); return true;
       case P_VP_PAGE:
         vpPage = clampi(n + 1, 1, 2);
-        if (vpView) vpView = vpPage;
+        if (vpView && pickOn) {                // (the preset browser's keyboard: BROWSE / VOICE end pick mode)
+          pickEnd();
+          vpToggle(true);
+        } else if (vpView) {
+          vpView = vpPage;
+        }
         pbOpts = false;
         bump();
         return true;
@@ -2300,6 +2337,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     bool route = pickOn && pickTgt > 0 && kTargetPage[pickTgt - 1] == t;
     pickSrc = src, pickOn = true, learn = false, asking = false, pickCC = false;
     pickPage = t;
+    mlAsk = false, mlMsg.clear();               // (the MOD list's message: pick mode's prompt is on the bar)
     pickMsg.clear();
     pickUntil = frames;                         // a plate still lit goes out (changed())
     if (route) {
@@ -2310,7 +2348,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
   }
 
-  // the MOD triangle of page t: pick mode with no source (started over when it is on). Starting it selects the control
+  // pick mode ended (DONE, either triangle, or a pop-over other than its preset browser opening): its preset browser
+  // closes with it, an armed LEARN is cancelled
+  void pickEnd() {
+    if (presetsShown()) vpView = 0, pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    cancelLearn();
+    pickOn = picked = asking = pickCC = false, pickSrc = pickTgt = 0, pickMsg.clear(), pickUntil = frames;
+    bump();
+  }
+  bool presetsShown() { return vpView == 5 || (vpView == 3 && kbBack == 5); }
+
+  // the MOD triangle of page t (pick mode off): pick mode with no source. Starting it selects the control
   // last moved or picked on the page (lastTgt): MPC doesn't tell a plugin which control it has focused (the virtual Live
   // III, 2026-12-09: a tap that only focuses a control makes no host call), but a change of it (a drag, the data
   // wheel, a Q-Link) reaches the plugin.
@@ -2318,6 +2366,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     bool was = pickOn;
     pickOn = true, pickSrc = 0, pickTgt = 0, picked = false, pickCC = false, learn = false, asking = false;
     pickPage = t;
+    mlAsk = false, mlMsg.clear();
     pickMsg.clear();
     pickUntil = frames;
     int n = lastTgt[t];
@@ -2441,9 +2490,19 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       for (size_t j = 0; j < all.size(); ++j)
         if (sameSlot(all[j], sel)) modSlot = (int)j, picked = true;
     }
+    pickDropGone();
     int n = (int)v.size();
     pickMsg = n ? "Removed " + std::to_string(n) + (n == 1 ? " routing" : " routings") : "Nothing to clear";
     bump();
+  }
+  // routings removed (CLEAR, MORE's, the MOD list's CLEAR and CLEAR ALL): with a source picked, a control whose
+  // selected routing went is no longer selected either: "LFO 1: tap a control" again, with the MOD list's pending row
+  // (a control selected unseen on another page, under that prompt, was a state that looked like another)
+  void pickDropGone() {
+    ModSlot m;
+    if (!pickOn || !pickSrc || !pickTgt) return;
+    Parameter *tp = pickTgtParam();          // (currentMod() is by place: after a removal, maybe another's)
+    if (!(picked && currentMod(m) && tp && m.ptag == tp->id)) pickTgt = 0, picked = false;
   }
   void disarm() {
     if (asking) asking = false, pickMsg.clear();
@@ -2661,6 +2720,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     bump();
   }
 
+  // the prompt on the MOD page's bar: the controls to tap are on the other pages
+  std::string pickPromptElsewhere() {
+    std::string s = pickPrompt();
+    if (s == "Tap a control" || (s.size() > 15 && s.compare(s.size() - 15, 15, ": tap a control") == 0))
+      s += " on another page";
+    return s;
+  }
   std::string pickPrompt() {
     if (!pickOn) return "";
     if (!pickMsg.empty()) return pickMsg;
@@ -2736,12 +2802,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int g = patch().param_ptr[ptag]->ctrlgroup;
     return g == cg_GLOBAL ? endCG : g;           // PATCH's (the last page with targets) after FX
   }
-  std::vector<ModSlot> mlSlots() {
+  // the pending row: pick mode has a source and no control yet ("LFO 2: tap a control"): the routing it will make,
+  // first in the list (ptag -1), selected when it appears; a tap on a control makes it, and the routing made is
+  // selected; its source list changes the active source, CLEAR ends pick mode, it has no depth (ml_pending)
+  bool mlPending() { return pickOn && pickSrc > 0 && !pickTgt; }
+  std::vector<ModSlot> mlSlots(bool pending = true) {
     auto v = modSlots();
     std::stable_sort(v.begin(), v.end(), [this](const ModSlot &a, const ModSlot &b) {
       int ga = mlGroup(a.ptag), gb = mlGroup(b.ptag);
       return ga != gb ? ga < gb : a.ptag != b.ptag ? a.ptag < b.ptag : a.src != b.src ? a.src < b.src : a.index < b.index;
     });
+    if (pending && mlPending()) v.insert(v.begin(), ModSlot{-1, pickSrc, scene(), 0});
     return v;
   }
   // row r's (0-based, on the page) routing
@@ -2756,6 +2827,14 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int mlFix() {
     auto v = mlSlots();
     int n = (int)v.size();
+    bool pend = mlPending();
+    if (pend != mlWasPending) {                  // the pending row appeared: selected; made: the routing selected
+      ModSlot m;
+      if (pend) mlSelM = v[0], mlHasSel = true, mlTop = 0;
+      else if (mlHasSel && mlSelM.ptag < 0 && picked && currentMod(m)) mlSelM = m;
+      mlWasPending = pend;
+    }
+    if (pend && mlHasSel && mlSelM.ptag < 0) mlSelM = v[0];   // (its source changed)
     mlTop = clampi(std::min(mlTop, n - 1), 0, std::max(0, n - 1));
     int at = -1;
     for (int j = 0; mlHasSel && j < n; ++j)
@@ -2790,6 +2869,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!mlRow(r, m)) return;
     mlSelM = m, mlHasSel = true;
     if (src < 1 || src > kSources || src == m.src) return bump();
+    if (m.ptag < 0) return pickStart(src, P_ML_SRC_1, pickPage);   // the pending row: another active source
     if (!synth->isValidModulation(m.ptag, (modsources)src)) {
       mlMsg = srcNameOf(src) + " can't modulate " + paramName(m.ptag);
       return bump();
@@ -2812,13 +2892,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     ModSlot m;
     if (mlFix() < 0 || !mlHasSel) return bump();
     m = mlSelM;
+    if (m.ptag < 0) return pickEnd();            // the pending row: pick mode ends
     synth->clearModulation(m.ptag, (modsources)m.src, m.srcScene, m.index, true);
     mlMsg = "Removed " + srcNameOf(m.src) + " > " + paramName(m.ptag);
+    pickDropGone();
     mlFix();
     bump();
   }
   void mlClearAll(bool yes) {
-    auto v = mlSlots();
+    auto v = mlSlots(false);
     if (!yes) {                                  // CLEAR ALL: the question first
       mlAsk = !v.empty();
       mlMsg = v.empty() ? "No routings" : "Clear all " + std::to_string(v.size()) + (v.size() == 1 ? " routing?" : " routings?");
@@ -2827,13 +2909,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!mlAsk) return;
     for (auto &m : v) synth->clearModulation(m.ptag, (modsources)m.src, m.srcScene, m.index, true);
     mlAsk = false, mlHasSel = false, mlTop = 0;
+    pickDropGone();
     mlMsg = "Removed " + std::to_string(v.size()) + (v.size() == 1 ? " routing" : " routings");
     bump();
   }
-  std::string mlInfo() {
-    if (pickOn && !mlAsk) return pickPrompt() + (pickPage == 5 && !picked ? " on any page" : "");
-    return mlMsg;
-  }
+  std::string mlInfo() { return mlMsg; }      // (pick mode's prompt is on the bar, the MOD page's too)
 
   // ---- triggers ----
   static bool isTrigger(int i) {
@@ -2883,6 +2963,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         if (modLive(m)) {
           synth->clearModulation(m.ptag, (modsources)m.src, m.srcScene, m.index, true);
           if (pickOn) picked = false, pickMsg = "Removed: " + paramName(m.ptag);
+          pickDropGone();
         }
         bump();
         break;
@@ -2896,10 +2977,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_CLEAR_HERE: clearScope(1); break;
       case P_MOD_CLEAR_EVERY: clearScope(2); break;
       case P_MOD_ASK_CANCEL: disarm(); bump(); break;
-      case P_MOD_DONE:
-        pickOn = picked = asking = pickCC = false, pickSrc = pickTgt = 0, pickMsg.clear(), pickUntil = frames;
-        bump();
-        break;
+      case P_MOD_DONE: pickEnd(); break;
       case P_ML_UP: mlPage(-1); break;
       case P_ML_DOWN: mlPage(1); break;
       case P_ML_CLEAR: mlClear(); break;
@@ -2907,7 +2985,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_ML_YES: mlClearAll(true); break;
       case P_ML_NO: mlAsk = false, mlMsg.clear(); bump(); break;
       default:
-        if (int t = startPageOf(i); t >= 0) pickBrowse(t);
+        if (int t = startPageOf(i); t < 0) {
+        } else if (pickOn) {
+          pickEnd();                             // (the triangle in pick mode is DONE)
+        } else {
+          if (vpView) vpToggle(false);           // (pick mode and the other pop-overs exclude each other)
+          pickBrowse(t);
+        }
         break;
     }
   }
@@ -3190,7 +3274,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           noteMoved(i);
         } else if (int r = mlRowOf(i); r >= 0 && (i - P_ML_ROW_1) % kRowStride == P_ML_DEPTH_1 - P_ML_ROW_1) {
           ModSlot m;
-          if (mlRow(r, m)) {                     // as DEPTH: 0 keeps the routing, silent (kZeroDepth)
+          if (mlRow(r, m) && m.ptag >= 0) {      // as DEPTH: 0 keeps the routing, silent (kZeroDepth)
             float d = clampf(v, -1.f, 1.f);
             if (std::fabs(d) < kZeroDepth) d = std::signbit(d) ? -kZeroDepth : kZeroDepth;
             synth->setModDepth01(m.ptag, (modsources)m.src, m.srcScene, m.index, d);
@@ -3359,6 +3443,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_N_PAGE: return put(buf, len, scopeText(1));
       case P_MOD_N_SRC: return put(buf, len, scopeText(2));
       case P_MOD_TGT: return snprintf(buf, len, "%d", pickOn && (pickTgtParam() || macroOf(pickTgt) >= 0) ? 1 : 0);
+      case P_MOD_CAN_CTL: case P_MOD_CAN_PAGE: case P_MOD_CAN_SRC:   // MORE's buttons: shown only when they do something
+        return snprintf(buf, len, "%d", pickOn && asking && !scopeRoutings(i == P_MOD_CAN_CTL ? 0 : i == P_MOD_CAN_PAGE ? 1 : 2).empty());
+      case P_MOD_CAN_CC: return snprintf(buf, len, "%d", pickOn && asking && hasCC(pickTgt) ? 1 : 0);
+      case P_MOD_CAN_LEARN:
+        return snprintf(buf, len, "%d", pickOn && asking && (pickTgtParam() || macroOf(pickTgt) >= 0) ? 1 : 0);
+      case P_MOD_BAR_ML: return put(buf, len, pickPromptElsewhere());
+      case P_ML_PENDING: return snprintf(buf, len, "%d", (mlFix(), mlPending() && mlTop == 0) ? 1 : 0);
       case P_MOD_N_CC: return put(buf, len, ccText());
       case P_MOD_N_CHAN: return put(buf, len, chanText());
       case P_MOD_N_MACRO: return put(buf, len, "");          // (VIA MACRO's, unused)
@@ -3366,7 +3457,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_WAVE_INFO: return put(buf, len, waveInfo());
       case P_ML_SEL: return snprintf(buf, len, "%d", std::max(0, mlFix() - mlTop));
       case P_ML_POS: {
-        int n = (int)mlSlots().size();
+        int n = (int)mlSlots().size();         // (the pending row counted: it takes a row)
         char t[48];
         if (!n) snprintf(t, sizeof t, "none");
         else snprintf(t, sizeof t, "%d-%d / %d", mlTop + 1, std::min(n, mlTop + kRows), n);
@@ -3421,12 +3512,16 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           bool on = r < kRows && (mlFix(), mlRow(r, m));
           switch ((i - P_ML_ROW_1) % kRowStride) {
             case P_ML_ROW_1 - P_ML_ROW_1: return snprintf(buf, len, "%d", on ? 1 : 0);
-            case P_ML_NUM_1 - P_ML_ROW_1: return on ? snprintf(buf, len, "%d", mlTop + r + 1) : put(buf, len, "");
+            case P_ML_NUM_1 - P_ML_ROW_1:
+              if (on && m.ptag < 0) return put(buf, len, "+");
+              return on ? snprintf(buf, len, "%d", mlTop + r + (mlPending() ? 0 : 1)) : put(buf, len, "");
             case P_ML_SRC_1 - P_ML_ROW_1:     // the field shows the source; the value rests (UNDO, as a pick list's)
               if (disp) return put(buf, len, on ? srcNameOf(m.src) : std::string("-"));
               return snprintf(buf, len, "%d", (int)restValue(i));
-            case P_ML_TGT_1 - P_ML_ROW_1: return put(buf, len, on ? paramName(m.ptag) : std::string(""));
+            case P_ML_TGT_1 - P_ML_ROW_1:
+              return put(buf, len, !on ? std::string("") : m.ptag < 0 ? std::string("tap a control") : paramName(m.ptag));
             default: {                        // depth
+              on = on && m.ptag >= 0;
               float d = on ? synth->getModDepth01(m.ptag, (modsources)m.src, m.srcScene, m.index) : 0.f;
               if (disp) {
                 char t[32];

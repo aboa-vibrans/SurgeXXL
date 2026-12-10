@@ -1,6 +1,25 @@
 # Changelog
 
 ## Unreleased
+- **PRESET with no control; MORE always in pick mode.** MORE shows all through pick mode. Its buttons are always
+  there, dimmed while they would do nothing (`mod_can_ctl`, `mod_can_page`, `mod_can_src`, `mod_can_cc`,
+  `mod_can_learn`), the texts beside them saying why. PRESET (on the bar in its slot, or in MORE) works with no control selected: into the
+  picked source if it is an LFO, else the first free LFO ("into LFO 1 (new) > a control you tap"); at the first load
+  that LFO becomes the picked source ("LFO 1: tap a control"), which a tap on a control routes; REVERT puts the source
+  back. "Tap a control first" is gone.
+- **The MOD list's pending row.** While pick mode has a source and no control (NEW, or SOURCE with nothing
+  selected), the MOD list's first row is the routing a tap will make: "+", its source (a list: another source), "tap
+  a control", no depth (`ml_pending`); selected as it appears, and the routing made is selected after the tap. CLEAR
+  on it ends pick mode. The MOD page's bar has its own prompt (`mod_bar_ml`: "LFO 2: tap a control on another
+  page"); the list's info line no longer repeats pick mode's prompt.
+- **CLEAR with a source picked** (the bar's, MORE's, the MOD list's) leaves no control selected once its routing is
+  gone: "LFO 1: tap a control" again, with the pending row (before, the control stayed selected, unseen from another
+  page, under that same prompt).
+- **Pick mode and the pop-overs exclude each other.** Either corner triangle in pick mode is DONE (the modulator
+  preset browser, pick mode's own pop-over, closes with it); the MOD triangle over the VOICE / PATCH pop-over or the
+  wavetable browser closes it and starts pick mode; opening the wavetable browser ends pick mode. Pick mode no longer
+  goes on unseen under a pop-over. The MOD page shows pick mode's bar too (without SOURCE: NEW is its source list), so
+  NEW's pick mode is visible there. `tools/ui_explore.py` checks it (docs/ui/as-is.md: hidden, invisible).
 - **Modulator presets: PRESET.** Pick mode loads Surge's modulator presets (`data/modulator_presets`: Envelope,
   Formula, LFO, MSEG, Step Seq, 100 in all, and the user's `Modulator Presets`) into an LFO for the selected control
   (`mod_preset`): into the selected routing's LFO, or, when the selected entry is not an LFO's routing, into the first

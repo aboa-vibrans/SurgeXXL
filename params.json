@@ -9482,6 +9482,69 @@
    "default": 0.0,
    "display": "string",
    "type": "readout"
+  },
+  {
+   "key": "mod_can_ctl",
+   "name": "Mod Pick Can Clear Control",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_can_page",
+   "name": "Mod Pick Can Clear Page",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_can_src",
+   "name": "Mod Pick Can Clear Source",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_can_cc",
+   "name": "Mod Pick Has CC",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_can_learn",
+   "name": "Mod Pick Can Learn",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_pending",
+   "name": "Mod List Pending Row",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mod_bar_ml",
+   "name": "Mod Pick Prompt Mod Page",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
   }
  ]
 }

@@ -877,7 +877,14 @@
 #define P_MP_INFO_2 874
 #define P_MP_INFO_3 875
 #define P_MP_INFO_4 876
-#define P_COUNT 877
+#define P_MOD_CAN_CTL 877
+#define P_MOD_CAN_PAGE 878
+#define P_MOD_CAN_SRC 879
+#define P_MOD_CAN_CC 880
+#define P_MOD_CAN_LEARN 881
+#define P_ML_PENDING 882
+#define P_MOD_BAR_ML 883
+#define P_COUNT 884
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 81
