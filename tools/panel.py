@@ -462,11 +462,25 @@ text(T, 1012, 404, 230, "LOOP", 22, DIM, align="left")
 seg(T, "ms_loop", grid(1012, 432, 76, 50, 3, 3, gx=4), ["ONCE", "LOOP", "GATED"], fs=22)
 text(T, 1012, 494, 230, "MODE", 22, DIM, align="left")
 seg(T, "ms_mode", grid(1012, 522, 116, 50, 2, 2, gx=4), ["LFO", "ENVELOPE"], fs=22)
+# FORMULA: the selected LFO's formula, read only (gen_params "the formula view"): FS_LINES lines, each its number (only
+# on a line's first part) and its text; a pad over them (a drag scrolls, the wheel a line a click); UP / DOWN a page,
+# where it is, SCROLL (the Q-Link)
 on("FORMULA")
 frame(T, 12, 26, 1256, 590, "FORMULA")
-text(T, 30, 52, 600, "The selected LFO's formula", 22, DIM, align="left")
-text(T, 30, 78, 600, "plays when its shape is Formula.", 22, DIM, align="left")
-text(T, 30, 300, 1220, "The FORMULA editor will be here.", 30, DIM)
+readout(T, "fs_info", 70, 52, 570, 44, size=34, colour="cfcfcf")
+FS_Y, FS_P = 112, gen_params.FS_LINE_PX
+lcd(T, 32, FS_Y - 8, 1216, gen_params.FS_LINES * FS_P + 16)
+for i in range(gen_params.FS_LINES):
+    readout(T, "fs_num_%d" % (i + 1), 40, FS_Y + i * FS_P, 60, FS_P - 2, size=34, colour="7a7a7a", align="center")   # (MPC ignores right)
+    readout(T, "fs_line_%d" % (i + 1), 114, FS_Y + i * FS_P, 1126, FS_P - 2, size=38, colour="e6e6e6")
+add(T, "pad", "fs_drag", x=32, y=FS_Y - 8, w=1216, h=gen_params.FS_LINES * FS_P + 16, tap="fs_tap", push="fs_tap",
+    kh=gen_params.FS_DRAG_PX)
+_by = FS_Y + gen_params.FS_LINES * FS_P + 22
+button(T, "fs_up", 30, _by, 110, 52, "UP", fs=24)
+button(T, "fs_down", 150, _by, 110, 52, "DOWN", fs=24)
+readout(T, "fs_pos", 280, _by + 4, 500, 44, size=30, colour="cfcfcf")
+text(T, 960, _by + 12, 180, "SCROLL", 22, DIM, align="right")
+knob(T, "fs_scroll", 1190, _by + 26, 44, "", value=False)
 on()
 seg(T, "lfo_sel", grid(650, 50, 94, 44, 6, 6, gx=5), fs=24)
 
@@ -910,7 +924,7 @@ DEFAULT_QLINKS = {
                "feg_mode"],
     "stepseq": ["seq_%d" % (i + 1) for i in range(16)] + ["seq_start", "seq_end", "lfo_sel"] + ["-"] * 13 +
                ["ms_point", "ms_value", "ms_time", "ms_bend", "ms_type", "ms_loop", "ms_mode", "lfo_sel"] +
-               ["-"] * 8 + ["lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
+               ["-"] * 8 + ["fs_scroll", "lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
     "mod": ["ml_depth_%d" % (r + 1) for r in range(gen_params.ML_ROWS)],
     "fx": ["fx_p1", "fx_p2", "fx_p3", "fx_p4", "fx_p5", "fx_p6", "fx_p7", "fx_p8",
            "fx_p9", "fx_p10", "fx_p11", "fx_p12", "fx_type", "fx_sel", "fx_on", "fx_bypass",

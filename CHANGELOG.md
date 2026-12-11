@@ -1,6 +1,17 @@
 # Changelog
 
 ## Unreleased
+- **The FORMULA view** (STEP SEQ's FORMULA sub-page): the selected LFO's Lua formula, read only. 10 lines at a time,
+  each with its number; a long line wraps at 62 bytes (the most a readout hands MPC: the wrapper's `PARAM_TEXT_MAX`),
+  the rest indented and unnumbered. MPC strips a readout's leading spaces, so the code's indent is sent as no-break
+  spaces (2 bytes each: an indented line wraps that much sooner). A drag on the text scrolls it with the finger, the
+  data wheel a line a click, UP / DOWN a page; "Lines a-b of n" says where it is. SCROLL (Q-Link 1; 0..999 with
+  `nudge_pct`, so a click is a line) is reported back whenever the view moves, so a turn past the end comes straight
+  back. The info line says whether the LFO plays it (Surge gives every LFO the default formula, so one that plays
+  something else still shows that). Q-Links: Scroll, LFO. Checked offline (`engine_test`: the tutorials, the
+  wrapping, the indent, DOWN / UP, SCROLL and its report, a drag) and on the virtual Live III (the code and its
+  indent, DOWN, a drag, the wheel). SCROLL's Q-Link there is not checked: the lab's Q-Link turns stopped reaching MPC
+  on every page after its restarts (touches, buttons and taps still did). 27 parameters more (1444).
 - **The MSEG editor** (STEP SEQ's MSEG sub-page, `src/mseg_edit.h`): the selected LFO's MSEG, drawn as Surge plays it
   (100 columns of two 120 px bands, above and below zero: MPC's 16384 px image limit), with a mark under each point
   (orange: the selected one). A tap on the curve selects the nearest point (again: the next one under the finger), a

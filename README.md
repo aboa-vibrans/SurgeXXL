@@ -61,13 +61,13 @@ shows that one.
 | MIXER | Osc 1-3, Ring 1x2, Ring 2x3, Noise: level (fader, value in the window), MUTE, SOLO, ROUTE (F1 / BOTH / F2); Pre-Filter gain; FM routing and depth, Noise Color, Osc Drift; the scene's Volume, Pan, Width |
 | FILTER | Filter configuration (8), waveshaper type and drive; Filter 1 and 2: type, subtype, cutoff, resonance, FEG amount, keytrack; Feedback, Balance, Highpass; Link Resonance, Filter 2 Offset Mode |
 | ENV / LFO | Amp EG and Filter EG: A, D, S, R, Digital / Analog, the three curve shapes (lists); LFO 1-3 and S-LFO 1-3 (Surge's voice LFOs 1-3 and scene LFOs 1-3): shape, rate, phase, amplitude, deform, trigger, unipolar, and its envelope (delay, attack, hold, decay, sustain, release) |
-| STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEPS: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: a place for its editor (to come). The LFO buttons are on all four |
+| STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEPS: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: the selected LFO's formula, read only (a drag or the data wheel scrolls it, UP / DOWN a page). The LFO buttons are on all four |
 | MOD | The scene's modulation routings as a list, seven rows at a time: number, SOURCE (change it in place), TARGET (a tap selects the row), DEPTH (a slider, value beside it); NEW, CLEAR, CLEAR ALL, UP / DOWN (see [The MOD page](#the-mod-page)) |
 | FX | The 16 slots (A and B inserts, sends, globals 1-4); the selected slot's type, its twelve parameters (named for the type), On; the scene's four send levels and the four returns; FX Chain bypass |
 | PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, PANIC |
 
 The other six voice LFOs and scene LFOs (Surge's 4-6) still run as the patches use them; the pages show 1-3 of each
-because the Force's own automation covers the rest. MSEGs are edited on STEP SEQ's MSEG sub-page; Formula LFOs play as the patch made them (not edited here).
+because the Force's own automation covers the rest. MSEGs are edited on STEP SEQ's MSEG sub-page; Formula LFOs play as the patch made them: FORMULA shows their code, but doesn't edit it.
 
 ## The VOICE / PATCH pop-over
 
@@ -177,7 +177,7 @@ On the bar:
   The box under SOURCE says what the preset will change: when the LFO also modulates other controls, they change
   too. Under the lists, the LFO's Rate, Phase, Amplitude, Deform and envelope (for LFO 1-3 and S-LFO 1-3, the ones the
   ENV / LFO page shows; it selects that LFO). Some presets use an MSEG (edit it on STEP SEQ's MSEG sub-page) or a
-  formula, which SurgeXXL has no editor for yet: they load and play all the same.
+  formula (STEP SEQ's FORMULA sub-page shows it; SurgeXXL can't edit it): they load and play all the same.
 - **DEPTH** sets the selected routing's depth and polarity (a double tap: 0; at 0 the routing stays, silent), and
   **CLEAR** removes it. With a learned CC selected, CLEAR forgets the CC and DEPTH is dimmed; with nothing selected,
   both are.

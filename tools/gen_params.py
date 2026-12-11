@@ -613,6 +613,19 @@ for _b, _bn in (("u", "Upper"), ("l", "Lower")):
 P += [eng_num("msm_%d" % (i + 1), "MSEG Mark %d" % (i + 1), 0, 2, 0, display="int", poll=False)
       for i in range(MSEG_COLS)]
 
+# ---- the formula view (STEP SEQ's FORMULA sub-page) -------------------------------------------------------------------
+# The selected LFO's formula (Surge's Lua code), read only: FS_LINES lines at a time (fs_line_N, each a line or a part of
+# one: a line longer than FS_CHARS wraps, its number fs_num_N only on its first part), scrolled by fs_scroll (the first
+# line shown; a Q-Link), UP / DOWN (a page) or a drag over the code (fs_drag, its pad's touch fs_tap: FS_DRAG_PX px of
+# finger over fs_drag's range, a line per FS_LINE_PX px) and the data wheel there (a line a click).
+FS_LINES, FS_CHARS, FS_LINE_PX, FS_DRAG_PX = 10, 62, 42, 800   # 62: the wrapper hands MPC 63 characters at most (PARAM_TEXT_MAX)
+P += [readout("fs_info", "Formula Info"), readout("fs_pos", "Formula Lines"),
+      eng_num("fs_scroll", "Formula Scroll", 0, 999, 0, display="int", nudge_pct=10, reset=False),
+      trigger("fs_up", "Formula Page Up"), trigger("fs_down", "Formula Page Down"),
+      eng_num("fs_drag", "Formula Drag", 0.0, 1.0, 0.5, reset=False), trigger("fs_tap", "Formula Touch")]
+P += [readout("fs_line_%d" % (i + 1), "Formula Line %d" % (i + 1)) for i in range(FS_LINES)]
+P += [readout("fs_num_%d" % (i + 1), "Formula Line Number %d" % (i + 1)) for i in range(FS_LINES)]
+
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
 assert len(keys) == len(set(keys)), "duplicate key"
@@ -671,6 +684,9 @@ def main():
         f.write("// a pad's knob: rows of finger travel over pb_nav's whole range\n#define PB_DRAG_ROWS %d\n" % PB_DRAG_ROWS)
         f.write("// the OSC page's wavetable name and folder pads: wt_nav's whole range is this many steps of a drag\n"
                 "#define WT_DRAG_STEPS %d\n" % WT_DRAG_STEPS)
+        f.write("// the formula view: lines shown, characters a line, a line's px, its pad's knob px\n#define FS_LINES %d\n"
+                "#define FS_CHARS %d\n#define FS_LINE_PX %d\n#define FS_DRAG_PX %d\n" % (FS_LINES, FS_CHARS, FS_LINE_PX,
+                                                                                    FS_DRAG_PX))
         f.write("// the MSEG editor (src/mseg_edit.h): the curve's columns, levels per band, touch strips, a strip's drag\n"
                 "#define MSEG_COLS %d\n#define MSEG_BAND %d\n#define MSEG_PADS %d\n#define MSEG_DRAG_PX %d\n"
                 "#define MSEG_TYPE_VALUES {%s}\n" % (MSEG_COLS, MSEG_BAND, MSEG_PADS, MSEG_DRAG_PX, ", ".join(str(v) for _, v in MSEG_TYPES)))

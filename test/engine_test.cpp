@@ -553,6 +553,71 @@ void testMseg(void *s, const char *dataDir) {
          "columns a block at most, the MSEG in the state\n", maxPer);
 }
 
+// the FORMULA sub-page: a tutorial's formula, wrapped to the lines MPC can show (62 characters), its numbers on a
+// line's first part only, scrolled by DOWN / UP, the Q-Link and a drag, and what the info says of an LFO without one
+int fsScrollTop(void *s) { return atoi(get(s, "fs_scroll").c_str()); }
+void testFormula(void *s) {
+  int total = atoi(get(s, "test_num_patches").c_str()), at = -1;
+  for (int i = 0; i < total && at < 0; ++i)
+    if (seti(s, "patch", i), get(s, "patch_browse") == "01 A Simple Formula") at = i;
+  CHECK(at >= 0, "FORMULA: the tutorial patch is not listed");
+  if (at < 0) return;
+  tap(s, "patch_load");
+  CHECK(waitLoaded(s), "FORMULA: the tutorial never loaded");
+  std::string keep = get(s, "lfo_sel");
+  seti(s, "lfo_sel", 0);
+  render(s, 256);
+  CHECK(get(s, "fs_info") == "LFO 1 plays this formula", "FORMULA: info %s", get(s, "fs_info").c_str());
+  CHECK(get(s, "fs_line_1") == "-- Tutorial 01" && get(s, "fs_num_1") == "1", "FORMULA: line 1 is %s: %s",
+        get(s, "fs_num_1").c_str(), get(s, "fs_line_1").c_str());
+  // every part fits, and a wrapped part has no number; the last line is reached by SCROLL's highest value
+  seti(s, "fs_scroll", 999);
+  render(s, 128);
+  char key[64];
+  bool told = false;                               // past the end: MPC is told SCROLL's value is the last line's
+  for (int b = 0; b < 4; ++b, render(s, 128))
+    while (mpc_engine_changed(s, key, sizeof key) > 0) told |= !strcmp(key, "fs_scroll");
+  CHECK(told, "FORMULA: SCROLL past the end was not reported");
+  int last = fsScrollTop(s), n = last + FS_LINES, longest = 0, unnumbered = 0, indented = 0, spaced = 0;
+  for (int top = 0; top <= last; top += FS_LINES) {
+    seti(s, "fs_scroll", top);
+    for (int l = 1; l <= FS_LINES; ++l) {
+      char k[32];
+      snprintf(k, sizeof k, "fs_line_%d", l);
+      std::string t = get(s, k);
+      longest = std::max(longest, (int)t.size());
+      indented += !t.compare(0, 2, "\xc2\xa0");      // the indent as no-break spaces: MPC strips leading spaces
+      spaced += !t.empty() && t[0] == ' ';
+      snprintf(k, sizeof k, "fs_num_%d", l);
+      unnumbered += get(s, k).empty();
+    }
+  }
+  CHECK(last > 0 && longest <= FS_CHARS && unnumbered > 0 && indented > 0 && !spaced,
+        "FORMULA: %d lines, the longest %d bytes, %d unnumbered, %d indented, %d with a leading space", n, longest,
+        unnumbered, indented, spaced);
+  char pos[64];
+  snprintf(pos, sizeof pos, "Lines 1-%d of %d", FS_LINES, n);
+  seti(s, "fs_scroll", 0);
+  CHECK(get(s, "fs_pos") == pos, "FORMULA: %s, expected %s", get(s, "fs_pos").c_str(), pos);
+  tap(s, "fs_down");
+  CHECK(fsScrollTop(s) == FS_LINES - 1, "FORMULA: DOWN scrolled to %d", fsScrollTop(s));
+  tap(s, "fs_up");
+  CHECK(fsScrollTop(s) == 0, "FORMULA: UP scrolled to %d", fsScrollTop(s));
+  tap(s, "fs_tap");                                // a drag up: later lines come
+  setf(s, "fs_drag", 0.6), render(s, 128), setf(s, "fs_drag", 0.7), render(s, 128);
+  CHECK(fsScrollTop(s) >= 2, "FORMULA: a drag scrolled to %d", fsScrollTop(s));
+  seti(s, "fs_scroll", 0);
+  seti(s, "lfo_sel", 1);
+  render(s, 128);
+  // (Surge gives every LFO the default formula: LFO 2 has one, unplayed)
+  CHECK(get(s, "fs_info") == "LFO 2 plays Sine, not this formula" && !get(s, "fs_line_1").empty(), "FORMULA: LFO 2: %s, %s",
+        get(s, "fs_info").c_str(), get(s, "fs_line_1").c_str());
+  set(s, "lfo_sel", keep.c_str());
+  render(s, 128);
+  printf("ok   FORMULA view: %d lines of the tutorial, wrapped at %d characters, DOWN / UP, SCROLL, a drag\n", n,
+         FS_CHARS);
+}
+
 void testState(void *s, const char *dataDir) {
   std::string st = get(s, "state");
   CHECK(st.size() > 1000, "state is %zu bytes", st.size());
@@ -2211,6 +2276,7 @@ int main(int argc, char **argv) {
   testMseg(s, data.c_str());
   testState(s, data.c_str());
   testAudioIn(s);
+  testFormula(s);
   // the stage is reused: testSave's patch left there would make the next run's SAVE 002 and change its counts
   std::string saved = get(s, "test_user_dir") + "/Patches/SurgeXXL/SurgeXXL 001.fxp";
   E->destroy(s);

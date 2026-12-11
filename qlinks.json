@@ -1038,6 +1038,14 @@
      "qlinkPage": 4,
      "bank": 1,
      "knob": 1,
+     "key": "fs_scroll",
+     "name": "Formula Scroll"
+    },
+    {
+     "n": 50,
+     "qlinkPage": 4,
+     "bank": 1,
+     "knob": 2,
      "key": "lfo_sel",
      "name": "LFO"
     }

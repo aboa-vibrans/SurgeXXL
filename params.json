@@ -14852,6 +14852,251 @@
    "dynamic_display": true,
    "display": "int",
    "poll": false
+  },
+  {
+   "key": "fs_info",
+   "name": "Formula Info",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_pos",
+   "name": "Formula Lines",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_scroll",
+   "name": "Formula Scroll",
+   "min": 0,
+   "max": 999,
+   "default": 0,
+   "dynamic_display": true,
+   "display": "int",
+   "nudge_pct": 10,
+   "reset": false
+  },
+  {
+   "key": "fs_up",
+   "name": "Formula Page Up",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "fs_down",
+   "name": "Formula Page Down",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "fs_drag",
+   "name": "Formula Drag",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.5,
+   "dynamic_display": true,
+   "reset": false
+  },
+  {
+   "key": "fs_tap",
+   "name": "Formula Touch",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "fs_line_1",
+   "name": "Formula Line 1",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_2",
+   "name": "Formula Line 2",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_3",
+   "name": "Formula Line 3",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_4",
+   "name": "Formula Line 4",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_5",
+   "name": "Formula Line 5",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_6",
+   "name": "Formula Line 6",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_7",
+   "name": "Formula Line 7",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_8",
+   "name": "Formula Line 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_9",
+   "name": "Formula Line 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_line_10",
+   "name": "Formula Line 10",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_1",
+   "name": "Formula Line Number 1",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_2",
+   "name": "Formula Line Number 2",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_3",
+   "name": "Formula Line Number 3",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_4",
+   "name": "Formula Line Number 4",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_5",
+   "name": "Formula Line Number 5",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_6",
+   "name": "Formula Line Number 6",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_7",
+   "name": "Formula Line Number 7",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_8",
+   "name": "Formula Line Number 8",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_9",
+   "name": "Formula Line Number 9",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
+  },
+  {
+   "key": "fs_num_10",
+   "name": "Formula Line Number 10",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "display": "string",
+   "type": "readout"
   }
  ]
 }

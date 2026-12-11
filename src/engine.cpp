@@ -521,6 +521,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int msMoves = 0;
   std::string msNote;
   uint64_t msNoteUntil = 0;
+  // the formula view (STEP SEQ's FORMULA sub-page, gen_params "the formula view"): the selected LFO's code wrapped into
+  // lines (fsLines, each with its number or 0 for a wrapped part: fsNums) for fsKey (its formula, scene and LFO), the
+  // first one shown (fsTop); its pad's drag as ms_drag's
+  std::vector<std::string> fsLines;
+  std::vector<int> fsNums;
+  uint64_t fsKey = 0;
+  int fsTop = 0;
+  float fsDragHost = 0.5f, fsDragMpc = 0.5f, fsDragAcc = 0;
+  bool fsTouched = false;
+  uint64_t fsTouchAt = 0;
+  int fsMoves = 0;
   // the value pop-overs (value_pop, see the top of this file): up for kPopFrames after their control is set.
   // kPopListShare: a list pops up for every value when at least this share of them is cut (0: every list always; above
   // 1: only a value that is cut), a candidate for a preference
@@ -2003,6 +2014,138 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
   }
 
+  // ---- the formula view ----
+  void fsWrap() {
+    auto &fm = patch().formulamods[scene()][lfoIndex()];
+    uint64_t key = (uint64_t)fm.formulaHash * 31 + scene() * 16 + lfoIndex() + 1;
+    if (key == fsKey) return;
+    fsKey = key, fsTop = 0;
+    fsLines.clear(), fsNums.clear();
+    std::string line;
+    int num = 0;
+    auto flush = [&]() {
+      ++num;
+      std::string l = line;
+      line.clear();
+      while (!l.empty() && (l.back() == '\r' || l.back() == ' ')) l.pop_back();
+      bool first = true;
+      // parts of FS_CHARS bytes at most, broken after a space where there is one. MPC strips a readout's leading
+      // spaces: the indent is sent as no-break spaces (2 bytes each in UTF-8, so a part's text is that much shorter)
+      do {
+        size_t lead = l.empty() ? 0 : std::min(l.find_first_not_of(' '), (size_t)16), room = FS_CHARS - 2 * lead;
+        std::string body = l.substr(std::min(lead, l.size()));
+        size_t cut = body.size();
+        if (cut > room) {
+          size_t sp = body.rfind(' ', room - 1);   // (the space kept: room at most)
+          cut = sp != std::string::npos && sp > room / 2 ? sp + 1 : room;
+        }
+        std::string part;
+        for (size_t k = 0; k < lead; ++k) part += "\xc2\xa0";
+        fsLines.push_back(part + body.substr(0, cut)), fsNums.push_back(first ? num : 0);
+        l = cut < body.size() ? std::string(std::min(lead + 4, (size_t)16), ' ') + body.substr(cut) : "";   // (indented)
+        first = false;
+      } while (!l.empty());
+    };
+    for (char ch : fm.formulaString) {
+      if (ch == '\n') flush();
+      else if (ch == '\t') line += "  ";
+      else line += ch;
+    }
+    if (!line.empty()) flush();
+  }
+  int fsMaxTop() { return std::max(0, (int)fsLines.size() - FS_LINES); }
+  void fsScroll(int top) {
+    fsWrap();
+    top = clampi(top, 0, fsMaxTop());
+    if (top != fsTop) fsTop = top, bump(), restDue[P_FS_SCROLL] = true;   // (SCROLL's Q-Link from where it is now)
+  }
+  std::string fsInfo() {
+    char t[160], name[16];
+    snprintf(name, sizeof name, lfo < 3 ? "LFO %d" : "S-LFO %d", lfo % 3 + 1);
+    int shape = patch().scene[scene()].lfo[lfoIndex()].shape.val.i;
+    fsWrap();
+    if (fsLines.empty()) snprintf(t, sizeof t, "%s has no formula", name);
+    else if (shape == lt_formula) snprintf(t, sizeof t, "%s plays this formula", name);
+    else snprintf(t, sizeof t, "%s plays %s, not this formula", name, lt_names[clampi(shape, 0, n_lfo_types - 1)]);
+    return t;
+  }
+  void fsDrag(float v) {                       // as msegDrag: a drag scrolls with the finger, the wheel a line a click
+    float d = v - fsDragHost, dm = v - fsDragMpc;
+    fsDragMpc = v;
+    if (fabsf(dm) < fabsf(d)) d = dm;
+    bool drag = fsTouched && frames - fsTouchAt < kTouchFrames;
+    fsDragHost = v;
+    if (!drag && (v < 0.2f || v > 0.8f)) fsDragHost = 0.5f, restDue[P_FS_DRAG] = true;
+    if (fabsf(d) < 1e-5f || fabsf(d) > 0.6f || loading) return;
+    int steps;
+    if (drag) {
+      fsTouchAt = frames, ++fsMoves;
+      fsDragAcc += d * FS_DRAG_PX / FS_LINE_PX;
+      steps = (int)fsDragAcc;
+      fsDragAcc -= steps;                      // (the finger up: the code goes up with it, later lines come)
+    } else {
+      fsTouched = false;
+      steps = (int)lroundf(d / kWheelStep);
+      if (!steps) steps = d > 0 ? 1 : -1;
+    }
+    fsScroll(fsTop + steps);
+  }
+  void fsTick() {
+    if (fsTouched && fsMoves && frames - fsTouchAt >= kDragQuiet) {
+      fsTouched = false, fsMoves = 0;
+      if (fabsf(fsDragHost - 0.5f) > 1e-4f) fsDragHost = 0.5f, restDue[P_FS_DRAG] = true;
+    }
+    if (!loading) {                            // another formula (a patch, a preset): from its top
+      uint64_t k = fsKey;
+      fsWrap();
+      if (fsKey != k) bump();
+    }
+  }
+  bool fsSet(int i, float v) {
+    if (i < P_FS_INFO || i > P_FS_NUM_1 + FS_LINES - 1) return false;
+    switch (i) {
+      case P_FS_SCROLL:                        // past the end: MPC's value back to the last line's, or a turn
+        fsScroll((int)lroundf(v));             // back would do nothing until it came under it
+        if ((int)lroundf(v) != fsTop) restDue[P_FS_SCROLL] = true;
+        break;
+      case P_FS_UP: if (fires(i, v)) fsScroll(fsTop - (FS_LINES - 1)); break;
+      case P_FS_DOWN: if (fires(i, v)) fsScroll(fsTop + FS_LINES - 1); break;
+      case P_FS_TAP: if (fires(i, v)) fsTouched = true, fsTouchAt = frames, fsMoves = 0, fsDragAcc = 0; break;
+      case P_FS_DRAG: fsDrag(v); break;
+      default: break;                          // the readouts
+    }
+    return true;
+  }
+  int fsGet(int i, bool disp, char *buf, int len) {
+    if (i < P_FS_INFO || i > P_FS_NUM_1 + FS_LINES - 1) return -1;
+    fsWrap();
+    fsTop = clampi(fsTop, 0, fsMaxTop());
+    int n = (int)fsLines.size();
+    if (i >= P_FS_LINE_1 && i < P_FS_LINE_1 + FS_LINES) {
+      int l = fsTop + i - P_FS_LINE_1;
+      return put(buf, len, l < n ? fsLines[l] : std::string(""));
+    }
+    if (i >= P_FS_NUM_1 && i < P_FS_NUM_1 + FS_LINES) {
+      int l = fsTop + i - P_FS_NUM_1;
+      if (l >= n || !fsNums[l]) return put(buf, len, "");
+      return snprintf(buf, len, "%d", fsNums[l]);
+    }
+    switch (i) {
+      case P_FS_INFO: return put(buf, len, fsInfo());
+      case P_FS_POS: {
+        char t[64];
+        if (!n) return put(buf, len, "");
+        snprintf(t, sizeof t, "Lines %d-%d of %d", fsTop + 1, std::min(n, fsTop + FS_LINES), n);
+        return put(buf, len, t);
+      }
+      case P_FS_SCROLL:
+        if (disp) return snprintf(buf, len, "%d", fsTop + 1);
+        return snprintf(buf, len, "%d", fsTop);
+      case P_FS_DRAG: return snprintf(buf, len, "%.6f", fsDragHost);
+      default: return snprintf(buf, len, "0");
+    }
+  }
+
   // ---- Modulator presets ----
   // Surge's .modpreset files (data/modulator_presets: Envelope, Formula, LFO, MSEG, Step Seq; the user's Modulator
   // Presets folder), each a whole LFO: its shape and parameters, and its MSEG, step sequence or formula. PRESET (pick
@@ -3352,6 +3495,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       return;
     }
     if (msegSet(i, v)) return;
+    if (fsSet(i, v)) return;
     switch (i) {
       case P_OSC_SEL: osc = clampi((int)lroundf(v), 0, n_oscs - 1); wbOscChanged(); bump(); break;
       case P_LFO_SEL: lfo = clampi((int)lroundf(v), 0, 5); bump(); break;
@@ -3508,6 +3652,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (int n = vpGet(i, disp, buf, len); n >= 0) return n;
     if (int n = msegGet(i, disp, buf, len); n >= 0) return n;
+    if (int n = fsGet(i, disp, buf, len); n >= 0) return n;
     auto &st = synth->storage;
     switch (i) {
       case P_OSC_SEL: return snprintf(buf, len, "%d", osc);
@@ -3880,6 +4025,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     frames += n;
     waveTick(n);
     msegTick();
+    fsTick();
     renderEnd = Clock::now();
   }
 };

@@ -1417,7 +1417,34 @@
 #define P_MSM_98 1414
 #define P_MSM_99 1415
 #define P_MSM_100 1416
-#define P_COUNT 1417
+#define P_FS_INFO 1417
+#define P_FS_POS 1418
+#define P_FS_SCROLL 1419
+#define P_FS_UP 1420
+#define P_FS_DOWN 1421
+#define P_FS_DRAG 1422
+#define P_FS_TAP 1423
+#define P_FS_LINE_1 1424
+#define P_FS_LINE_2 1425
+#define P_FS_LINE_3 1426
+#define P_FS_LINE_4 1427
+#define P_FS_LINE_5 1428
+#define P_FS_LINE_6 1429
+#define P_FS_LINE_7 1430
+#define P_FS_LINE_8 1431
+#define P_FS_LINE_9 1432
+#define P_FS_LINE_10 1433
+#define P_FS_NUM_1 1434
+#define P_FS_NUM_2 1435
+#define P_FS_NUM_3 1436
+#define P_FS_NUM_4 1437
+#define P_FS_NUM_5 1438
+#define P_FS_NUM_6 1439
+#define P_FS_NUM_7 1440
+#define P_FS_NUM_8 1441
+#define P_FS_NUM_9 1442
+#define P_FS_NUM_10 1443
+#define P_COUNT 1444
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 81
@@ -1445,6 +1472,11 @@
 #define PB_DRAG_ROWS 20
 // the OSC page's wavetable name and folder pads: wt_nav's whole range is this many steps of a drag
 #define WT_DRAG_STEPS 20
+// the formula view: lines shown, characters a line, a line's px, its pad's knob px
+#define FS_LINES 10
+#define FS_CHARS 62
+#define FS_LINE_PX 42
+#define FS_DRAG_PX 800
 // the MSEG editor (src/mseg_edit.h): the curve's columns, levels per band, touch strips, a strip's drag
 #define MSEG_COLS 100
 #define MSEG_BAND 120
