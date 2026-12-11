@@ -223,8 +223,10 @@ class Skin:
         for tab in self.tui["pageData"]["tabs"]:
             self.tabs.setdefault(tab["componentName"].split("|")[0], tab["componentName"])
 
-    def page(self, name, state):
-        return sp.page_image(self.tui, self.tabs[name], self.order, self.defs, state).convert("RGB")
+    def page(self, name, state, sub=None):
+        """page name (its first sub-page, or sub: one of panel.SUBPAGES') as MPC would show it in state"""
+        comp = self.tabs[name] if sub is None else "%s|%s" % (name, sub)
+        return sp.page_image(self.tui, comp, self.order, self.defs, state).convert("RGB")
 
 
 def in_frame(page):
@@ -276,6 +278,8 @@ def do_pages(skin, out, patch=PAGES_PATCH):
         if "--keep" in sys.argv:          # full size, to look at closely
             os.makedirs(WORK, exist_ok=True)
             full.save(os.path.join(WORK, "page-%s.png" % panel.PAGE_IDS[i]))
+            for sub in panel.SUBPAGES.get(i, []):
+                skin.page(name, state, sub).save(os.path.join(WORK, "page-%s-%s.png" % (panel.PAGE_IDS[i], sub.lower())))
         page = full.resize((w, h), Image.LANCZOS)
         sheet.paste(page, ((i % 2) * (w + gap), (i // 2) * (h + gap)))
     path = os.path.join(out, "pages.png")

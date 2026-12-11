@@ -1,6 +1,15 @@
 # Changelog
 
 ## Unreleased
+- **STEP SEQ has sub-pages: STEPS, LOOP, MSEG, FORMULA** (as MPC's Keygroup editor: a tap on the page's tab steps
+  through them, each its own screen and its own Q-Links). STEPS and LOOP show the step sequencer (STEPS: the 16 steps
+  on the Q-Links; LOOP: Loop Start, Loop End and the LFO); MSEG and FORMULA are placeholders for their editors, with
+  the LFO on Q-Link 1. The LFO buttons are on all four. Built with the framework's `banks=` (layout.conf), now drawn per
+  sub-page by `tools/panel_art.py` (`panel.SUBPAGES`, `panel.on()`); checked on the virtual Live III (2026-12-11):
+  the tab cycles the four, the LFO picked on one shows on the others, each sub-page's Q-Link 1 turns its own control.
+- **ENV / LFO: a narrower ENVELOPES panel**, the LFO frame 148 px wider (772): the A / D / S / R sliders 72 px apart,
+  DIGITAL / ANALOG smaller, and each curve shape a list (A / D / R popups: Convex / Linear / Concave, Linear /
+  Quadratic / Cubic) in place of a knob with its value beside it. The LFO's controls are spread over the wider frame.
 - **PRESET with no control; MORE always in pick mode.** MORE shows all through pick mode. Its buttons are always
   there, dimmed while they would do nothing (`mod_can_ctl`, `mod_can_page`, `mod_can_src`, `mod_can_cc`,
   `mod_can_learn`), the texts beside them saying why. PRESET (on the bar in its slot, or in MORE) works with no control selected: into the

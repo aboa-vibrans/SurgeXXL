@@ -1388,12 +1388,15 @@ def pad_def(sk, dk, w, h, kh, ring):
     return d
 
 
-def build_page(sk, t):
+def build_page(sk, t, sub=None):
+    """page t's pictures and controls; sub: one of its named sub-pages (panel.SUBPAGES), its own screen"""
     PAGE[0] = t
-    cs = panel.controls(t)
+    cs = [c for c in panel.controls(t) if panel.on_sub(c.get("banks"), sub)]
+    art_items = panel.art_of(t, sub)
+    tag = "%d" % t if sub is None else "%d%s" % (t, sub.lower())   # its images' and definitions' names
     page = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
     d = ImageDraw.Draw(page)
-    for item in panel.ART[t]:
+    for item in art_items:
         if item[0] in ("frame", "lcd", "line", "band"):
             draw_art(d, item)
     for c in cs:
@@ -1417,7 +1420,7 @@ def build_page(sk, t):
         elif c["kind"] == "popup":
             x, y, w, h = c["x"], c["y"], c["w"], c["h"]
             paste(page, field_image(w, h).resize((w * SS, h * SS), Image.LANCZOS), x * SS, y * SS)
-    for item in panel.ART[t]:
+    for item in art_items:
         if item[0] in ("header", "text", "ink"):
             draw_art(d, item)
     draw_vp_triangle(d, 2, 0, panel.VP_TRI)
@@ -1446,7 +1449,7 @@ def build_page(sk, t):
     def pfx(c):
         """a definition's and image's name: the page's own, or the pop-over's (the same on every page, made once; the
         wavetable browser's own, as its copies of BROWSE's and the page's controls have other sizes)"""
-        return {"tables": "sx_wb", "mods": "sx_mp"}.get(c.get("view"), "sx_vp") if c.get("vp") else "sx_%d" % t
+        return {"tables": "sx_wb", "mods": "sx_mp"}.get(c.get("view"), "sx_vp") if c.get("vp") else "sx_%s" % tag
     wheel = sk.wheel          # the definitions that take the data wheel (FOCUS_RING): the film controls, option fields
     pics = []          # Image components added to every sub-page: (image, x, y, w, h, handles)
     pics_after = []    # components added to every sub-page as they are (the live waveform's columns)
@@ -1596,8 +1599,8 @@ def build_page(sk, t):
             place_film(c, box, frames, len(frames), vr)
         elif k in ("ckss", "lit"):
             box, (off, on) = ckss_images(page, c) if k == "ckss" else lit_images(page, c)
-            put(c, ("switch", (sk.save(off, "sx_%d_%s_off.png" % (t, c["key"])),
-                               sk.save(on, "sx_%d_%s_on.png" % (t, c["key"]))), box))
+            put(c, ("switch", (sk.save(off, "sx_%s_%s_off.png" % (tag, c["key"])),
+                               sk.save(on, "sx_%s_%s_on.png" % (tag, c["key"]))), box))
         elif k == "seg" and c.get("look") == "select":
             place_buttons(c, c["rects"], [select_images(r[2], r[3]) for r in c["rects"]])
         elif k == "seg":
@@ -1623,7 +1626,7 @@ def build_page(sk, t):
                              sk.save(on, "%s_%s_on.png" % (pfx(c), c["key"]))), (c["x"], c["y"], c["w"], c["h"])))
         elif k == "pad":                    # the OSC page's wavetable name and folder: its ring shows the wheel's
             kh = gen_params.WT_DRAG_STEPS * gen_params.WT_DRAG_PX
-            dk = "sx_%d_pad_%dx%d" % (t, c["w"], c["h"])
+            dk = "sx_%s_pad_%dx%d" % (tag, c["w"], c["h"])
             if dk not in sk.defs:
                 pad_def(sk, dk, c["w"], c["h"], kh, ring=True)
             m = FOCUS_MARGIN
@@ -1707,10 +1710,10 @@ def build_page(sk, t):
                 rect = (min(xs) - 64, ly, max(xs) - min(xs) + 128, sh)
                 img = label_strip(page, rect, [(cx, names[o][i] if i < len(names[o]) else "", maxw)
                                                for i, cx, maxw in items], lfs, lines)
-                name = sk.save(img, "sx_%d_%s_lbl_%d_%d.png" % (t, by, o, int(ly)))
+                name = sk.save(img, "sx_%s_%s_lbl_%d_%d.png" % (tag, by, o, int(ly)))
                 pics.append((name, rect[0], rect[1], rect[2], rect[3],
                              ["IndexedEnabling/%d/%d/Parameter %d" % (o, n, pidx)]))
-    bg_name = sk.save(down(page, panel.W, panel.H), "sx_bg_%d.png" % t)
+    bg_name = sk.save(down(page, panel.W, panel.H), "sx_bg_%s.png" % tag)
     has_mod = any(c["kind"] == "modbar" for c in cs)
     marks, plates, veils, bar, ask, src_cells = mod_parts(sk, t, cs, page_bar) if has_mod else ([],) * 6
     # the popups drawn as the MOD source list: the page's own (MOD triangle, NEW) and the MOD list's rows' sources
@@ -1765,8 +1768,10 @@ def build_page(sk, t):
         n = occ.get((key, kind), 0)
         occ[(key, kind)] = n + 1
         return cands[min(n, len(cands) - 1)]
-    # rewrite every sub-page of this page
+    # rewrite every sub-page of this page (sub: just that one)
     for tab_def in sk.tabs_of(t):
+        if sub is not None and tab_def["key"].split("|", 1)[1] != sub:
+            continue
         comps = tab_def["value"]["componentsData"]
         out = []
         occ = {}
@@ -1793,7 +1798,7 @@ def build_page(sk, t):
                 fdef = copy.deepcopy(sk.defs[ctype])
                 lab = find_sub(fdef, "Label")
                 w, h = [int(v) for v in child["bounds"]["bounds"].split()[2:]]
-                fdef["key"] = "sx_%d_rowfield_%dx%d" % (t, w, h)
+                fdef["key"] = "sx_%s_rowfield_%dx%d" % (tag, w, h)
                 if fdef["key"] not in sk.defs:
                     img = sk.save(field_image(w, h), "sx_rowfield_%dx%d.png" % (w, h))
                     comps = fdef["value"]["componentsData"]
@@ -1812,7 +1817,7 @@ def build_page(sk, t):
             if own_list and ctype.startswith("shPopField_") and text_of == "Parameter %d" % sk.index[own_list]:
                 # the MOD triangle, NEW: the field's tap toggles the list, its picture is in the background (no text)
                 fdef = copy.deepcopy(sk.defs[ctype])
-                fdef["key"] = "sx_%d_modtri" % t
+                fdef["key"] = "sx_%s_modtri" % tag
                 fdef["value"]["componentsData"] = [cc for cc in fdef["value"]["componentsData"]
                                                    if cc["componentData"]["type"] != "Label"]
                 if fdef["key"] not in sk.defs:
@@ -2077,7 +2082,8 @@ def main():
     sk = Skin(skin)
     n = 0
     for t in range(len(panel.TABS)):
-        n += build_page(sk, t)
+        for sub in panel.SUBPAGES.get(t, [None]):
+            n += build_page(sk, t, sub)
     restyle_popups(sk)
     check_groups(sk)
     write_fit_table()

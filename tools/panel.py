@@ -75,8 +75,29 @@ def options(key):
 C = []
 
 
+# Named sub-pages (MPC's, as its Keygroup editor's: the page's tab switches between them, each its own screen and its own
+# Q-Links): SUBPAGES[tab] = their names. Controls and art made while ON is set are only on those sub-pages (layout.conf's
+# banks=, panel_art draws each sub-page's picture); with ON None, on all of the page's sub-pages. MPC tells the plugin
+# nothing about which sub-page shows: whatever a sub-page needs is its own controls.
+SUBPAGES = {4: ["STEPS", "LOOP", "MSEG", "FORMULA"]}
+ON = None
+
+
+def on(*names):
+    """the following controls and art: only on these sub-pages of their page (none: on all of them)"""
+    global ON
+    ON = tuple(names) or None
+
+
+def on_sub(item_banks, sub):
+    """whether something on sub-pages item_banks (None: all) is on sub-page sub (None: the page as one)"""
+    return item_banks is None or sub is None or sub in item_banks
+
+
 def add(tab, kind, key, **kw):
     d = {"tab": tab, "kind": kind, "key": key}
+    if ON:
+        d["banks"] = ON
     d.update(kw)
     assert key in P, key
     C.append(d)
@@ -203,23 +224,34 @@ def mod_corner(tab, own=True):
 
 # Baked (static) artwork: frames with a title tab, sub-headers, text, LCD windows, lines.
 ART = {t: [] for t in range(len(TABS))}
+ART_ON = {t: [] for t in range(len(TABS))}   # each ART item's sub-pages (ON when it was made)
+
+
+def _art(tab, item):
+    ART[tab].append(item)
+    ART_ON[tab].append(ON)
+
+
+def art_of(tab, sub=None):
+    """the page's art on sub-page sub (None: all of it)"""
+    return [a for a, b in zip(ART[tab], ART_ON[tab]) if on_sub(b, sub)]
 
 
 def frame(tab, x, y, w, h, title):
-    ART[tab].append(("frame", x, y, w, h, title))
+    _art(tab, ("frame", x, y, w, h, title))
 
 
 def header(tab, x, y, w, text):
-    ART[tab].append(("header", x, y, w, text))
+    _art(tab, ("header", x, y, w, text))
 
 
 def text(tab, x, y, w, s, size=16, colour=(255, 255, 255), align="center"):
-    ART[tab].append(("text", x, y, w, s, size, colour, align))
+    _art(tab, ("text", x, y, w, s, size, colour, align))
 
 
 def text_ink(tab, cx, cy, s, size=16, colour=(255, 255, 255)):
     """lettering whose ink (not its font line box) is centred on (cx, cy)"""
-    ART[tab].append(("ink", cx, cy, s, size, colour))
+    _art(tab, ("ink", cx, cy, s, size, colour))
 
 
 def dial_labels(tab, p, cx, cy, r, sweep, texts, size=26, colour=(255, 255, 255)):
@@ -233,11 +265,11 @@ def dial_labels(tab, p, cx, cy, r, sweep, texts, size=26, colour=(255, 255, 255)
 
 
 def lcd(tab, x, y, w, h):
-    ART[tab].append(("lcd", x, y, w, h))
+    _art(tab, ("lcd", x, y, w, h))
 
 
 def line(tab, x, y, w, h, colour=(0x3e, 0x3e, 0x3e)):
-    ART[tab].append(("line", x, y, w, h, colour))
+    _art(tab, ("line", x, y, w, h, colour))
 
 
 # ---------------------------------------------------------------------------------------------------------- 0 OSC
@@ -389,10 +421,12 @@ for i, k in enumerate(("delay", "attack", "hold", "decay", "sustain", "release")
 
 # ---------------------------------------------------------------------------------------------------------- 4 STEP SEQ
 T = 4
+# Sub-pages (SUBPAGES): STEPS and LOOP show the step sequencer (LOOP: its loop and the LFO on the Q-Links), MSEG and
+# FORMULA their editors (to come; for now a frame saying so). The LFO's buttons are on all of them.
+on("STEPS", "LOOP")
 frame(T, 12, 26, 1256, 590, "STEP SEQUENCER")
 text(T, 30, 52, 600, "The selected LFO plays these steps", 22, DIM, align="left")
 text(T, 30, 78, 600, "when its shape is Step Seq.", 22, DIM, align="left")
-seg(T, "lfo_sel", grid(650, 50, 94, 44, 6, 6, gx=5), fs=24)
 for i in range(16):
     slider(T, "seq_%d" % (i + 1), 34 + i * 74, 116, 2.5, str(i + 1), colour="orange", fs=26, bipolar=True,
            value_size=38)
@@ -400,6 +434,15 @@ knob(T, "seq_start", 480, 524, 50, "", value=True, value_size=32)
 knob(T, "seq_end", 800, 524, 50, "", value=True, value_size=32)
 text(T, 280, 512, 160, "LOOP START", 24, align="right")
 text(T, 840, 512, 160, "LOOP END", 24, align="left")
+for _name, _title, _what in (("MSEG", "MSEG", "multi-segment envelope"), ("FORMULA", "FORMULA", "formula")):
+    on(_name)
+    frame(T, 12, 26, 1256, 590, _title)
+    text(T, 30, 52, 600, "The selected LFO's %s" % _what, 22, DIM, align="left")
+    text(T, 30, 78, 600, "plays when its shape is %s." % _title.title().replace("Mseg", "MSEG"), 22, DIM,
+         align="left")
+    text(T, 30, 300, 1220, "The %s editor will be here." % _title, 30, DIM)
+on()
+seg(T, "lfo_sel", grid(650, 50, 94, 44, 6, 6, gx=5), fs=24)
 
 # ---------------------------------------------------------------------------------------------------------- 5 MOD
 # The edited scene's routings as a list (src/engine.cpp, The MOD list), as the desktop Surge XT's: ML_ROWS rows of
@@ -425,7 +468,7 @@ for name, (x, w) in (("#", ML_COLS["num"]), ("SOURCE", ML_COLS["src"]), ("TARGET
 line(T, 24, 78, 1232, 2, (0x4a, 0x4a, 0x4a))
 for r in range(gen_params.ML_ROWS):
     y = ml_row_y(r)
-    ART[T].append(("band", 20, y, 1240, ML["rh"]))      # the row's band (panel_art), empty or not
+    _art(T, ("band", 20, y, 1240, ML["rh"]))      # the row's band (panel_art), empty or not
     n = r + 1
     readout(T, "ml_num_%d" % n, ML_COLS["num"][0], y, ML_COLS["num"][1], ML["rh"], size=34, colour="cfcfcf",
             align="center").update(when="ml_row_%d:On" % n)
@@ -839,7 +882,8 @@ DEFAULT_QLINKS = {
                "lfo_rate", "lfo_phase", "lfo_amp", "lfo_deform", "lfo_shape", "lfo_sel", "lfo_trig", "lfo_uni",
                "lfo_delay", "lfo_attack", "lfo_hold", "lfo_decay", "lfo_sustain", "lfo_release", "aeg_mode",
                "feg_mode"],
-    "stepseq": ["seq_%d" % (i + 1) for i in range(16)] + ["seq_start", "seq_end", "lfo_sel"],
+    "stepseq": ["seq_%d" % (i + 1) for i in range(16)] + ["seq_start", "seq_end", "lfo_sel"] + ["-"] * 13 +
+               ["lfo_sel"] + ["-"] * 15 + ["lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
     "mod": ["ml_depth_%d" % (r + 1) for r in range(gen_params.ML_ROWS)],
     "fx": ["fx_p1", "fx_p2", "fx_p3", "fx_p4", "fx_p5", "fx_p6", "fx_p7", "fx_p8",
            "fx_p9", "fx_p10", "fx_p11", "fx_p12", "fx_type", "fx_sel", "fx_on", "fx_bypass",
@@ -892,7 +936,8 @@ def qlink_order(tab):
                 key = k.get("key") or "-"
                 if key != "-" and key not in allowed:
                     raise SystemExit("qlinks.json: %s is not a control of %s" % (key, TABS[tab]))
-                if key != "-" and key in slots:
+                first = (k["n"] - 1) // QLINK_PAGE * QLINK_PAGE   # (a key may be on each Q-Link page once)
+                if key != "-" and key in slots[first:]:
                     raise SystemExit("qlinks.json: %s is on two knobs of %s" % (key, TABS[tab]))
                 slots.append(key)
             while slots and slots[-1] == "-":
@@ -906,10 +951,15 @@ def qlink_pages(tab):
     MPC One's Q-Link button, or a tap on a control switches banks); "-" keeps a knob empty"""
     order = qlink_order(tab)
     pages = [order[i:i + QLINK_PAGE] for i in range(0, len(order), QLINK_PAGE)]
+    if tab in SUBPAGES:                  # named sub-pages: one Q-Link page each, empty or not
+        assert len(pages) <= len(SUBPAGES[tab]), "%s: more Q-Link pages than sub-pages" % TABS[tab]
+        return pages + [[] for _ in range(len(SUBPAGES[tab]) - len(pages))]
     return [p for p in pages if any(k != "-" for k in p)] or [[]]
 
 
 def qlink_names(tab):
+    if tab in SUBPAGES:
+        return list(SUBPAGES[tab])
     n = len(qlink_pages(tab))
     return [TABS[tab] if n == 1 else "%s %d" % (TABS[tab], i + 1) for i in range(n)]
 
@@ -964,6 +1014,8 @@ def layout_lines():
                                                                          x1 - x0, y1 - y0, c["key"]))
                 if c.get("vp") or c.get("seg_when"):   # (the pop-over's: hidden with it; MOD's row selection never had
                     L[-1] += " when=%s" % c["when"]       # its when=; MORE's bar switch is hidden with MORE: seg_when)
+                if c.get("banks"):
+                    L[-1] += ' banks="%s"' % "|".join(c["banks"])
                 continue
             x, y, w, h = touch_box(c)
             cx, cy = x + w // 2, y + h // 2 + Y0
@@ -983,6 +1035,8 @@ def layout_lines():
                 L.append('readout cx=%d cy=%d w=%d h=%d key=%s' % (cx, cy, w, h, c["key"]))
             if c.get("when") and len(L) > n0:
                 L[-1] += " when=%s" % c["when"]
+            if c.get("banks") and len(L) > n0:
+                L[-1] += ' banks="%s"' % "|".join(c["banks"])
         for name_, keys in zip(qlink_names(t), qlink_pages(t)):
             L.append('qlinks "%s" = %s' % (name_, ",".join(keys)))
         L.append("")

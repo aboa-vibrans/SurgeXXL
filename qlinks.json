@@ -968,6 +968,22 @@
      "knob": 3,
      "key": "lfo_sel",
      "name": "LFO"
+    },
+    {
+     "n": 33,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 1,
+     "key": "lfo_sel",
+     "name": "LFO"
+    },
+    {
+     "n": 49,
+     "qlinkPage": 4,
+     "bank": 1,
+     "knob": 1,
+     "key": "lfo_sel",
+     "name": "LFO"
     }
    ]
   },
