@@ -350,31 +350,42 @@ for i, (k, lab) in enumerate((("feedback", "Feedback"), ("f_balance", "Balance")
 
 # ---------------------------------------------------------------------------------------------------------- 3 ENV / LFO
 T = 3
-frame(T, 12, 26, 616, 590, "ENVELOPES")
-frame(T, 644, 26, 624, 590, "LFO")
+# ENVELOPES narrowed (2026-12-11) to give the LFO frame the room: the sliders 72 px apart, DIGITAL / ANALOG smaller,
+# each curve shape a list (A / D / R, a popup) instead of a knob and its value. A popup's value is MPC height 26 in
+# w - 44 px (the arrow has the rest): 124 px fits "Quadratic"
+ENV_W = 468
+LX = 12 + ENV_W + 16                 # the LFO frame's left edge
+LW = 1268 - LX                       # and its width
+LI = LX + 16                         # its inside's left edge
+LIW = LW - 34                        # and width
+frame(T, 12, 26, ENV_W, 590, "ENVELOPES")
+frame(T, LX, 26, LW, 590, "LFO")
 # the two envelopes one above the other (side by side their eight sliders were too close for readable values)
 for gi, (pre, title, col) in enumerate((("aeg", "AMP EG", "red"), ("feg", "FILTER EG", "yellow"))):
     y0 = 50 + gi * 286
-    header(T, 30, y0, 580, title)
+    header(T, 30, y0, ENV_W - 36, title)
     for i, k in enumerate("adsr"):
-        slider(T, "%s_%s" % (pre, k), 46 + i * 96, y0 + 38, 1.5, k.upper(), colour=col, fs=30, value_size=34)
-    seg(T, "%s_mode" % pre, [(424, y0 + 40, 186, 40), (424, y0 + 86, 186, 40)], ["DIGITAL", "ANALOG"], fs=22)
-    for i, (k, lab) in enumerate((("ash", "ATK"), ("dsh", "DEC"), ("rsh", "REL"))):
-        text(T, 420, y0 + 138 + i * 48, 50, lab, 22, DIM, align="left")
-        knob(T, "%s_%s" % (pre, k), 490, y0 + 150 + i * 48, 40, "", detents=True, value=True, value_side="right",
-             vw=106, value_size=30)
-seg(T, "lfo_sel", grid(660, 52, 94, 44, 6, 6, gx=5), fs=24)
-seg(T, "lfo_shape", grid(660, 104, 113, 40, 5, 10), fs=24)
+        slider(T, "%s_%s" % (pre, k), 34 + i * 72, y0 + 38, 1.5, k.upper(), colour=col, fs=30, value_size=34)
+    seg(T, "%s_mode" % pre, [(334, y0 + 40, 124, 38), (334, y0 + 82, 124, 38)], ["DIGITAL", "ANALOG"], fs=22)
+    for i, (k, lab) in enumerate((("ash", "A"), ("dsh", "D"), ("rsh", "R"))):
+        text(T, 308, y0 + 140 + i * 48, 24, lab, 24, DIM, align="left")
+        popup(T, "%s_%s" % (pre, k), 334, y0 + 134 + i * 48, 124, 40)
+cell = (LIW - 5 * 5) / 6
+seg(T, "lfo_sel", grid(LI, 52, round(cell), 44, 6, 6, gx=5), fs=24)
+cell = (LIW - 4 * 6) / 5
+seg(T, "lfo_shape", grid(LI, 104, round(cell), 40, 5, 10), fs=24)
+step = LIW / 4
 for i, (k, lab) in enumerate((("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lfo_amp", "Amplitude"),
                               ("lfo_deform", "Deform"))):
-    knob(T, k, 728 + i * 144, 252, 68, lab, fs=26, value_size=36)
-text(T, 660, 368, 100, "TRIGGER", 22, DIM, align="left")
-seg(T, "lfo_trig", [(760, 360, 98, 40), (864, 360, 122, 40), (992, 360, 96, 40)], fs=24)
-add(T, "lit", "lfo_uni", x=1100, y=362, size=36)
-text(T, 1144, 368, 108, "UNIPOLAR", 22, align="left")
-header(T, 660, 414, 590, "LFO EG")
+    knob(T, k, round(LI + step / 2 + i * step), 252, 68, lab, fs=26, value_size=36)
+text(T, LI, 368, 100, "TRIGGER", 22, DIM, align="left")
+seg(T, "lfo_trig", [(LI + 100, 360, 110, 40), (LI + 216, 360, 130, 40), (LI + 352, 360, 108, 40)], fs=24)
+add(T, "lit", "lfo_uni", x=LI + 480, y=362, size=36)
+text(T, LI + 524, 368, 108, "UNIPOLAR", 22, align="left")
+header(T, LI, 414, LIW, "LFO EG")
+step = LIW / 6
 for i, k in enumerate(("delay", "attack", "hold", "decay", "sustain", "release")):
-    slider(T, "lfo_%s" % k, 676 + i * 98, 450, 1.1, k.capitalize(), fs=24, value_size=32)
+    slider(T, "lfo_%s" % k, round(LI + step / 2 - 16 + i * step), 450, 1.1, k.capitalize(), fs=24, value_size=32)
 
 # ---------------------------------------------------------------------------------------------------------- 4 STEP SEQ
 T = 4

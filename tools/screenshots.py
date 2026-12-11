@@ -272,7 +272,11 @@ def do_pages(skin, out, patch=PAGES_PATCH):
     gap, w, h = 12, 640, 314
     sheet = Image.new("RGB", (2 * w + gap, 4 * h + 3 * gap), (24, 24, 24))
     for i, name in enumerate(panel.TABS):
-        page = skin.page(name, state).resize((w, h), Image.LANCZOS)
+        full = skin.page(name, state)
+        if "--keep" in sys.argv:          # full size, to look at closely
+            os.makedirs(WORK, exist_ok=True)
+            full.save(os.path.join(WORK, "page-%s.png" % panel.PAGE_IDS[i]))
+        page = full.resize((w, h), Image.LANCZOS)
         sheet.paste(page, ((i % 2) * (w + gap), (i // 2) * (h + gap)))
     path = os.path.join(out, "pages.png")
     sheet.save(path, optimize=True)
