@@ -579,6 +579,40 @@ MP_KNOBS = [("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lfo_amp", "Amplitude
 # steps tall: the whole of wt_nav's range)
 WT_DRAG_STEPS, WT_DRAG_PX = 20, 40
 
+# ---- the MSEG editor (STEP SEQ's MSEG sub-page; src/mseg_edit.h) ---------------------------------------------------------
+# The selected LFO's MSEG. Its points: each segment's start, then the end. The selected point (ms_point) is what VALUE
+# moves; its segment (the one it starts, the last one for the end point) is what TIME, BEND and CURVE change; ADD splits
+# that segment in two at its middle, DELETE removes the point (not the first). The curve: MSEG_COLS columns, each two
+# bands (above zero, msu_t/msu_b; below, msl_t/msl_b) of MSEG_BAND levels, one per px (as the OSC page's waveform: MPC's
+# image limit, 16384 px, keeps a filmstrip of 1-px levels to ~128 px, so two of them stack), MSEG_BAND meaning nothing in
+# the band; under it a row of point marks (msm_: none, a point, the selected point). MSEG_PADS touch strips over them
+# (ms_tap_N on ms_drag): a tap selects the point nearest the strip (again: the next one in it), a vertical drag moves the
+# selected point (MSEG_DRAG_PX px of finger over ms_drag's whole range: the point follows the finger), the data wheel
+# steps the selection.
+MSEG_COLS, MSEG_COL_W, MSEG_BAND, MSEG_PADS, MSEG_DRAG_PX = 100, 12, 120, 20, 480
+# Surge's segment types (MSEGStorage::segment::Type: name, value; 11 is unused)
+MSEG_TYPES = [("Linear", 1), ("Bezier", 2), ("S-Curve", 3), ("Sine", 4), ("Stairs", 5), ("Brownian", 6), ("Square", 7),
+              ("Triangle", 8), ("Hold", 9), ("Sawtooth", 10), ("Bump", 12), ("Smooth Stairs", 13)]
+P += [readout("ms_info", "MSEG Info"),
+      eng_num("ms_point", "MSEG Point", 1, 129, 1, display="int", reset=False),
+      eng_num("ms_value", "MSEG Value", -1.0, 1.0, 0.0),
+      eng_num("ms_time", "MSEG Time", 0.0, 1.0, 0.5, reset=False),
+      eng_num("ms_bend", "MSEG Bend", -1.0, 1.0, 0.0),
+      eng_opts("ms_type", "MSEG Curve", [n for n, _ in MSEG_TYPES]),
+      eng_opts("ms_loop", "MSEG Loop", ["One-shot", "Loop", "Gated"], 1),
+      eng_opts("ms_mode", "MSEG Mode", ["LFO", "Envelope"]),
+      trigger("ms_prev", "MSEG Previous Point"), trigger("ms_next", "MSEG Next Point"),
+      trigger("ms_add", "MSEG Add Point"), trigger("ms_del", "MSEG Delete Point"),
+      eng_num("ms_drag", "MSEG Drag", 0.0, 1.0, 0.5, reset=False)]
+P += [trigger("ms_tap_%d" % (i + 1), "MSEG Touch %d" % (i + 1)) for i in range(MSEG_PADS)]
+for _b, _bn in (("u", "Upper"), ("l", "Lower")):
+    P += [eng_num("ms%st_%d" % (_b, i + 1), "MSEG %s Top %d" % (_bn, i + 1), 0, MSEG_BAND, MSEG_BAND, display="int",
+                  poll=False) for i in range(MSEG_COLS)]
+    P += [eng_num("ms%sb_%d" % (_b, i + 1), "MSEG %s Bottom %d" % (_bn, i + 1), 0, MSEG_BAND, MSEG_BAND - 1,
+                  display="int", poll=False) for i in range(MSEG_COLS)]
+P += [eng_num("msm_%d" % (i + 1), "MSEG Mark %d" % (i + 1), 0, 2, 0, display="int", poll=False)
+      for i in range(MSEG_COLS)]
+
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
 assert len(keys) == len(set(keys)), "duplicate key"
@@ -637,6 +671,9 @@ def main():
         f.write("// a pad's knob: rows of finger travel over pb_nav's whole range\n#define PB_DRAG_ROWS %d\n" % PB_DRAG_ROWS)
         f.write("// the OSC page's wavetable name and folder pads: wt_nav's whole range is this many steps of a drag\n"
                 "#define WT_DRAG_STEPS %d\n" % WT_DRAG_STEPS)
+        f.write("// the MSEG editor (src/mseg_edit.h): the curve's columns, levels per band, touch strips, a strip's drag\n"
+                "#define MSEG_COLS %d\n#define MSEG_BAND %d\n#define MSEG_PADS %d\n#define MSEG_DRAG_PX %d\n"
+                "#define MSEG_TYPE_VALUES {%s}\n" % (MSEG_COLS, MSEG_BAND, MSEG_PADS, MSEG_DRAG_PX, ", ".join(str(v) for _, v in MSEG_TYPES)))
         f.write("// the on-screen keyboard's keys (kb_key's options 1..)\n#define KB_KEYS {%s}\n#define KB_KEY_COUNT %d\n" %
                 (", ".join('"%s"' % k.replace("\\", "\\\\").replace('"', '\\"') for k in KB_KEYS), len(KB_KEYS)))
         f.write("// the sources' short names (the list's), for the bar's prompt\n#define MOD_SOURCE_NAMES {%s}\n" %

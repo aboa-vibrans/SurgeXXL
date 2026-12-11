@@ -463,6 +463,96 @@ void testPop(void *s) {
 }
 
 int waveRun(void *s, int blocks, int *maxPerBlock = nullptr, bool *order = nullptr);
+
+// The MSEG editor (STEP SEQ's MSEG sub-page, src/mseg_edit.h), on LFO 2, whose shape is not MSEG (so only the state's
+// MSEGS section keeps its MSEG): ADD splits the selected segment (the new point selected, the curve the same), DELETE
+// takes a point out, never the first; TIME in LFO mode keeps the cycle; a strip's tap selects the nearest point; the
+// curve is reported in at most kPerBlock columns a block, and drawn (the band above zero has the curve where the
+// points are high); a second instance from the state has the same MSEG.
+int msegPoints(void *s) {
+  std::string p = get(s, "ms_point_display");      // "3 / 7"
+  const char *sl = strchr(p.c_str(), '/');
+  return sl ? atoi(sl + 1) : 0;
+}
+int msegDrain(void *s, int blocks, int *maxPerBlock) {
+  int total = 0;
+  char key[64];
+  for (int b = 0; b < blocks; ++b) {
+    render(s, 128);
+    int in = 0;
+    while (mpc_engine_changed(s, key, sizeof key) > 0)
+      if (!strncmp(key, "msu", 3) || !strncmp(key, "msl", 3) || !strncmp(key, "msm_", 4)) ++in;
+    total += in;
+    if (in > *maxPerBlock) *maxPerBlock = in;
+  }
+  return total;
+}
+void testMseg(void *s, const char *dataDir) {
+  std::string keep = get(s, "lfo_sel");
+  seti(s, "lfo_sel", 1);
+  set(s, "lfo_shape", "0");
+  render(s, 256);
+  CHECK(get(s, "ms_info").find("not this MSEG") != std::string::npos, "MSEG: info on a Sine LFO: %s",
+        get(s, "ms_info").c_str());
+  seti(s, "ms_mode", 0);                           // LFO mode: one cycle
+  render(s, 128);
+  int n0 = msegPoints(s);
+  CHECK(n0 >= 2, "MSEG: LFO 2 has points (%d)", n0);
+  seti(s, "ms_point", 1);
+  tap(s, "ms_add");
+  CHECK(msegPoints(s) == n0 + 1 && get(s, "ms_point") == "2", "MSEG: ADD: %d points, point %s selected",
+        msegPoints(s), get(s, "ms_point").c_str());
+  setf(s, "ms_value", 0.8);
+  setf(s, "ms_time", 0.25);
+  render(s, 128);
+  CHECK(fabs(atof(get(s, "ms_value").c_str()) - 0.8) < 1e-4, "MSEG: VALUE reads %s", get(s, "ms_value").c_str());
+  CHECK(fabs(atof(get(s, "ms_time").c_str()) - 0.25) < 1e-3, "MSEG: TIME reads %s", get(s, "ms_time").c_str());
+  double sum = 0;                                  // the segments' shares of the cycle still add up to it
+  for (int i = 1; i < msegPoints(s); ++i) seti(s, "ms_point", i), sum += atof(get(s, "ms_time_display").c_str());
+  CHECK(fabs(sum - 100.0) < 0.5, "MSEG: LFO mode: the segments make %.2f %% of the cycle", sum);
+  int maxPer = 0;
+  msegDrain(s, 200, &maxPer);
+  CHECK(maxPer <= 16, "MSEG: %d columns reported in one block", maxPer);
+  int high = 0;                                    // point 2 at +0.8: the band above zero reaches its top fifth
+  for (int c = 1; c <= MSEG_COLS; ++c) {
+    char k[16];
+    snprintf(k, sizeof k, "msut_%d", c);
+    if (atoi(get(s, k).c_str()) < MSEG_BAND / 5) ++high;
+  }
+  CHECK(high > 0, "MSEG: the curve doesn't reach +0.8");
+  seti(s, "ms_point", 1);
+  tap(s, "ms_del");
+  CHECK(msegPoints(s) == n0 + 1 && get(s, "ms_info").find("first point") != std::string::npos,
+        "MSEG: DELETE of the first point: %d points, %s", msegPoints(s), get(s, "ms_info").c_str());
+  tap(s, "ms_tap_20");                             // the last strip: the end point
+  CHECK(atoi(get(s, "ms_point").c_str()) == msegPoints(s), "MSEG: the last strip selects point %s of %d",
+        get(s, "ms_point").c_str(), msegPoints(s));
+  seti(s, "ms_point", 2);
+  tap(s, "ms_del");
+  CHECK(msegPoints(s) == n0, "MSEG: DELETE: %d points", msegPoints(s));
+  tap(s, "ms_add");
+  setf(s, "ms_value", 0.1);
+  render(s, 128);
+  // the state keeps it, though LFO 2 doesn't play it
+  void *t = E->create(dataDir);
+  set(t, "state", get(s, "state").c_str());
+  seti(t, "lfo_sel", 1);
+  render(t, 256);
+  int n = msegPoints(s), same = msegPoints(t) == n;
+  for (int i = 1; same && i <= n; ++i) {
+    seti(s, "ms_point", i), seti(t, "ms_point", i);
+    same = get(s, "ms_value") == get(t, "ms_value") && get(s, "ms_time") == get(t, "ms_time") &&
+           get(s, "ms_type") == get(t, "ms_type");
+  }
+  CHECK(same, "MSEG: the state's MSEG (%d points) differs from the instance's (%d)", msegPoints(t), n);
+  E->destroy(t);
+  seti(s, "ms_point", 1);                          // (the selection is the instance's: as a new one has it)
+  set(s, "lfo_sel", keep.c_str());
+  render(s, 128);
+  printf("ok   MSEG editor: ADD, DELETE (not the first point), VALUE, TIME in LFO mode, a strip's tap, the curve %d "
+         "columns a block at most, the MSEG in the state\n", maxPer);
+}
+
 void testState(void *s, const char *dataDir) {
   std::string st = get(s, "state");
   CHECK(st.size() > 1000, "state is %zu bytes", st.size());
@@ -474,6 +564,10 @@ void testState(void *s, const char *dataDir) {
   for (const KeyDef &k : kKeys) {
     if (k.bind == B_ENGINE && (strstr(k.key, "_prev") || strstr(k.key, "_next") || strstr(k.key, "learn"))) continue;
     if (!strcmp(k.key, "wave_info")) continue;   // the instance's own timing, not part of the sound
+    // the MSEG editor's curve as each instance has reported it so far, and its drag
+    if (!strncmp(k.key, "msu", 3) || !strncmp(k.key, "msl", 3) || !strncmp(k.key, "msm_", 4) ||
+        !strcmp(k.key, "ms_drag") || !strcmp(k.key, "ms_info"))   // (and its notes for a while)
+      continue;
     // pick mode's taps rest where the instance's last tap left them (MPC's UNDO needs it), not part of the sound
     if (!strncmp(k.key, "mod_pick", 8) || !strncmp(k.key, "mod_clear", 9) || !strcmp(k.key, "mod_done") ||
         !strncmp(k.key, "mod_start", 9) || !strcmp(k.key, "mod_forget_cc") || !strcmp(k.key, "mod_cc_chan") ||
@@ -1813,6 +1907,7 @@ int waveRun(void *s, int blocks, int *maxPerBlock, bool *order) {
     render(s, 128);
     int inBlock = 0, last = -1, wraps = 0;
     while (mpc_engine_changed(s, key, sizeof key) > 0) {
+      if (strncmp(key, "wf_", 3) && strncmp(key, "wb_", 3)) continue;   // (the MSEG editor's columns, the others)
       int c = atoi(key + 3);                         // wf_N (a column's top) or wb_N (its bottom), in that order
       if (c < last) ++wraps;
       last = c, ++inBlock, ++total;
@@ -2113,6 +2208,7 @@ int main(int argc, char **argv) {
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();
+  testMseg(s, data.c_str());
   testState(s, data.c_str());
   testAudioIn(s);
   // the stage is reused: testSave's patch left there would make the next run's SAVE 002 and change its counts

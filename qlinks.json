@@ -974,6 +974,62 @@
      "qlinkPage": 3,
      "bank": 1,
      "knob": 1,
+     "key": "ms_point",
+     "name": "MSEG Point"
+    },
+    {
+     "n": 34,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 2,
+     "key": "ms_value",
+     "name": "MSEG Value"
+    },
+    {
+     "n": 35,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 3,
+     "key": "ms_time",
+     "name": "MSEG Time"
+    },
+    {
+     "n": 36,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 4,
+     "key": "ms_bend",
+     "name": "MSEG Bend"
+    },
+    {
+     "n": 37,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 5,
+     "key": "ms_type",
+     "name": "MSEG Curve"
+    },
+    {
+     "n": 38,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 6,
+     "key": "ms_loop",
+     "name": "MSEG Loop"
+    },
+    {
+     "n": 39,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 7,
+     "key": "ms_mode",
+     "name": "MSEG Mode"
+    },
+    {
+     "n": 40,
+     "qlinkPage": 3,
+     "bank": 1,
+     "knob": 8,
      "key": "lfo_sel",
      "name": "LFO"
     },

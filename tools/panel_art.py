@@ -1367,6 +1367,45 @@ def wb_pads(sk):
     return sk.wb_parts
 
 
+def mseg_strips(cw, band, mark_h):
+    """the MSEG editor's filmstrips (src/mseg_edit.h): each column shows four, stacked: the upper band's top and bottom
+    strips, the lower band's, each band frame k at the row k of its band (frame band: the curve is not in it), 1 px per
+    level, row 0 at the band's top; and a mark under them.
+      upper top (opaque)    frame t: bright from row t down; above it the LCD's black
+      upper bottom (alpha)  frame b: clear down to row b; below it dim (between the curve and zero)
+      lower top (opaque)    frame t: dim down to row t (between zero and the curve), bright from it; the zero line in
+                            row 0 where it is not bright
+      lower bottom (alpha)  frame b: clear down to row b; below it the LCD's black
+      mark                  frame 0 nothing, 1 a point (a small white triangle), 2 the selected point (a bigger orange
+                            one)"""
+    bg, fill, tip, zero = LCD_FILL + (255,), WAVE_FILL + (255,), WAVE_TIP + (255,), WAVE_ZERO + (255,)
+    n = band + 1
+    strips = [Image.new("RGBA", (cw, band * n), bg), Image.new("RGBA", (cw, band * n), (0, 0, 0, 0)),
+              Image.new("RGBA", (cw, band * n), bg), Image.new("RGBA", (cw, band * n), (0, 0, 0, 0))]
+    ds = [ImageDraw.Draw(im) for im in strips]
+    for k in range(n):
+        y0 = k * band
+        for y in range(band):
+            row = lambda d, colour: d.line((0, y0 + y, cw - 1, y0 + y), fill=colour)   # noqa: E731
+            if k < band and y >= k:
+                row(ds[0], tip)
+            if k < band - 1 and y > k:
+                row(ds[1], fill)
+            if k < band:
+                c = tip if y >= k else fill
+            else:
+                c = bg
+            row(ds[2], zero if y == 0 and c != tip else c)
+            if y > k:
+                row(ds[3], bg)
+    marks = Image.new("RGBA", (cw, mark_h * 3), bg)
+    dm = ImageDraw.Draw(marks)
+    mid = (cw - 1) / 2
+    dm.polygon([(mid, mark_h + 3), (mid - 4, mark_h + 12), (mid + 4, mark_h + 12)], fill=INK + (255,))
+    dm.polygon([(mid, 2 * mark_h + 1), (mid - 6, 2 * mark_h + 15), (mid + 6, 2 * mark_h + 15)], fill=ORANGE + (255,))
+    return [strips[0].convert("RGB"), strips[1], strips[2].convert("RGB"), strips[3], marks.convert("RGB")]
+
+
 def pad_def(sk, dk, w, h, kh, ring):
     """a touch pad: a film knob with nothing to see, kh px tall (its drag's scale) and centred on the pad, the
     framework's focus ring round the pad (shown: ring); its touch sets Tap, a push of the wheel Push"""
@@ -1625,8 +1664,8 @@ def build_page(sk, t, sub=None):
             put(c, ("trig", (sk.save(off, "%s_%s_off.png" % (pfx(c), c["key"])),
                              sk.save(on, "%s_%s_on.png" % (pfx(c), c["key"]))), (c["x"], c["y"], c["w"], c["h"])))
         elif k == "pad":                    # the OSC page's wavetable name and folder: its ring shows the wheel's
-            kh = gen_params.WT_DRAG_STEPS * gen_params.WT_DRAG_PX
-            dk = "sx_%s_pad_%dx%d" % (tag, c["w"], c["h"])
+            kh = c.get("kh", gen_params.WT_DRAG_STEPS * gen_params.WT_DRAG_PX)   # (the MSEG editor's strips: kh=)
+            dk = "sx_%s_pad_%dx%dx%d" % (tag, c["w"], c["h"], kh)
             if dk not in sk.defs:
                 pad_def(sk, dk, c["w"], c["h"], kh, ring=True)
             m = FOCUS_MARGIN
@@ -1668,6 +1707,32 @@ def build_page(sk, t, sub=None):
                                                   "boundsType": "Absolute",
                                                   "bounds": bstr(c["x"] + i * c["col_w"], c["y"], c["col_w"], c["h"]),
                                                   "additionalInvalidatingHandles": list(hnds)}})
+        elif k == "mseg":                   # the MSEG editor's curve and marks (mseg_strips): display only
+            tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith(("shKnob", "shSlider")))
+            band, cw, mh = c["band"], c["col_w"], c["mark_h"]
+            parts = [("ut", "msut_1", band, band + 1, 0), ("ub", "msub_1", band, band + 1, 0),
+                     ("lt", "mslt_1", band, band + 1, band), ("lb", "mslb_1", band, band + 1, band),
+                     ("mk", "msm_1", mh, 3, 2 * band)]
+            for (part, first, ph, nfr, dy), img in zip(parts, mseg_strips(cw, band, mh)):
+                film = copy.deepcopy(find_sub(tmpl, "Knob"))
+                film["componentData"]["data"].update({"filmStrip": sk.save(img, "sx_mseg_%s.png" % part),
+                                                      "numFrames": nfr, "dragOrientation": "Vertical"})
+                sub_bounds(film, 0, 0, cw, ph)
+                mdef = sk.add_def("sx_mseg_%s" % part, [film], tmpl)
+                mdef["value"]["actions"] = []
+                mdef["value"]["ignoreMousePresses"] = True
+                for i in range(c["cols"]):
+                    pics_after.append({"version": 2, "componentData": {"version": 1,
+                                                                       "name": "MSEG %s %d" % (part, i + 1),
+                                                                       "type": mdef["key"],
+                                                                       "data": {"version": 1, "handleName": "Data"}},
+                                       "handle remapping": {"version": 1, "map": [
+                                           {"key": "Data", "value": "Parameter %d" % (sk.index[first] + i)}]},
+                                       "bounds": {"version": 2, "acceptsHWFocus": "No",
+                                                  "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                                  "boundsType": "Absolute",
+                                                  "bounds": bstr(c["x"] + i * cw, c["y"] + dy, cw, ph),
+                                                  "additionalInvalidatingHandles": []}})
         elif k == "pop":
             on_top += pop_overs(sk, t, c, cs, vrects)
         elif k == "modbar":
@@ -1790,6 +1855,9 @@ def build_page(sk, t, sub=None):
             if cd["type"] == "Image" and cd["name"] == "Mode" and \
                     any(h.endswith(vp_hnds + (opts_hnd,)) for h in child["bounds"]["additionalInvalidatingHandles"]):
                 continue                 # ... and for the pop-over's: its pictures have their own
+            if cd["type"] == "Image" and cd["name"] == "Mode" and \
+                    not child["bounds"].get("additionalInvalidatingHandles"):
+                continue                 # ... and for a sub-page's own parts (banks=): this page's background has them
             text_of = next((m["value"] for m in child["handle remapping"]["map"] if m["key"] == "Text"), None)
             row_field = next((k for k in gen_params.ML_SRC_KEYS if k in grids and
                               text_of == "Parameter %d" % sk.index[k]), None)

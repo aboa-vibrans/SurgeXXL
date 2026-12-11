@@ -434,13 +434,39 @@ knob(T, "seq_start", 480, 524, 50, "", value=True, value_size=32)
 knob(T, "seq_end", 800, 524, 50, "", value=True, value_size=32)
 text(T, 280, 512, 160, "LOOP START", 24, align="right")
 text(T, 840, 512, 160, "LOOP END", 24, align="left")
-for _name, _title, _what in (("MSEG", "MSEG", "multi-segment envelope"), ("FORMULA", "FORMULA", "formula")):
-    on(_name)
-    frame(T, 12, 26, 1256, 590, _title)
-    text(T, 30, 52, 600, "The selected LFO's %s" % _what, 22, DIM, align="left")
-    text(T, 30, 78, 600, "plays when its shape is %s." % _title.title().replace("Mseg", "MSEG"), 22, DIM,
-         align="left")
-    text(T, 30, 300, 1220, "The %s editor will be here." % _title, 30, DIM)
+# MSEG: the selected LFO's MSEG (src/mseg_edit.h, gen_params "the MSEG editor"). Its curve (MS_CURVE: two bands of
+# MSEG_BAND px, above and below zero) and the point marks under it; touch strips over both (a tap selects the nearest
+# point, a drag moves it, the wheel steps); under them the selected point and its segment, ADD / DELETE, LOOP and MODE.
+on("MSEG")
+frame(T, 12, 26, 1256, 590, "MSEG")
+readout(T, "ms_info", 70, 52, 570, 44, size=34, colour="cfcfcf")
+MS_X, MS_Y = 40, 112
+MS_W, MS_CURVE, MS_MARK = gen_params.MSEG_COLS * gen_params.MSEG_COL_W, 2 * gen_params.MSEG_BAND, 24
+lcd(T, MS_X - 8, MS_Y - 8, MS_W + 16, MS_CURVE + MS_MARK + 16)
+add(T, "mseg", "msut_1", x=MS_X, y=MS_Y, cols=gen_params.MSEG_COLS, col_w=gen_params.MSEG_COL_W,
+    band=gen_params.MSEG_BAND, mark_h=MS_MARK)
+_pw = MS_W // gen_params.MSEG_PADS
+for i in range(gen_params.MSEG_PADS):
+    add(T, "pad", "ms_drag", x=MS_X + i * _pw, y=MS_Y, w=_pw, h=MS_CURVE + MS_MARK, tap="ms_tap_%d" % (i + 1),
+        push="ms_tap_%d" % (i + 1), kh=gen_params.MSEG_DRAG_PX)
+button(T, "ms_prev", 30, 430, 64, 60, "<", fs=30)
+knob(T, "ms_point", 152, 458, 64, "Point", fs=26, value_size=36)
+button(T, "ms_next", 210, 430, 64, 60, ">", fs=30)
+for _k, _lab, _x in (("ms_value", "Value", 384), ("ms_time", "Time", 524), ("ms_bend", "Bend", 664)):
+    knob(T, _k, _x, 458, 64, _lab, fs=26, value_size=36)
+text(T, 752, 404, 230, "CURVE", 22, DIM, align="left")
+popup(T, "ms_type", 752, 432, 230, 50)
+button(T, "ms_add", 752, 510, 110, 50, "ADD", fs=24)
+button(T, "ms_del", 872, 510, 110, 50, "DELETE", fs=24)
+text(T, 1012, 404, 230, "LOOP", 22, DIM, align="left")
+seg(T, "ms_loop", grid(1012, 432, 76, 50, 3, 3, gx=4), ["ONCE", "LOOP", "GATED"], fs=22)
+text(T, 1012, 494, 230, "MODE", 22, DIM, align="left")
+seg(T, "ms_mode", grid(1012, 522, 116, 50, 2, 2, gx=4), ["LFO", "ENVELOPE"], fs=22)
+on("FORMULA")
+frame(T, 12, 26, 1256, 590, "FORMULA")
+text(T, 30, 52, 600, "The selected LFO's formula", 22, DIM, align="left")
+text(T, 30, 78, 600, "plays when its shape is Formula.", 22, DIM, align="left")
+text(T, 30, 300, 1220, "The FORMULA editor will be here.", 30, DIM)
 on()
 seg(T, "lfo_sel", grid(650, 50, 94, 44, 6, 6, gx=5), fs=24)
 
@@ -883,7 +909,8 @@ DEFAULT_QLINKS = {
                "lfo_delay", "lfo_attack", "lfo_hold", "lfo_decay", "lfo_sustain", "lfo_release", "aeg_mode",
                "feg_mode"],
     "stepseq": ["seq_%d" % (i + 1) for i in range(16)] + ["seq_start", "seq_end", "lfo_sel"] + ["-"] * 13 +
-               ["lfo_sel"] + ["-"] * 15 + ["lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
+               ["ms_point", "ms_value", "ms_time", "ms_bend", "ms_type", "ms_loop", "ms_mode", "lfo_sel"] +
+               ["-"] * 8 + ["lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
     "mod": ["ml_depth_%d" % (r + 1) for r in range(gen_params.ML_ROWS)],
     "fx": ["fx_p1", "fx_p2", "fx_p3", "fx_p4", "fx_p5", "fx_p6", "fx_p7", "fx_p8",
            "fx_p9", "fx_p10", "fx_p11", "fx_p12", "fx_type", "fx_sel", "fx_on", "fx_bypass",
@@ -922,7 +949,7 @@ def controls(tab):
 
 def qlink_order(tab):
     """the page's knob order (keys, "-" for an empty knob): qlinks.json, else the default"""
-    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop", "pad",
+    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop", "pad", "mseg",
                                                                          "modbar") and (not c.get("when") or c.get("qlink"))
                   and not c.get("tri") and not c.get("face") and c["key"] not in gen_params.ML_SRC_KEYS)
     if os.path.exists(QLINK_FILE):
@@ -984,6 +1011,8 @@ def touch_box(c):
         return (c["x"], c["y"], c["w"], c["h"])
     if k == "wave":
         return (c["x"], c["y"], c["cols"] * c["col_w"], c["h"])
+    if k == "mseg":
+        return (c["x"], c["y"], c["cols"] * c["col_w"], 2 * c["band"] + c["mark_h"])
     raise SystemExit("touch_box: %s" % k)
 
 
@@ -1001,7 +1030,7 @@ def layout_lines():
         L.append("[tab %s]" % name)
         for c in controls(t):
             k = c["kind"]
-            if k in ("picture", "wave", "pop", "modbar", "pad"):
+            if k in ("picture", "wave", "pop", "modbar", "pad", "mseg"):
                 continue
             n0 = len(L)
             if k == "seg":

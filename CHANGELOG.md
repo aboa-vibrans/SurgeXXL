@@ -1,6 +1,18 @@
 # Changelog
 
 ## Unreleased
+- **The MSEG editor** (STEP SEQ's MSEG sub-page, `src/mseg_edit.h`): the selected LFO's MSEG, drawn as Surge plays it
+  (100 columns of two 120 px bands, above and below zero: MPC's 16384 px image limit), with a mark under each point
+  (orange: the selected one). A tap on the curve selects the nearest point (again: the next one under the finger), a
+  vertical drag moves it, the data wheel steps through the points; POINT (and < >), VALUE, TIME (LFO mode: the
+  segment's share of the cycle, its neighbour taking the rest; Envelope mode: its length, up to 8 cycles), BEND (Surge's
+  control point), CURVE (Surge's 12 segment types), ADD (splits the selected segment at its middle, on the curve), DELETE
+  (the selected point; not the first), LOOP (once, loop, gated) and MODE (LFO, Envelope). The info line says whether the
+  LFO plays it. Q-Links on the sub-page: Point, Value, Time, Bend, Curve, Loop, Mode, LFO. Surge's patch keeps an MSEG
+  only while its LFO's shape is MSEG, so the state keeps every LFO's MSEG too (`MSEGS`, as the steps). The curve's
+  columns are reported 16 a block (the wrapper looks each report up by name). Checked offline (`engine_test`: ADD,
+  DELETE, TIME, a strip's tap, the reports per block, the state) and on the virtual Live III (a tap, a drag, the
+  wheel, ADD, DELETE, CURVE, a Q-Link). 533 parameters more (1417).
 - **STEP SEQ has sub-pages: STEPS, LOOP, MSEG, FORMULA** (as MPC's Keygroup editor: a tap on the page's tab steps
   through them, each its own screen and its own Q-Links). STEPS and LOOP show the step sequencer (STEPS: the 16 steps
   on the Q-Links; LOOP: Loop Start, Loop End and the LFO); MSEG and FORMULA are placeholders for their editors, with

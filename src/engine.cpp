@@ -92,6 +92,7 @@
 #include "hostlog.h"
 #include "filmstrip_purge.h"
 #include "limiter.h"
+#include "mseg_edit.h"
 #include "param_ids.h"
 
 extern "C" {
@@ -510,6 +511,16 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   float dispPrev = 0.f;
   bool inputDrawn = false;                     // the display shows live input (one more cycle when it stops: silence)
   int waveUs = 0;                              // the slowest slice so far (the offline test reads it)
+  // the MSEG editor (STEP SEQ's MSEG sub-page, mseg_edit.h): the selected point, the curve as MPC shows it; its touch
+  // strips' drag (ms_drag, as wt_nav: a drag soon after a strip's touch moves the selected point, otherwise the data
+  // wheel steps the selection); a note in its info line for a while (msNoteUntil)
+  sxxl::MsegEdit mseg;
+  float msDragHost = 0.5f, msDragMpc = 0.5f;
+  bool msTouched = false;
+  uint64_t msTouchAt = 0;
+  int msMoves = 0;
+  std::string msNote;
+  uint64_t msNoteUntil = 0;
   // the value pop-overs (value_pop, see the top of this file): up for kPopFrames after their control is set.
   // kPopListShare: a list pops up for every value when at least this share of them is cut (0: every list always; above
   // 1: only a value that is cut), a candidate for a preference
@@ -911,6 +922,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       popShown = popWant;
       return snprintf(key, len, "%s", kKeys[P_VALUE_POP].key) > 0;
     }
+    if (!loading)
+      if (int m = mseg.changed(); m >= 0) return snprintf(key, len, "%s", kKeys[m].key) > 0;
     return waveChanged(key, len);
   }
 
@@ -1867,6 +1880,129 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     for (int i = 0; i < abs(steps); ++i) wtStepFolder(steps > 0 ? 1 : -1);
   }
+  // ---- the MSEG editor (mseg_edit.h) ----
+  MSEGStorage *msegOf() { return &patch().msegs[scene()][lfoIndex()]; }
+  float msegDeform() { return patch().scene[scene()].lfo[lfoIndex()].deform.val.f; }
+  MSEGStorage *msegEdit() {                    // the MSEG to change: one made first if the LFO has none
+    MSEGStorage *ms = msegOf();
+    sxxl::MsegEdit::ensure(ms, lfoIndex() >= n_lfos_voice);
+    mseg.fix(ms);
+    return ms;
+  }
+  void msegNote(const char *s) { msNote = s, msNoteUntil = frames + 2 * 44100, bump(); }
+  std::string msegInfo() {
+    if (!msNote.empty() && frames < msNoteUntil) return msNote;
+    char t[160], name[16];
+    snprintf(name, sizeof name, lfo < 3 ? "LFO %d" : "S-LFO %d", lfo % 3 + 1);
+    int shape = patch().scene[scene()].lfo[lfoIndex()].shape.val.i;
+    if (msegOf()->n_activeSegments <= 0) snprintf(t, sizeof t, "%s has no MSEG yet: ADD makes one", name);
+    else if (shape == lt_mseg) snprintf(t, sizeof t, "%s plays this MSEG", name);
+    else snprintf(t, sizeof t, "%s plays %s, not this MSEG", name,
+                  lt_names[clampi(shape, 0, n_lfo_types - 1)]);
+    return t;
+  }
+  void msegAction(int i) {
+    MSEGStorage *ms = msegEdit();
+    switch (i) {
+      case P_MS_PREV: mseg.step(ms, -1); break;
+      case P_MS_NEXT: mseg.step(ms, 1); break;
+      case P_MS_ADD:
+        if (!mseg.add(ms, msegDeform())) msegNote("The MSEG is full");
+        break;
+      case P_MS_DEL:
+        if (!mseg.del(ms)) msegNote("The first point stays");
+        break;
+      default:
+        if (i >= P_MS_TAP_1 && i < P_MS_TAP_1 + MSEG_PADS) {
+          mseg.tap(ms, i - P_MS_TAP_1);
+          msTouched = true, msTouchAt = frames, msMoves = 0;
+        }
+        break;
+    }
+    bump();
+  }
+  // ms_drag set by MPC: a strip's drag moves the selected point (the strip's knob is MSEG_DRAG_PX tall: the finger
+  // moves with the curve, whose 2 * MSEG_BAND px are the values -1..1), the data wheel steps the selection
+  void msegDrag(float v) {
+    float d = v - msDragHost, dm = v - msDragMpc;
+    msDragMpc = v;
+    if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
+    bool drag = msTouched && frames - msTouchAt < kTouchFrames;
+    msDragHost = v;
+    if (!drag && (v < 0.2f || v > 0.8f)) msDragHost = 0.5f, restDue[P_MS_DRAG] = true;   // the wheel: room both ways
+    if (fabsf(d) < 1e-5f || fabsf(d) > 0.6f || loading) return;                        // an echo, or not ours
+    MSEGStorage *ms = msegEdit();
+    if (drag) {
+      msTouchAt = frames, ++msMoves;
+      mseg.setValue(ms, mseg.value(ms) + d * 2.f * MSEG_DRAG_PX / (2.f * MSEG_BAND));
+    } else {
+      msTouched = false;
+      int steps = (int)lroundf(d / kWheelStep);
+      mseg.step(ms, steps ? steps : d > 0 ? 1 : -1);
+    }
+    bump();
+  }
+  void msegTick() {                            // after each block: the curve, this block's reports, a drag's end
+    mseg.budget = sxxl::MsegEdit::kPerBlock;
+    if (!loading) mseg.fix(msegOf()), mseg.draw(msegOf(), msegDeform());
+    if (msTouched && msMoves && frames - msTouchAt >= kDragQuiet) {
+      msTouched = false, msMoves = 0;
+      if (fabsf(msDragHost - 0.5f) > 1e-4f) msDragHost = 0.5f, restDue[P_MS_DRAG] = true;
+    }
+    if (!msNote.empty() && frames >= msNoteUntil) msNote.clear(), bump();
+  }
+  // its parameters set by MPC (true: i was one)
+  bool msegSet(int i, float v) {
+    if (i < P_MS_INFO || i > P_MS_TAP_1 + MSEG_PADS - 1) return false;
+    switch (i) {
+      case P_MS_POINT: msegEdit(), mseg.sel = (int)lroundf(v) - 1, mseg.fix(msegOf()), bump(); break;
+      case P_MS_VALUE: { MSEGStorage *ms = msegEdit(); mseg.setValue(ms, v); break; }
+      case P_MS_TIME: { MSEGStorage *ms = msegEdit(); mseg.setTime(ms, v); break; }
+      case P_MS_BEND: { MSEGStorage *ms = msegEdit(); mseg.setBend(ms, v); break; }
+      case P_MS_TYPE: { MSEGStorage *ms = msegEdit(); mseg.setType(ms, (int)lroundf(v)); bump(); break; }
+      case P_MS_LOOP: msegEdit()->loopMode = (MSEGStorage::LoopMode)(clampi((int)lroundf(v), 0, 2) + 1); break;
+      case P_MS_MODE: {
+        MSEGStorage *ms = msegEdit();
+        auto m = lroundf(v) ? MSEGStorage::ENVELOPE : MSEGStorage::LFO;
+        if (m != ms->editMode) Surge::MSEG::modifyEditMode(ms, m), Surge::MSEG::rebuildCache(ms), bump();
+        break;
+      }
+      case P_MS_DRAG: msegDrag(v); break;
+      case P_MS_INFO: break;
+      default:
+        if (fires(i, v)) msegAction(i);
+        break;
+    }
+    return true;
+  }
+  // its values and texts (-1: not one of them)
+  int msegGet(int i, bool disp, char *buf, int len) {
+    if (mseg.owns(i)) return snprintf(buf, len, "%d", mseg.value(i));
+    if (i < P_MS_INFO || i > P_MS_TAP_1 + MSEG_PADS - 1) return -1;
+    MSEGStorage *ms = msegOf();
+    mseg.fix(ms);
+    bool none = ms->n_activeSegments <= 0;
+    switch (i) {
+      case P_MS_INFO: return put(buf, len, msegInfo());
+      case P_MS_POINT:
+        if (disp) return none ? put(buf, len, "-") : snprintf(buf, len, "%d / %d", mseg.sel + 1, ms->n_activeSegments + 1);
+        return snprintf(buf, len, "%d", mseg.sel + 1);
+      case P_MS_VALUE: return snprintf(buf, len, disp ? "%+.2f" : "%.6f", mseg.value(ms));
+      case P_MS_BEND: return snprintf(buf, len, disp ? "%+.2f" : "%.6f", mseg.bend(ms));
+      case P_MS_TIME:
+        if (disp) {
+          mseg.timeText(ms, buf, len);
+          return (int)strlen(buf);
+        }
+        return snprintf(buf, len, "%.6f", mseg.time(ms));
+      case P_MS_TYPE: return snprintf(buf, len, "%d", mseg.type(ms));
+      case P_MS_LOOP: return snprintf(buf, len, "%d", clampi((int)ms->loopMode - 1, 0, 2));
+      case P_MS_MODE: return snprintf(buf, len, "%d", ms->editMode == MSEGStorage::LFO ? 0 : 1);
+      case P_MS_DRAG: return snprintf(buf, len, "%.6f", msDragHost);
+      default: return snprintf(buf, len, "0");          // the triggers
+    }
+  }
+
   // ---- Modulator presets ----
   // Surge's .modpreset files (data/modulator_presets: Envelope, Formula, LFO, MSEG, Step Seq; the user's Modulator
   // Presets folder), each a whole LFO: its shape and parameters, and its MSEG, step sequence or formula. PRESET (pick
@@ -3215,6 +3351,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       undoableSet(i, v);
       return;
     }
+    if (msegSet(i, v)) return;
     switch (i) {
       case P_OSC_SEL: osc = clampi((int)lroundf(v), 0, n_oscs - 1); wbOscChanged(); bump(); break;
       case P_LFO_SEL: lfo = clampi((int)lroundf(v), 0, 5); bump(); break;
@@ -3370,6 +3507,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       }
     }
     if (int n = vpGet(i, disp, buf, len); n >= 0) return n;
+    if (int n = msegGet(i, disp, buf, len); n >= 0) return n;
     auto &st = synth->storage;
     switch (i) {
       case P_OSC_SEL: return snprintf(buf, len, "%d", osc);
@@ -3563,13 +3701,34 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         snprintf(t, sizeof t, " %d %d %.6g %llu", q.loop_start, q.loop_end, q.shuffle, (unsigned long long)q.trigmask);
         steps += t;
       }
-    return std::string(head) + b64enc((const unsigned char *)data, n) + " " + steps;
+    // ... and its MSEG only while its shape is MSEG (SurgePatch.cpp), and the MSEG sub-page edits any LFO's: all of them
+    // go in too, each its segment count, endpoint, edit and loop modes, loop start and end, then each segment's type,
+    // duration, v0, nv1, control point (cpv, cpduration) and flags (useDeform, invertDeform, retriggers: bits 0..3)
+    std::string msegs = " MSEGS";
+    for (int sc = 0; sc < n_scenes; ++sc)
+      for (int l = 0; l < n_lfos; ++l) {
+        auto &m = P.msegs[sc][l];
+        snprintf(t, sizeof t, " %d %d %d %d %d %d", m.n_activeSegments, (int)m.endpointMode, (int)m.editMode,
+                 (int)m.loopMode, m.loop_start, m.loop_end);
+        msegs += t;
+        for (int i = 0; i < m.n_activeSegments; ++i) {
+          auto &g = m.segments[i];
+          char u[160];
+          snprintf(u, sizeof u, " %d %.7g %.7g %.7g %.7g %.7g %d", (int)g.type, g.duration, g.v0, g.nv1, g.cpv,
+                   g.cpduration, g.useDeform | g.invertDeform << 1 | g.retriggerFEG << 2 | g.retriggerAEG << 3);
+          msegs += u;
+        }
+      }
+    return std::string(head) + b64enc((const unsigned char *)data, n) + " " + steps + msegs;
   }
   void setState(const char *s) {
     int o, l, f, b, ms, mn, used = 0;
     if (sscanf(s, "SXXL1 %d %d %d %d %d %d %n", &o, &l, &f, &b, &ms, &mn, &used) != 6 || !used) return;
     std::vector<unsigned char> raw;
     std::string body(s + used), steps;
+    std::string msegs;
+    size_t mp = body.find(" MSEGS");
+    if (mp != std::string::npos) msegs = body.substr(mp + 6), body.resize(mp);
     size_t sp = body.find(" STEPS");
     if (sp != std::string::npos) steps = body.substr(sp + 6), body.resize(sp);
     if (!b64dec(body.c_str(), raw) || raw.empty()) return;
@@ -3605,9 +3764,39 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         }
     }
   steps_done:
+    if (!msegs.empty()) setMsegs(msegs.c_str());
     afterPatchLoad();
     modSlot = clampi(ms, 0, 63);
     modNewSrc = clampi(mn, 1, n_modsources - 1);
+  }
+
+  // the state's MSEGs (stateString()); a state cut short leaves the rest as the patch had them
+  void setMsegs(const char *q) {
+    int nread = 0;
+    for (int sc = 0; sc < n_scenes; ++sc)
+      for (int l = 0; l < n_lfos; ++l) {
+        int n, ep, em, lm, ls, le;
+        if (sscanf(q, " %d %d %d %d %d %d%n", &n, &ep, &em, &lm, &ls, &le, &nread) != 6 || n < 0 || n > max_msegs) return;
+        q += nread;
+        MSEGStorage m = patch().msegs[sc][l];
+        m.n_activeSegments = n;
+        m.endpointMode = ep == MSEGStorage::LOCKED ? MSEGStorage::LOCKED : MSEGStorage::FREE;
+        m.editMode = em == MSEGStorage::LFO ? MSEGStorage::LFO : MSEGStorage::ENVELOPE;
+        m.loopMode = (MSEGStorage::LoopMode)clampi(lm, 1, 3);
+        m.loop_start = ls, m.loop_end = le;
+        for (int i = 0; i < n; ++i) {
+          int ty, fl;
+          float du, v0, v1, cv, cd;
+          if (sscanf(q, " %d %f %f %f %f %f %d%n", &ty, &du, &v0, &v1, &cv, &cd, &fl, &nread) != 7) return;
+          q += nread;
+          auto &g = m.segments[i];
+          g.type = (MSEGStorage::segment::Type)clampi(ty, 1, 13);
+          g.duration = du, g.v0 = v0, g.nv1 = v1, g.cpv = cv, g.cpduration = cd;
+          g.useDeform = fl & 1, g.invertDeform = fl >> 1 & 1, g.retriggerFEG = fl >> 2 & 1, g.retriggerAEG = fl >> 3 & 1;
+        }
+        if (n > 0) Surge::MSEG::rebuildCache(&m);
+        patch().msegs[sc][l] = m;
+      }
   }
 
   // ---- MIDI ----
@@ -3690,6 +3879,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     frames += n;
     waveTick(n);
+    msegTick();
     renderEnd = Clock::now();
   }
 };
