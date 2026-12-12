@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **ENV / LFO: all 12 LFOs, and a picture of the selected one.** LFO 1-6 and S-LFO 1-6 (Surge's voice and scene
+  LFOs; before, LFO 1-3 and S-LFO 1-3), as two groups of numbered buttons under "LFO" and "S-LFO", apart, the S-LFOs on
+  a tinted plate; STEP SEQ's sub-pages have the 12 too (1-6, S1-S6). Under them, across the frame, the LFO view
+  (`src/lfo_view.h`): the LFO as it plays from a note on, a private copy of it (Surge's display mode) run through its
+  EG's delay, attack, hold and decay, a pattern (2 cycles, the step loop, the MSEG), then the release unless it is
+  Forever, each of 121 columns its lowest and highest output (a fast LFO under a slow EG: a band the EG's shape). It is
+  run again when the LFO changes, spread over host blocks (a formula slower: a Lua call each), and drawn as the MSEG
+  curve is (two bands of 48 levels a column, 16 columns reported a block). Then, left to right as an LFO is made:
+  TRIGGER (now a list) and UNIPOLAR over the shapes (a 5 x 2 grid), the shape's Rate / Phase / Amplitude / Deform (a
+  column of knobs, each name and value beside it), the EG it goes through last (its faders as before, 2 x 3). The
+  layout came from brute-force searches (`tools/lfo_layouts.py`: random guillotine layouts of the controls' real
+  footprints, scored). A state keeps the LFO as Surge's index (100 + it: a state from before, with 0-5, still means
+  LFO 1-3 / S-LFO 1-3). Checked offline (`engine_test`: the view draws a sine in every column and follows the shape,
+  its reports per block, the 12 LFOs, the state's LFO and an old state's) and on the virtual Live III (the view follows a shape tap, an Attack drag and S-LFO 4; the TRIGGER list; STEP SEQ shows the same LFO). 484 parameters more (1928).
 - **The FORMULA view** (STEP SEQ's FORMULA sub-page): the selected LFO's Lua formula, read only. 10 lines at a time,
   each with its number; a long line wraps at 62 bytes (the most a readout hands MPC: the wrapper's `PARAM_TEXT_MAX`),
   the rest indented and unnumbered. MPC strips a readout's leading spaces, so the code's indent is sent as no-break

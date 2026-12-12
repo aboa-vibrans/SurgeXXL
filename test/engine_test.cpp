@@ -487,6 +487,80 @@ int msegDrain(void *s, int blocks, int *maxPerBlock) {
   }
   return total;
 }
+// ENV / LFO's wave display (src/lfo_view.h) and the 12 LFOs: the view draws the selected LFO (a sine in every column),
+// follows its shape, reports at most 16 columns a block; LFO 1-6 and S-LFO 1-6 all selectable; a state keeps the
+// selection, and one from before the 12 (its 3-5: S-LFO 1-3) still means what it did
+int lvDrain(void *s, int blocks, int *maxPerBlock) {
+  int total = 0;
+  char key[64];
+  for (int b = 0; b < blocks; ++b) {
+    render(s, 128);
+    int in = 0;
+    while (mpc_engine_changed(s, key, sizeof key) > 0)
+      if (!strncmp(key, "lvu", 3) || !strncmp(key, "lvl", 3)) ++in;
+    total += in;
+    if (in > *maxPerBlock) *maxPerBlock = in;
+  }
+  return total;
+}
+std::string lvPicture(void *s, int *drawn) {
+  std::string pic;
+  *drawn = 0;
+  for (int c = 1; c <= LV_COLS; ++c) {
+    char k[32];
+    snprintf(k, sizeof k, "lvut_%d", c);
+    int ut = atoi(get(s, k).c_str());
+    snprintf(k, sizeof k, "lvlt_%d", c);
+    int lt = atoi(get(s, k).c_str());              // (a band with no wave in it: its top at LV_BAND)
+    snprintf(k, sizeof k, "lvlb_%d", c);
+    int lb = atoi(get(s, k).c_str());
+    *drawn += ut < LV_BAND || lt < LV_BAND;
+    pic += std::to_string(ut) + "," + std::to_string(lt) + "," + std::to_string(lb) + " ";
+  }
+  return pic;
+}
+void testLfoView(void *s, const char *dataDir) {
+  std::string keep = get(s, "lfo_sel");
+  int maxPer = 0, drawn = 0;
+  seti(s, "lfo_sel", 0);
+  set(s, "lfo_shape", "0");                        // Sine
+  lvDrain(s, 120, &maxPer);
+  std::string sine = lvPicture(s, &drawn);
+  CHECK(drawn == LV_COLS, "LFO view: a sine drawn in %d of %d columns", drawn, LV_COLS);
+  set(s, "lfo_shape", "2");                        // Square
+  lvDrain(s, 120, &maxPer);
+  CHECK(lvPicture(s, &drawn) != sine, "LFO view: Square drawn as Sine");
+  CHECK(maxPer <= 16, "LFO view: %d columns reported in one block", maxPer);
+  set(s, "lfo_shape", "0");
+  seti(s, "lfo_sel", 11);
+  render(s, 128);
+  CHECK(get(s, "lfo_sel") == "11", "LFO 12 (S-LFO 6) selected as %s", get(s, "lfo_sel").c_str());
+  lvDrain(s, 120, &maxPer);
+  lvPicture(s, &drawn);
+  CHECK(drawn > 0, "LFO view: S-LFO 6 not drawn");
+  // the state keeps S-LFO 6; one from before the 12 LFOs with 4 (its S-LFO 2) selects S-LFO 2
+  std::string st = get(s, "state");
+  void *t = E->create(dataDir);
+  set(t, "state", st.c_str());
+  CHECK(get(t, "lfo_sel") == "11", "state: LFO %s, expected 11", get(t, "lfo_sel").c_str());
+  int o, l;
+  char rest[8];
+  if (sscanf(st.c_str(), "SXXL1 %d %d%7s", &o, &l, rest) >= 2) {
+    std::string old = st;
+    size_t a = old.find(' ', 6), b = old.find(' ', a + 1);
+    old.replace(a + 1, b - a - 1, "4");
+    set(t, "state", old.c_str());
+    CHECK(get(t, "lfo_sel") == "7", "an old state's LFO 4 (S-LFO 2) is %s", get(t, "lfo_sel").c_str());
+  } else {
+    CHECK(false, "state head: %.30s", st.c_str());
+  }
+  E->destroy(t);
+  set(s, "lfo_sel", keep.c_str());
+  render(s, 128);
+  printf("ok   LFO view: a sine in all %d columns, Square differs, %d columns a block at most; 12 LFOs, the state's "
+         "LFO (and an old state's)\n", LV_COLS, maxPer);
+}
+
 void testMseg(void *s, const char *dataDir) {
   std::string keep = get(s, "lfo_sel");
   seti(s, "lfo_sel", 1);
@@ -631,7 +705,8 @@ void testState(void *s, const char *dataDir) {
     if (!strcmp(k.key, "wave_info")) continue;   // the instance's own timing, not part of the sound
     // the MSEG editor's curve as each instance has reported it so far, and its drag
     if (!strncmp(k.key, "msu", 3) || !strncmp(k.key, "msl", 3) || !strncmp(k.key, "msm_", 4) ||
-        !strcmp(k.key, "ms_drag") || !strcmp(k.key, "ms_info"))   // (and its notes for a while)
+        !strcmp(k.key, "ms_drag") || !strcmp(k.key, "ms_info") ||   // (and its notes for a while)
+        !strncmp(k.key, "lvu", 3) || !strncmp(k.key, "lvl", 3))     // (the LFO view's: as far as its run got)
       continue;
     // pick mode's taps rest where the instance's last tap left them (MPC's UNDO needs it), not part of the sound
     if (!strncmp(k.key, "mod_pick", 8) || !strncmp(k.key, "mod_clear", 9) || !strcmp(k.key, "mod_done") ||
@@ -2274,6 +2349,7 @@ int main(int argc, char **argv) {
   testPresetNoControl(s, init);
   testFilmstripPurge();
   testMseg(s, data.c_str());
+  testLfoView(s, data.c_str());
   testState(s, data.c_str());
   testAudioIn(s);
   testFormula(s);

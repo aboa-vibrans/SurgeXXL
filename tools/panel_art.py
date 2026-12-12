@@ -1707,23 +1707,26 @@ def build_page(sk, t, sub=None):
                                                   "boundsType": "Absolute",
                                                   "bounds": bstr(c["x"] + i * c["col_w"], c["y"], c["col_w"], c["h"]),
                                                   "additionalInvalidatingHandles": list(hnds)}})
-        elif k == "mseg":                   # the MSEG editor's curve and marks (mseg_strips): display only
+        elif k == "mseg":                   # a curve in column strips (mseg_strips): display only. The MSEG editor's
+            # (pfx "ms", with its point marks) and the LFO view's (pfx "lv", mark_h 0: no marks)
             tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith(("shKnob", "shSlider")))
-            band, cw, mh = c["band"], c["col_w"], c["mark_h"]
-            parts = [("ut", "msut_1", band, band + 1, 0), ("ub", "msub_1", band, band + 1, 0),
-                     ("lt", "mslt_1", band, band + 1, band), ("lb", "mslb_1", band, band + 1, band),
-                     ("mk", "msm_1", mh, 3, 2 * band)]
-            for (part, first, ph, nfr, dy), img in zip(parts, mseg_strips(cw, band, mh)):
+            band, cw, mh, pf = c["band"], c["col_w"], c["mark_h"], c.get("pfx", "ms")
+            parts = [("ut", pf + "ut_1", band, band + 1, 0), ("ub", pf + "ub_1", band, band + 1, 0),
+                     ("lt", pf + "lt_1", band, band + 1, band), ("lb", pf + "lb_1", band, band + 1, band),
+                     ("mk", pf + "m_1", mh, 3, 2 * band)]
+            for (part, first, ph, nfr, dy), img in zip(parts, mseg_strips(cw, band, max(mh, 1))):
+                if part == "mk" and not mh:
+                    continue
                 film = copy.deepcopy(find_sub(tmpl, "Knob"))
-                film["componentData"]["data"].update({"filmStrip": sk.save(img, "sx_mseg_%s.png" % part),
+                film["componentData"]["data"].update({"filmStrip": sk.save(img, "sx_%s_%s.png" % (pf, part)),
                                                       "numFrames": nfr, "dragOrientation": "Vertical"})
                 sub_bounds(film, 0, 0, cw, ph)
-                mdef = sk.add_def("sx_mseg_%s" % part, [film], tmpl)
+                mdef = sk.add_def("sx_%s_%s" % (pf, part), [film], tmpl)
                 mdef["value"]["actions"] = []
                 mdef["value"]["ignoreMousePresses"] = True
                 for i in range(c["cols"]):
                     pics_after.append({"version": 2, "componentData": {"version": 1,
-                                                                       "name": "MSEG %s %d" % (part, i + 1),
+                                                                       "name": "%s %s %d" % ("MSEG" if pf == "ms" else "LFO View", part, i + 1),
                                                                        "type": mdef["key"],
                                                                        "data": {"version": 1, "handleName": "Data"}},
                                        "handle remapping": {"version": 1, "map": [

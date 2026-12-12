@@ -402,22 +402,50 @@ for gi, (pre, title, col) in enumerate((("aeg", "AMP EG", "red"), ("feg", "FILTE
     for i, (k, lab) in enumerate((("ash", "A"), ("dsh", "D"), ("rsh", "R"))):
         text(T, 308, y0 + 140 + i * 48, 24, lab, 24, DIM, align="left")
         popup(T, "%s_%s" % (pre, k), 334, y0 + 134 + i * 48, 124, 40)
-cell = (LIW - 5 * 5) / 6
-seg(T, "lfo_sel", grid(LI, 52, round(cell), 44, 6, 6, gx=5), fs=24)
-cell = (LIW - 4 * 6) / 5
-seg(T, "lfo_shape", grid(LI, 104, round(cell), 40, 5, 10), fs=24)
-step = LIW / 4
+# The LFO frame (2026-12-13, chosen from tools/lfo_layouts.py's searches): in reading order, the LFO (all 12: LFO 1-6,
+# S-LFO 1-6, the groups apart and the S-LFOs on a tinted plate), the LFO view across the frame (its wave through its EG,
+# src/lfo_view.h), then left to right what makes it: TRIGGER and UNIPOLAR over the shapes, the shape's parameters (a
+# column of knobs, each name and value beside it), the EG it goes through last.
+LFO_GRP = 14                          # px more between the LFO and S-LFO groups
+LFO_TINT = (0x30, 0x36, 0x42)         # the S-LFO group's plate
+
+
+def lfo_buttons(tab, x, y, w, h, texts, fs, heads=None):
+    """lfo_sel's 12 buttons in a row: LFO 1-6, a gap, S-LFO 1-6 on a tinted plate; heads: a heading over each group"""
+    cw = (w - LFO_GRP - 10 * 4) / 12
+    rects = [(round(x + i * (cw + 4) + (LFO_GRP if i >= 6 else 0)), y, round(cw), h) for i in range(12)]
+    gx = rects[6][0]
+    line(tab, gx - 5, y - 5 - (28 if heads else 0), x + w - gx + 10, h + 10 + (28 if heads else 0), LFO_TINT)
+    if heads:
+        text(tab, x, y - 28, rects[5][0] + rects[5][2] - x, heads[0], 22, DIM)
+        text(tab, gx, y - 28, x + w - gx, heads[1], 22, (0xa8, 0xb8, 0xd0))
+    return seg(tab, "lfo_sel", rects, texts, fs=fs)
+
+
+LV_X, LV_Y = LI, 132
+lfo_buttons(T, LI, 80, LIW, 40, [str(i % 6 + 1) for i in range(12)], 28, heads=("LFO", "S-LFO"))
+lcd(T, LV_X, LV_Y, LIW, 104)
+add(T, "mseg", "lvut_1", x=LV_X + (LIW - gen_params.LV_COLS * gen_params.LV_COL_W) // 2,
+    y=LV_Y + (104 - 2 * gen_params.LV_BAND) // 2, cols=gen_params.LV_COLS, col_w=gen_params.LV_COL_W,
+    band=gen_params.LV_BAND, mark_h=0, pfx="lv")
+# left: TRIGGER (a list) and UNIPOLAR over the shapes
+text(T, LI, 250, 170, "TRIGGER", 22, DIM, align="left")
+popup(T, "lfo_trig", LI, 278, 170, 44)
+add(T, "lit", "lfo_uni", x=LI, y=334, size=36)
+text(T, LI + 44, 340, 120, "UNIPOLAR", 22, align="left")
+seg(T, "lfo_shape", grid(LI, 382, 112, 40, 2, 10, gx=6, gy=6), fs=24)
+# middle: the shape's parameters
 for i, (k, lab) in enumerate((("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lfo_amp", "Amplitude"),
                               ("lfo_deform", "Deform"))):
-    knob(T, k, round(LI + step / 2 + i * step), 252, 68, lab, fs=26, value_size=36)
-text(T, LI, 368, 100, "TRIGGER", 22, DIM, align="left")
-seg(T, "lfo_trig", [(LI + 100, 360, 110, 40), (LI + 216, 360, 130, 40), (LI + 352, 360, 108, 40)], fs=24)
-add(T, "lit", "lfo_uni", x=LI + 480, y=362, size=36)
-text(T, LI + 524, 368, 108, "UNIPOLAR", 22, align="left")
-header(T, LI, 414, LIW, "LFO EG")
-step = LIW / 6
+    cx, cy = LI + 250 + 25, 248 + 33 + i * 74
+    knob(T, k, cx, cy, 50, "", value=True, value_side="right", vw=136, value_size=36, value_dy=14)
+    text(T, cx + 31, cy - 32, 136, lab, 26, align="left")
+# right: the EG, last
+EG_X = 1250 - 276
+header(T, EG_X, 248, 276, "LFO EG")
 for i, k in enumerate(("delay", "attack", "hold", "decay", "sustain", "release")):
-    slider(T, "lfo_%s" % k, round(LI + step / 2 - 16 + i * step), 450, 1.1, k.capitalize(), fs=24, value_size=32)
+    slider(T, "lfo_%s" % k, round(EG_X + 46 - 12 + (i % 3) * 92), 284 + (i // 3) * 160, 1.1, k.capitalize(), fs=24,
+           value_size=32)
 
 # ---------------------------------------------------------------------------------------------------------- 4 STEP SEQ
 T = 4
@@ -482,7 +510,7 @@ readout(T, "fs_pos", 280, _by + 4, 500, 44, size=30, colour="cfcfcf")
 text(T, 960, _by + 12, 180, "SCROLL", 22, DIM, align="right")
 knob(T, "fs_scroll", 1190, _by + 26, 44, "", value=False)
 on()
-seg(T, "lfo_sel", grid(650, 50, 94, 44, 6, 6, gx=5), fs=24)
+lfo_buttons(T, 650, 50, 598, 44, [str(i + 1) for i in range(6)] + ["S%d" % (i + 1) for i in range(6)], 26)
 
 # ---------------------------------------------------------------------------------------------------------- 5 MOD
 # The edited scene's routings as a list (src/engine.cpp, The MOD list), as the desktop Surge XT's: ML_ROWS rows of

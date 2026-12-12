@@ -93,6 +93,7 @@
 #include "filmstrip_purge.h"
 #include "limiter.h"
 #include "mseg_edit.h"
+#include "lfo_view.h"
 #include "param_ids.h"
 
 extern "C" {
@@ -262,7 +263,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   std::unordered_map<std::string, Parameter *> byName;
   std::vector<int> wtPicOf;             // wt_list index -> picture (1-based; 0: none)
 
-  int osc = 0, lfo = 0, fxPos = 0;      // the selected oscillator, LFO (0-5) and FX slot (display position 0-15)
+  int osc = 0, lfo = 0, fxPos = 0;      // the selected oscillator, LFO (Surge's 0-11) and FX slot (display position 0-15)
   int browse = 0;                       // patch browse position in patchOrder
   std::vector<int> patchOrder, wtOrder; // Surge's orderings with the user's own first (the knob reaches them)
   std::string loadedPath, loadedName = "Init";
@@ -515,6 +516,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // strips' drag (ms_drag, as wt_nav: a drag soon after a strip's touch moves the selected point, otherwise the data
   // wheel steps the selection); a note in its info line for a while (msNoteUntil)
   sxxl::MsegEdit mseg;
+  sxxl::LfoView lview;                  // ENV / LFO's wave display (lfo_view.h)
+  unsigned lvBlocks = 0;
   float msDragHost = 0.5f, msDragMpc = 0.5f;
   bool msTouched = false;
   uint64_t msTouchAt = 0;
@@ -557,7 +560,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // ---- Surge parameters ----
   SurgePatch &patch() { return synth->storage.getPatch(); }
   int scene() { return clampi(patch().scene_active.val.i, 0, n_scenes - 1); }
-  int lfoIndex() { return lfo < 3 ? lfo : lfo + 3; }      // LFO 1-3 = Surge's lfo0-2, S-LFO 1-3 = lfo6-8
+  int lfoIndex() { return lfo; }          // LFO 1-6 = Surge's lfo0-5, S-LFO 1-6 = lfo6-11
+  std::string lfoName() {
+    char t[16];
+    snprintf(t, sizeof t, lfo < n_lfos_voice ? "LFO %d" : "S-LFO %d", lfo % n_lfos_voice + 1);
+    return t;
+  }
   int fxSlot() { return fxslot_order[clampi(fxPos, 0, n_fx_slots - 1)]; }
 
   Parameter *resolve(const KeyDef &k) {
@@ -933,8 +941,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       popShown = popWant;
       return snprintf(key, len, "%s", kKeys[P_VALUE_POP].key) > 0;
     }
-    if (!loading)
+    if (!loading) {
       if (int m = mseg.changed(); m >= 0) return snprintf(key, len, "%s", kKeys[m].key) > 0;
+      if (int m = lview.changed(); m >= 0) return snprintf(key, len, "%s", kKeys[m].key) > 0;
+    }
     return waveChanged(key, len);
   }
 
@@ -1904,7 +1914,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   std::string msegInfo() {
     if (!msNote.empty() && frames < msNoteUntil) return msNote;
     char t[160], name[16];
-    snprintf(name, sizeof name, lfo < 3 ? "LFO %d" : "S-LFO %d", lfo % 3 + 1);
+    snprintf(name, sizeof name, "%s", lfoName().c_str());
     int shape = patch().scene[scene()].lfo[lfoIndex()].shape.val.i;
     if (msegOf()->n_activeSegments <= 0) snprintf(t, sizeof t, "%s has no MSEG yet: ADD makes one", name);
     else if (shape == lt_mseg) snprintf(t, sizeof t, "%s plays this MSEG", name);
@@ -2061,7 +2071,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   std::string fsInfo() {
     char t[160], name[16];
-    snprintf(name, sizeof name, lfo < 3 ? "LFO %d" : "S-LFO %d", lfo % 3 + 1);
+    snprintf(name, sizeof name, "%s", lfoName().c_str());
     int shape = patch().scene[scene()].lfo[lfoIndex()].shape.val.i;
     fsWrap();
     if (fsLines.empty()) snprintf(t, sizeof t, "%s has no formula", name);
@@ -2153,7 +2163,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // patch browser's lists on the same parameters (catIdx() 2: cats[2], from mpList), SOURCE (All, Factory, User), TYPE
   // (the top folders) and the presets (the folder under the type, "1 Chords", in each row's info). The presets load
   // into the selected routing's LFO; when the selected entry is not an LFO's routing (none, another source's, the CC),
-  // into the first LFO with no routings at all (LFO 1-3 first, then S-LFO 1-3: those the ENV / LFO page shows), routed
+  // into the first LFO with no routings at all (LFO 1-6 first, then S-LFO 1-6), routed
   // to the control at kNewDepth at the first load. A preset selected loads once the selection rests, as a patch does,
   // and REVERT (the first load kept the whole sound) puts back the sound from before, the routing PRESET made too. The
   // header says which LFO (mp_target), the line under the lists what else it modulates (mp_info: a preset changes
@@ -2191,7 +2201,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return out;
   }
   // the ENV / LFO page's LFO (lfo, 0-5) that is Surge's LFO id (-1: the page doesn't show it)
-  static int lfoShown(int id) { return id < 3 ? id : id >= 6 && id < 9 ? id - 3 : -1; }
+  static int lfoShown(int id) { return id >= 0 && id < n_lfos ? id : -1; }   // (all 12 are on ENV / LFO)
   void mpOpen() {
     if (loading) return;
     asking = false;
@@ -2208,7 +2218,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (pickSrc > 0 && isLFO((modsources)pickSrc)) {   // tap on a control routes it afterwards
         id = pickSrc - ms_lfo1, fresh = lfoRoutings(sc, id).empty();
       } else {
-        for (int k : {0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11})
+        for (int k : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
           if (lfoRoutings(sc, k).empty()) {
             id = k, fresh = true;
             break;
@@ -2221,7 +2231,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     } else if (picked && currentMod(m) && isLFO((modsources)m.src)) {
       sc = m.srcScene, id = m.src - ms_lfo1;
     } else {
-      for (int k : {0, 1, 2, 6, 7, 8, 3, 4, 5, 9, 10, 11})
+      for (int k : {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11})
         if (lfoRoutings(sc, k).empty() && synth->isValidModulation(p->id, (modsources)lfoSource(k))) {
           id = k, fresh = true;
           break;
@@ -3495,10 +3505,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       return;
     }
     if (msegSet(i, v)) return;
+    if (lview.owns(i)) return;                   // (display only)
     if (fsSet(i, v)) return;
     switch (i) {
       case P_OSC_SEL: osc = clampi((int)lroundf(v), 0, n_oscs - 1); wbOscChanged(); bump(); break;
-      case P_LFO_SEL: lfo = clampi((int)lroundf(v), 0, 5); bump(); break;
+      case P_LFO_SEL: lfo = clampi((int)lroundf(v), 0, n_lfos - 1); bump(); break;
       case P_FX_SEL: fxPos = clampi((int)lroundf(v), 0, n_fx_slots - 1); bump(); break;
       case P_WT: wtSelectPos((int)lroundf(v)); break;
       case P_PATCH: browse = clampi((int)lroundf(v), 0, std::max(0, numPatches() - 1)); bump(); break;
@@ -3652,6 +3663,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (int n = vpGet(i, disp, buf, len); n >= 0) return n;
     if (int n = msegGet(i, disp, buf, len); n >= 0) return n;
+    if (lview.owns(i)) return snprintf(buf, len, "%d", lview.value(i));
     if (int n = fsGet(i, disp, buf, len); n >= 0) return n;
     auto &st = synth->storage;
     switch (i) {
@@ -3833,7 +3845,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     synth->populateDawExtraState();            // the learned CCs (LEARN) go in the state with the patch
     unsigned n = synth->saveRaw(&data);
     char head[96];
-    snprintf(head, sizeof head, "SXXL1 %d %d %d %d %d %d ", osc, lfo, fxPos, browse, modSlot, modNewSrc);
+    // (the LFO as 100 + Surge's index: a state from before the 12 LFOs has 0-5, LFO 1-3 and S-LFO 1-3)
+    snprintf(head, sizeof head, "SXXL1 %d %d %d %d %d %d ", osc, 100 + lfo, fxPos, browse, modSlot, modNewSrc);
     // Surge's patch keeps an LFO's steps only while its shape is Step Seq; the STEP SEQ page edits any LFO's, so they
     // all go in the state too (restored after the patch)
     std::string steps = "STEPS";
@@ -3881,7 +3894,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     synth->loadRaw(raw.data(), (int)raw.size(), false);
     synth->loadFromDawExtraState();            // the learned CCs (a state saved before LEARN has none: nothing done)
     osc = clampi(o, 0, n_oscs - 1);
-    lfo = clampi(l, 0, 5);
+    lfo = l >= 100 ? clampi(l - 100, 0, n_lfos - 1) : clampi(l < 3 ? l : l + 3, 0, n_lfos - 1);
     fxPos = clampi(f, 0, n_fx_slots - 1);
     browse = clampi(b, 0, std::max(0, numPatches() - 1));
     loadedName = patch().name;
@@ -4026,6 +4039,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     waveTick(n);
     msegTick();
     fsTick();
+    lview.budget = 0;                          // the LFO view: its run goes on (what it depends on looked at every 4th
+    if (!loading) lview.tick(&synth->storage, scene(), lfoIndex(), (lvBlocks++ & 3) == 0);   // block)
     renderEnd = Clock::now();
   }
 };

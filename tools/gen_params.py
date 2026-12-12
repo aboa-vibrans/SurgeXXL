@@ -28,7 +28,7 @@ SURGE = {p["storage"]: p for p in FACTS["scene"] + FACTS["global"] if "storage" 
 REMOVED_FX = {"Spring Reverb": 27}
 FX_TYPES = [(i, t["name"]) for i, t in enumerate(FACTS["fx_types"]) if i not in REMOVED_FX.values()]
 FX_SLOT_NAMES = ["A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "S1", "S2", "S3", "S4", "G1", "G2", "G3", "G4"]
-LFO_NAMES = ["LFO 1", "LFO 2", "LFO 3", "S-LFO 1", "S-LFO 2", "S-LFO 3"]
+LFO_NAMES = ["LFO %d" % i for i in range(1, 7)] + ["S-LFO %d" % i for i in range(1, 7)]   # Surge's lfo0-11
 MIX_CHANNELS = [("o1", "Osc 1"), ("o2", "Osc 2"), ("o3", "Osc 3"), ("r12", "Ring 1x2"), ("r23", "Ring 2x3"),
                 ("noise", "Noise")]
 MIX_SURGE = {"o1": "o1", "o2": "o2", "o3": "o3", "r12": "ring12", "r23": "ring23", "noise": "noise"}
@@ -548,7 +548,7 @@ MOD_MARK_KEYS = ["mm_" + k for k in PICK_TARGETS]
 # LFO once the selection rests (or, when the selected entry is no LFO's routing, into the first LFO with no routings,
 # routed to the control at the first load), REVERT puts the sound back. mp_target: the header's "into LFO 2 > Cutoff";
 # mp_info: what else the LFO modulates (the preset changes those too), the first of its lines; mp_knobs: the LFO is one the ENV / LFO page
-# shows (LFO 1-3, S-LFO 1-3): its knobs under the lists. The bar's slot (mod_bar_slot, browser.conf bar_button): LEARN or
+# shows (all 12, in the scene shown): its knobs under the lists. The bar's slot (mod_bar_slot, browser.conf bar_button): LEARN or
 # PRESET; MORE's last row has the other (mod_learn_more, mod_preset_more) and the switch.
 P += [trigger("mod_preset", "Mod Pick Preset"), eng_opts("mod_bar_slot", "Mod Pick Bar Button", ["Learn", "Preset"]),
       pick_trigger("mod_learn_more", "Mod Pick MIDI Learn More"), trigger("mod_preset_more", "Mod Pick Preset More"),
@@ -626,6 +626,18 @@ P += [readout("fs_info", "Formula Info"), readout("fs_pos", "Formula Lines"),
 P += [readout("fs_line_%d" % (i + 1), "Formula Line %d" % (i + 1)) for i in range(FS_LINES)]
 P += [readout("fs_num_%d" % (i + 1), "Formula Line Number %d" % (i + 1)) for i in range(FS_LINES)]
 
+# ---- the LFO view (ENV / LFO's wave display, src/lfo_view.h) ---------------------------------------------------------
+# The selected LFO as it plays from a note on: its wave through its EG (delay .. decay, then the release unless it is
+# Forever), over at least a pattern (2 cycles, the step sequence, the MSEG), as MSEG's curve is drawn: LV_COLS columns
+# of LV_COL_W px, each two bands of LV_BAND levels (above and below zero), a band's top and bottom row of the wave in
+# the column (LV_BAND: none). Display only.
+LV_COLS, LV_COL_W, LV_BAND = 121, 6, 48
+for _b, _bn in (("u", "Upper"), ("l", "Lower")):
+    P += [eng_num("lv%st_%d" % (_b, i + 1), "LFO View %s Top %d" % (_bn, i + 1), 0, LV_BAND, LV_BAND, display="int",
+                  poll=False) for i in range(LV_COLS)]
+    P += [eng_num("lv%sb_%d" % (_b, i + 1), "LFO View %s Bottom %d" % (_bn, i + 1), 0, LV_BAND, LV_BAND - 1,
+                  display="int", poll=False) for i in range(LV_COLS)]
+
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
 assert len(keys) == len(set(keys)), "duplicate key"
@@ -690,6 +702,8 @@ def main():
         f.write("// the MSEG editor (src/mseg_edit.h): the curve's columns, levels per band, touch strips, a strip's drag\n"
                 "#define MSEG_COLS %d\n#define MSEG_BAND %d\n#define MSEG_PADS %d\n#define MSEG_DRAG_PX %d\n"
                 "#define MSEG_TYPE_VALUES {%s}\n" % (MSEG_COLS, MSEG_BAND, MSEG_PADS, MSEG_DRAG_PX, ", ".join(str(v) for _, v in MSEG_TYPES)))
+        f.write("// the LFO view (src/lfo_view.h): columns, levels per band\n#define LV_COLS %d\n#define LV_BAND %d\n"
+                % (LV_COLS, LV_BAND))
         f.write("// the on-screen keyboard's keys (kb_key's options 1..)\n#define KB_KEYS {%s}\n#define KB_KEY_COUNT %d\n" %
                 (", ".join('"%s"' % k.replace("\\", "\\\\").replace('"', '\\"') for k in KB_KEYS), len(KB_KEYS)))
         f.write("// the sources' short names (the list's), for the bar's prompt\n#define MOD_SOURCE_NAMES {%s}\n" %
