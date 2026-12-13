@@ -39,7 +39,10 @@ MPC project.
   SurgeXXL hears that track (see [Audio input](#audio-input)).
 - **Double tap to reset**: a double tap on a knob or slider sets it back to Surge's default for it; Enter still opens
   MPC's value overlay.
-- **Every page on Q-Links**, 16 per Q-Link page (two knob banks, switched with the Force's KNOBS button), in an order you can change with the SurgeXXL Q-Link Map.
+- **Every page on Q-Links**, 16 per Q-Link page (two knob banks, switched with the Force's KNOBS button), in an order you can change with the SurgeXXL Q-Link Map. MPC outlines the
+  controls its Q-Links turn now (a box with a "Q" in its corner, one per column of four Q-Links).
+- **The data wheel on the lists**: a tap on a list field (FILTER's types, the waveshaper, TRIGGER, the EG shapes,
+  CURVE, the FX type) gives it the data wheel, which then steps through its options; a push of the wheel opens the list.
 - **Left out**: Spring Reverb (Surge's own build flags it as not working on 32-bit Linux). The 16 patches that use it
   load with that slot off. Airwindows (Surge's effect with 56 Airwindows algorithms inside) is in: 538 patches use it.
   MTS-ESP microtuning is off (it needs a host-wide library); Scala tunings in patches work.

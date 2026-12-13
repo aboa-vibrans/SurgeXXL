@@ -134,6 +134,13 @@ def popup(tab, key, x, y, w, h, **kw):
     return add(tab, "popup", key, x=x, y=y, w=w, h=h, **kw)
 
 
+def wheel_popup(c):
+    """an option field the data wheel steps (the framework's popup wheel=1): a tap gives it MPC's focus, the wheel then
+    steps its option and a push of the wheel opens its list. Not the MOD triangle / NEW (face=: a button), nor the MOD
+    list's source fields (their lists are grids whose first and Rest options have no cell)"""
+    return not c.get("face") and c["key"] not in gen_params.GRID_LIST_KEYS
+
+
 # Pick mode: the MOD triangle in the top right corner of every page with modulation targets (gen_params.MOD_PAGES, a
 # button: gen_params.mod_start_key) shows the bar across the top (BAR): the prompt, SOURCE (that page's source list,
 # gen_params.mod_list_key: MOD_LIST, 7 columns of 58 px tall cells under their headings, over the whole page below the
@@ -1072,7 +1079,9 @@ def layout_lines():
          "theme_ink_faint=6a6a6a", "theme_accent=f29a2e", "theme_accent_hi=ffffff", "theme_knob_face=1c1c1c",
          "theme_knob_ring=f29a2e", "theme_knob_dot=ffffff", "theme_bar=282828", "theme_seg_active=f29a2e",
          "theme_seg_inactive=1c1c1c", "theme_seg_active_tx=111111", "theme_btn_text=ffffff", "theme_tab_on=ffffff",
-         "theme_tab_on_tx=111111", "theme_lcd=1c1c1c", "theme_box=1c1c1c", ""]
+         "theme_tab_on_tx=111111", "theme_lcd=1c1c1c", "theme_box=1c1c1c",
+         "qlink_bounds=column",   # MPC outlines the Q-Link column in use, a "Q" in its corner (as Profit-5 and Mono-101)
+         ""]
     for t, name in enumerate(TABS):
         L.append("[tab %s]" % name)
         for c in controls(t):
@@ -1107,6 +1116,8 @@ def layout_lines():
                 L.append('button cx=%d cy=%d label="%s" key=%s' % (cx, cy, c["text"], c["key"]))
             elif k == "popup":
                 L.append('popup cx=%d cy=%d w=%d h=%d key=%s' % (cx, cy, w, h, c["key"]))
+                if wheel_popup(c):
+                    L[-1] += " wheel=1"   # the field's Data is the option itself: a tap focuses it, the wheel steps it
             elif k == "readout":
                 L.append('readout cx=%d cy=%d w=%d h=%d key=%s' % (cx, cy, w, h, c["key"]))
             if c.get("when") and len(L) > n0:

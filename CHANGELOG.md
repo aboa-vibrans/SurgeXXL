@@ -1,6 +1,21 @@
 # Changelog
 
 ## Unreleased
+- **The data wheel steps the list fields** (FILTER 1 / 2 type, the waveshaper, LFO TRIGGER, the AMP and
+  FILTER EG shapes, the MSEG's CURVE, the FX type: 12 fields). A tap on one gives it MPC's focus (its orange ring)
+  and the wheel then steps its option, one a click; a tap or a push of the wheel opens the list, as before. This is
+  the framework's popup `wheel=1` (the field's Data handle is the option itself, its list toggled through a second
+  handle, "Open"), not tried on a device before. The MOD triangle, NEW and the MOD list's source fields stay as they
+  were (their lists are grids with cells left out). Checked on the virtual Live III: a tap on TRIGGER rings it and
+  opens its list, the wheel steps it with the list open or closed; FILTER 1's type went Off to LP Legacy Ladder in
+  three clicks.
+- **The Q-Link outline**: MPC draws a box with a "Q" in its top left corner round the controls the Q-Links turn,
+  one box per column of four Q-Links, as Profit-5 and Mono-101 do (layout `qlink_bounds=column`). The framework
+  sizes the boxes from layout.conf, which put ENV / LFO's TRIGGER and shapes in a box half the page high, so
+  `panel_art.qlink_outlines` makes them again from each control's own box with its name and value. A column whose
+  Q-Links are far apart on the page (OSC's 9-12: TABLE, Octave, TYPE, OSC) gets a big box. Checked on the virtual
+  Live III: the box and its "Q" show, and QLINK_BANK moves it column by column (FILTER: FILTER 1's sliders, FILTER
+  2's, then the types and BLOCK). MPC draws it over the patch browser pop-over too (the page's box, under it).
 - **ENV / LFO: all 12 LFOs, and a picture of the selected one.** LFO 1-6 and S-LFO 1-6 (Surge's voice and scene
   LFOs; before, LFO 1-3 and S-LFO 1-3), as two groups of numbered buttons under "LFO" and "S-LFO", apart, the S-LFOs on
   a tinted plate; STEP SEQ's sub-pages have the 12 too (1-6, S1-S6). Under them, across the frame, the LFO view

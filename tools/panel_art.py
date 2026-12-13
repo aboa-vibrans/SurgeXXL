@@ -1912,7 +1912,7 @@ def build_page(sk, t, sub=None):
             text_of = next((m["value"] for m in child["handle remapping"]["map"] if m["key"] == "Text"), None)
             row_field = next((k for k in gen_params.ML_SRC_KEYS if k in grids and
                               text_of == "Parameter %d" % sk.index[k]), None)
-            if row_field and ctype.startswith("shPopField_"):
+            if row_field and ctype.startswith(("shPopField_", "shPopFieldW_")):
                 # a MOD list row's source: the field's box and arrow are its own (hidden with the row), its text the source
                 fdef = copy.deepcopy(sk.defs[ctype])
                 lab = find_sub(fdef, "Label")
@@ -1933,7 +1933,7 @@ def build_page(sk, t, sub=None):
                 cd["type"] = fdef["key"]
                 out.append(child)
                 continue
-            if own_list and ctype.startswith("shPopField_") and text_of == "Parameter %d" % sk.index[own_list]:
+            if own_list and ctype.startswith(("shPopField_", "shPopFieldW_")) and text_of == "Parameter %d" % sk.index[own_list]:
                 # the MOD triangle, NEW: the field's tap toggles the list, its picture is in the background (no text)
                 fdef = copy.deepcopy(sk.defs[ctype])
                 fdef["key"] = "sx_%s_modtri" % tag
@@ -2062,7 +2062,12 @@ def build_page(sk, t, sub=None):
                                               copy.deepcopy(src_cells) + [c for c in rest if tier(c) == 5])
         for c in tab_def["value"]["componentsData"]:
             ct = c["componentData"]["type"]
-            c["bounds"]["acceptsHWFocus"] = "Yes" if ct in wheel or ct.startswith("shPopField_") else "No"
+            c["bounds"]["acceptsHWFocus"] = "Yes" if ct in wheel or ct.startswith(("shPopField_", "shPopFieldW_")) else "No"
+    ext = EXTENTS.setdefault((t, sub), {})
+    for c in cs:
+        e = None if c.get("vp") else control_extent(c, vrects.get(c["key"]))
+        if e:
+            ext.setdefault(c["key"], []).append(e)
     return len(cs)
 
 
@@ -2085,7 +2090,7 @@ def popup_px(sk, list_key, tab, pkey, w, h):
 def field_height(def_key, lw, lh, cap=46):
     """the MPC font height of a popup field's text (the selected option, in MPC's Titillium): the largest, up to cap,
     at which every option of every popup using this field fits its label whole (MPC height ~1.52 x font px)"""
-    w, h = [int(v) for v in def_key[len("shPopField_"):].split("x")]
+    w, h = [int(v) for v in def_key.split("_", 1)[1].split("_")[0].split("x")]
     opts = [o for t in range(len(panel.TABS)) for c in panel.controls(t)
             if c["kind"] == "popup" and (c["w"], c["h"]) == (w, h) for o in panel.P[c["key"]]["options"]]
     if not opts:
@@ -2140,7 +2145,7 @@ def restyle_popups(sk):
                              page="popup mod_pick_src")
                 pnl = down(big, w, h)
             img["componentData"]["data"]["image"] = sk.save(pnl, "sx_pp_%s.png" % key[len("shPopPanel_"):])
-        elif key.startswith("shPopField_"):
+        elif key.startswith(("shPopField_", "shPopFieldW_")):
             lab = find_sub(d, "Label")
             if lab:
                 ts = lab["componentData"]["data"]["textStyle"]
@@ -2196,6 +2201,57 @@ def check_groups(sk):
         raise SystemExit("panel_art: radio buttons that don't match their parameter:\n  " + "\n  ".join(sorted(bad)))
 
 
+# The Q-Link outline: MPC draws a box with a "Q" in its corner round the controls the Q-Links turn (layout.conf
+# qlink_bounds=column: one box per column of 4 Q-Links, tabName's qlinkBoundsData, as in Profit-5 and Mono-101). The
+# framework guesses each control's size from layout.conf, which knows nothing of this skin's names and values (its box
+# round ENV / LFO's TRIGGER and shapes took half the page), so the boxes are made again here from what build_page
+# placed: each control's touch box with its name and value text.
+EXTENTS = {}      # (page, sub-page) -> key -> [(x, y, w, h)]
+QLINK_PAD = 8     # the box this far outside the controls
+
+
+def control_extent(c, vrect):
+    """a page control's box with its name and value text (page px), or None"""
+    if c["kind"] == "seg":
+        rs = c["rects"]
+    elif c["kind"] in ("picture", "wave", "pop", "modbar", "mseg", "egline", "readout"):
+        return None
+    else:
+        rs = [panel.touch_box(c)]
+        if c["kind"] == "slider" and c.get("label"):
+            bw, bh, _, _, _ = slider_geom(c)
+            rs.append((c["x"] + bw / 2 - 40, c["y"] + bh + 6, 80, c["fs"]))
+        elif c["kind"] == "knob" and c.get("label"):
+            rs.append((c["cx"] - 40, c["cy"] + c["s"] / 2 + 4, 80, c["fs"]))
+    if vrect:
+        rs.append(vrect)
+    return (min(r[0] for r in rs), min(r[1] for r in rs), max(r[0] + r[2] for r in rs), max(r[1] + r[3] for r in rs))
+
+
+def qlink_outlines(sk):
+    """each Q-Link page's qlinkBoundsData: one box per column of 4 Q-Links (an empty column "0 0 0 0", trailing ones
+    left out, as the framework does)"""
+    for t in range(len(panel.TABS)):
+        subs = panel.SUBPAGES.get(t)
+        for sp, (title, keys) in enumerate(zip(panel.qlink_names(t), panel.qlink_pages(t))):
+            ext = EXTENTS[(t, subs[sp] if subs else None)]
+            rects = []
+            for col in range(4):
+                bs = [b for k in keys[col * 4:col * 4 + 4] if k != "-" for b in ext.get(k, [])]
+                if not bs:
+                    rects.append(None)
+                    continue
+                x0 = max(0, int(min(b[0] for b in bs)) - QLINK_PAD)
+                y0 = max(0, int(min(b[1] for b in bs)) - QLINK_PAD)
+                x1 = min(panel.W, int(math.ceil(max(b[2] for b in bs))) + QLINK_PAD)
+                y1 = min(panel.H, int(math.ceil(max(b[3] for b in bs))) + QLINK_PAD)
+                rects.append("%d %d %d %d" % (x0, y0, x1 - x0, y1 - y0))
+            while rects and rects[-1] is None:
+                rects.pop()
+            tab = next(tb for tb in sk.tui["pageData"]["tabs"] if tb["componentName"] == "%s|%s" % (panel.TABS[t], title))
+            tab["qlinkBoundsData"] = [r or "0 0 0 0" for r in rects] or ["0 0 0 0"]
+
+
 def main():
     skin = sys.argv[1]
     sk = Skin(skin)
@@ -2203,6 +2259,7 @@ def main():
     for t in range(len(panel.TABS)):
         for sub in panel.SUBPAGES.get(t, [None]):
             n += build_page(sk, t, sub)
+    qlink_outlines(sk)
     restyle_popups(sk)
     check_groups(sk)
     write_fit_table()
