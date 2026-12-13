@@ -1567,7 +1567,10 @@ def build_page(sk, t, sub=None):
                     return sk.defs[ctype]
         return next(dd for k2, dd in sk.defs.items() if k2.startswith(("shKnob", "shSlider")))
 
+    film_boxes = {}    # id(control) -> (its art's box, its value text's box): the page's and the pop-over's apart
+
     def place_film(c, box, frames, numframes, value, orient="Vertical"):
+        film_boxes[id(c)] = (box, value)
         name = sk.save(strip(frames), "%s_%s.png" % (pfx(c), c["key"]))
         x, y, w, h = box
         vr = value
@@ -1823,7 +1826,8 @@ def build_page(sk, t, sub=None):
         for o in range(n):
             for ly, items in rows.items():
                 xs = [cx for _, cx, _ in items]
-                rect = (min(xs) - 64, ly, max(xs) - min(xs) + 128, sh)
+                m = max(64, max(mw for _, _, mw in items) // 2 + 4)     # room for the widest name at either end
+                rect = (min(xs) - m, ly, max(xs) - min(xs) + 2 * m, sh)
                 img = label_strip(page, rect, [(cx, names[o][i] if i < len(names[o]) else "", maxw)
                                                for i, cx, maxw in items], lfs, lines)
                 name = sk.save(img, "sx_%s_%s_lbl_%d_%d.png" % (tag, by, o, int(ly)))
@@ -2065,7 +2069,7 @@ def build_page(sk, t, sub=None):
             c["bounds"]["acceptsHWFocus"] = "Yes" if ct in wheel or ct.startswith(("shPopField_", "shPopFieldW_")) else "No"
     ext = EXTENTS.setdefault((t, sub), {})
     for c in cs:
-        e = None if c.get("vp") else control_extent(c, vrects.get(c["key"]))
+        e = None if c.get("vp") else control_extent(c, *film_boxes.get(id(c), (None, None)))
         if e:
             ext.setdefault(c["key"], []).append(e)
     return len(cs)
@@ -2210,14 +2214,15 @@ EXTENTS = {}      # (page, sub-page) -> key -> [(x, y, w, h)]
 QLINK_PAD = 8     # the box this far outside the controls
 
 
-def control_extent(c, vrect):
-    """a page control's box with its name and value text (page px), or None"""
+def control_extent(c, art_box, vrect):
+    """a page control's box with its name and value text (page px), or None. art_box, vrect: a film control's art and
+    value text as placed (by key they would mix up the page's control with its copy in the pop-over)"""
     if c["kind"] == "seg":
-        rs = c["rects"]
+        rs = list(c["rects"])
     elif c["kind"] in ("picture", "wave", "pop", "modbar", "mseg", "egline", "readout"):
         return None
     else:
-        rs = [panel.touch_box(c)]
+        rs = [art_box or panel.touch_box(c)]
         if c["kind"] == "slider" and c.get("label"):
             bw, bh, _, _, _ = slider_geom(c)
             rs.append((c["x"] + bw / 2 - 40, c["y"] + bh + 6, 80, c["fs"]))

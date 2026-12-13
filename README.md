@@ -42,7 +42,7 @@ MPC project.
 - **Every page on Q-Links**, 16 per Q-Link page (two knob banks, switched with the Force's KNOBS button), in an order you can change with the SurgeXXL Q-Link Map. MPC outlines the
   controls its Q-Links turn now (a box with a "Q" in its corner, one per column of four Q-Links).
 - **The data wheel on the lists**: a tap on a list field (FILTER's types, the waveshaper, TRIGGER, the EG shapes,
-  CURVE, the FX type) gives it the data wheel, which then steps through its options; a push of the wheel opens the list.
+  CURVE, the FX type, FX CHAIN) gives it the data wheel, which then steps through its options; a push of the wheel opens the list.
 - **Left out**: Spring Reverb (Surge's own build flags it as not working on 32-bit Linux). The 16 patches that use it
   load with that slot off. Airwindows (Surge's effect with 56 Airwindows algorithms inside) is in: 538 patches use it.
   MTS-ESP microtuning is off (it needs a host-wide library); Scala tunings in patches work.
@@ -61,12 +61,12 @@ shows that one.
 | Page | Controls |
 |---|---|
 | OSC | OSC 1/2/3, TYPE (12), the type's seven parameters (sliders, named for the type), Keytrack, Retrigger, Pitch, Octave; the waveform (live); the wavetable: its name and folder (touch one, then the data wheel or +/- steps the table or the folder; a push of the wheel opens the browser), BROWSE WAVETABLES, TABLE (a Q-Link through the list) |
-| MIXER | Osc 1-3, Ring 1x2, Ring 2x3, Noise: level (fader, value in the window), MUTE, SOLO, ROUTE (F1 / BOTH / F2); Pre-Filter gain; FM routing and depth, Noise Color, Osc Drift; the scene's Volume, Pan, Width |
+| MIXER | Osc 1-3, Noise, Ring 1x2, Ring 2x3: level (fader, value in the window), MUTE, SOLO, ROUTE (F1 / BOTH / F2); Pre-Filter gain; FM routing and depth, Noise Color, Osc Drift; the scene's Volume, Pan, Width |
 | FILTER | Filter configuration (8), waveshaper type and drive; Filter 1 and 2: type, subtype, cutoff, resonance, FEG amount, keytrack; Feedback, Balance, Highpass; Link Resonance, Filter 2 Offset Mode |
 | ENV / LFO | Amp EG and Filter EG: A, D, S, R, Digital / Analog, the three curve shapes (lists); all 12 LFOs, LFO 1-6 and S-LFO 1-6 (Surge's voice and scene LFOs); a picture of the selected LFO as it plays from a note on (its wave through its envelope, then the release); left to right: trigger (a list), unipolar and the shape; rate, phase, amplitude, deform; its envelope (delay, attack, hold, decay, sustain, release) |
 | STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEPS: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: the selected LFO's formula, read only (a drag or the data wheel scrolls it, UP / DOWN a page). The LFO buttons are on all four |
 | MOD | The scene's modulation routings as a list, seven rows at a time: number, SOURCE (change it in place), TARGET (a tap selects the row), DEPTH (a slider, value beside it); NEW, CLEAR, CLEAR ALL, UP / DOWN (see [The MOD page](#the-mod-page)) |
-| FX | The 16 slots (A and B inserts, sends, globals 1-4); the selected slot's type, its twelve parameters (named for the type), On; the scene's four send levels and the four returns; FX Chain bypass |
+| FX | FX SLOTS: the 16 slots (A and B inserts, sends, globals 1-4), FX CHAIN (bypass), the scene's four send levels and the four returns. EFFECT: the selected slot's type and On, its twelve parameters (named for the type, three rows of 4) |
 | PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, PANIC |
 
 The other six voice LFOs and scene LFOs (Surge's 4-6) still run as the patches use them; the pages show 1-3 of each
@@ -124,8 +124,9 @@ data wheel, drag, scroll bars, UP / DOWN, SEARCH, OPTIONS and REVERT), with:
   Wavetable one). **REVERT** puts back the sound from before the first table (or patch) loaded since it opened.
 - **OSC 1 2 3** in its header: the oscillator it loads into; the list lights that oscillator's table.
 - Right of the lists, the table's name and folder and the **live waveform**, as on the OSC page.
-- Along the bottom, the oscillator's seven parameters (named for its type: Morph, Skew Vertical...) and Pitch. They
-  are the OSC page's first eight Q-Links, so turning a Q-Link while browsing changes the waveform you see.
+- Along the bottom, the oscillator's seven parameters (named for its type: Morph, Skew Vertical...) and Pitch. The
+  seven are the OSC page's first seven Q-Links, so turning a Q-Link while browsing changes the waveform you see; the
+  eighth is TABLE, which steps through the tables.
 - **RESCAN** reads the wavetables folder again (after copying your own into `/sdcard/SurgeXXL/Wavetables`).
 
 **CLOSE** closes it. The triangle in the top left corner shows the VOICE / PATCH pop-over instead. On the OSC page
@@ -327,6 +328,12 @@ voices costs more per note. The first device test measures it (mpc-vst-plugins `
 Each page's controls are on its Q-Link pages, 16 each, in the order of `qlinks.json`: 1-8 on the Force's eight knobs,
 9-16 on the same knobs after the **KNOBS** button (the second knob bank; tapping a control also moves the knobs to its
 bank). A page with more than 16 has further Q-Link pages, picked in MPC's page strip under the plugin.
+Every four (1-4, 5-8, 9-12, 13-16) are a group of controls that sit together on the page, which MPC outlines with a
+"Q" box while the Q-Links turn them (the Live III's four Q-Links take one group at a time, QLINK_BANK the next). The
+page's main controls come first: the OSC type's parameters (and TABLE), the filters' sliders, the effect's knobs (a
+row of 4 a group), the macros. Where a page has more than one Q-Link page, each is one part of the screen: MIXER 1
+the faders (OSC 1-3 and NOISE, then the rings and PRE-FILTER) and the routes, MIXER 2 the mute and solo buttons,
+MIXER 3 the SCENE panel; ENV / LFO 1 the envelopes, ENV / LFO 2 the LFO; FX 1 the EFFECT panel, FX 2 FX SLOTS.
 Change the order with the **SurgeXXL Q-Link Map** (number the controls on a picture of each page, save
 `surgexxl-qlinks.json`), then build with it as `qlinks.json`. Triggers (LOAD, SAVE, PANIC, LEARN...) are touch only.
 

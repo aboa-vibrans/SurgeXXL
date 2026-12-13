@@ -334,7 +334,8 @@ T = 1
 DIM = (0xcf, 0xcf, 0xcf)
 frame(T, 12, 26, 896, 590, "MIXER")
 frame(T, 924, 26, 344, 590, "SCENE")
-CH = [("o1", "OSC 1"), ("o2", "OSC 2"), ("o3", "OSC 3"), ("r12", "RING 1x2"), ("r23", "RING 2x3"), ("noise", "NOISE"),
+# the sources first (OSC 1-3 and NOISE: one Q-Link group of faders), then the ring modulators and the pre-filter gain
+CH = [("o1", "OSC 1"), ("o2", "OSC 2"), ("o3", "OSC 3"), ("noise", "NOISE"), ("r12", "RING 1x2"), ("r23", "RING 2x3"),
       ("pfg", "PRE-FILTER")]
 for i, (k, name) in enumerate(CH):
     x0 = 30 + i * 124
@@ -577,9 +578,13 @@ button(T, "ml_down", 1170, by, 90, bh, "DOWN", fs=26)
 T = 6
 frame(T, 12, 26, 452, 590, "FX SLOTS")
 frame(T, 480, 26, 788, 590, "EFFECT")
+# FX SLOTS is the chain (the slots, FX CHAIN, the sends and returns: the second Q-Link page), EFFECT the selected
+# slot's effect (its type and ON over its 12 knobs, three rows of 4: the first Q-Link page, a row a group)
 for r, name in enumerate(("A INSERT", "B INSERT", "SEND", "GLOBAL")):
-    text(T, 26, 72 + r * 86, 92, name, 22, DIM, align="left")
-seg(T, "fx_sel", grid(120, 52, 78, 64, 4, 16, gx=6, gy=22), fs=26)
+    text(T, 26, 68 + r * 70, 92, name, 22, DIM, align="left")
+seg(T, "fx_sel", grid(120, 52, 78, 56, 4, 16, gx=6, gy=14), fs=26)
+text(T, 26, 336, 92, "FX CHAIN", 22, DIM, align="left")
+popup(T, "fx_bypass", 120, 326, 328, 46)
 header(T, 28, 384, 420, "SENDS (SCENE)")
 for i in range(4):
     knob(T, "send_%d" % (i + 1), 80 + i * 104, 440, 44, "Send %d" % (i + 1), fs=22, value=False)
@@ -590,11 +595,9 @@ popup(T, "fx_type", 500, 54, 300, 58)
 add(T, "lit", "fx_on", x=944, y=64, size=38)
 text(T, 990, 70, 60, "ON", 24, align="left")
 for i in range(12):
-    knob(T, "fx_p%d" % (i + 1), 560 + (i % 6) * 128, 192 + (i // 6) * 188, 76, "", labels_by="fx_type", value=True,
-         lfs=24, llines=2, lmaxw=124, value_size=38, vw=124)
+    knob(T, "fx_p%d" % (i + 1), 578 + (i % 4) * 197, 162 + (i // 4) * 163, 60, "", labels_by="fx_type", value=True,
+         lfs=24, llines=2, lmaxw=184, value_size=34, vw=184)
 add(T, "pop", "value_pop", keys=["fx_p%d" % (i + 1) for i in range(12)], w=250)    # "Crunchy Groove Wear"
-text(T, 500, 538, 200, "FX CHAIN", 22, DIM, align="left")
-seg(T, "fx_bypass", grid(500, 564, 180, 42, 4, 4, gx=6), fs=24)
 
 # ---------------------------------------------------------------------------------------------------------- 7 PATCH
 T = 7
@@ -623,9 +626,10 @@ header(T, 960, 50, 290, "SCENE MODE")
 seg(T, "scene_mode", grid(960, 86, 142, 38, 2, 4), ["Single", "Key Split", "Dual", "Ch. Split"], fs=26)
 header(T, 806, 172, 444, "PLAY MODE")
 seg(T, "play_mode", grid(806, 208, 143, 38, 3, 6), fs=26)
-for i, (k, lab) in enumerate((("poly_limit", "Poly Limit"), ("portamento", "Portamento"), ("bend_up", "Bend Up"))):
+# two rows, each one Q-Link group: the voice (Volume first), then the keys (the bends and the split)
+for i, (k, lab) in enumerate((("volume", "Volume"), ("poly_limit", "Poly Limit"), ("portamento", "Portamento"))):
     knob(T, k, 872 + i * 156, 336, 70, lab, fs=26, value_size=38)
-for i, (k, lab) in enumerate((("volume", "Volume"), ("bend_dn", "Bend Down"), ("split_key", "Split Point"))):
+for i, (k, lab) in enumerate((("bend_up", "Bend Up"), ("bend_dn", "Bend Down"), ("split_key", "Split Point"))):
     knob(T, k, 872 + i * 156, 472, 70, lab, fs=26, value_size=38)
 button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
 
@@ -947,28 +951,38 @@ VP_ART["mods"] += [("text", 12 + i * 157 + 4, VP_MACRO_Y + 11, 149, _n, 26, (0xf
 
 # ---------------------------------------------------------------------------------------------------------- Q-Links
 # The first order of each page's knobs (16 per Q-Link page, two banks of 8); qlinks.json (the Q-Link Map) replaces it. "-": empty knob.
+# Each 4 knobs (1-4, 5-8, 9-12, 13-16) are one of MPC's Q-Link columns, which MPC outlines on the page (the box with the
+# "Q", panel_art.qlink_outlines) and the Live III's 4 Q-Links turn at a time: so each 4 are controls that sit together
+# on the page and belong together, in reading order, a short group padded with "-". The page's main controls come first
+# (the OSC type's parameters, the filters' sliders, the effect's knobs, the macros) where reading order would put a
+# selector first.
 DEFAULT_QLINKS = {
-    "osc": ["osc_p1", "osc_p2", "osc_p3", "osc_p4", "osc_p5", "osc_p6", "osc_p7", "osc_pitch",
-            "wt", "osc_octave", "osc_type", "osc_sel", "osc_keytrack", "osc_retrig"],
-    "mixer": ["mix_o1", "mix_o2", "mix_o3", "mix_noise", "mix_r12", "mix_r23", "mix_pfg", "sc_volume",
-              "fm_depth", "noise_color", "osc_drift", "sc_pan", "sc_width", "fm_routing", "route_o1", "route_o2",
-              "mute_o1", "mute_o2", "mute_o3", "mute_noise", "solo_o1", "solo_o2", "solo_o3", "solo_noise"],
+    "osc": ["osc_p1", "osc_p2", "osc_p3", "osc_p4", "osc_p5", "osc_p6", "osc_p7", "wt",      # TABLE: over Width 2..
+            "osc_sel", "osc_type", "osc_keytrack", "osc_retrig", "osc_pitch", "osc_octave"],
+    "mixer": ["mix_o1", "mix_o2", "mix_o3", "mix_noise", "mix_r12", "mix_r23", "mix_pfg", "-",    # MIXER 1: faders,
+              "route_o1", "route_o2", "route_o3", "route_noise", "route_r12", "route_r23", "-", "-",   # routes
+              "mute_o1", "solo_o1", "mute_o2", "solo_o2", "mute_o3", "solo_o3", "mute_noise", "solo_noise",  # 2: mute,
+              "mute_r12", "solo_r12", "mute_r23", "solo_r23", "-", "-", "-", "-",                         # solo
+              "fm_routing", "fm_depth", "noise_color", "osc_drift", "sc_volume", "sc_pan", "sc_width"],   # 3: SCENE
     "filter": ["f1_cutoff", "f1_res", "f1_env", "f1_ktrk", "f2_cutoff", "f2_res", "f2_env", "f2_ktrk",
-               "feedback", "f_balance", "highpass", "ws_drive", "f1_type", "f2_type", "ws_type", "fb_config",
-               "f1_subtype", "f2_subtype"],
-    "envlfo": ["aeg_a", "aeg_d", "aeg_s", "aeg_r", "feg_a", "feg_d", "feg_s", "feg_r",
-               "lfo_rate", "lfo_phase", "lfo_amp", "lfo_deform", "lfo_shape", "lfo_sel", "lfo_trig", "lfo_uni",
-               "lfo_delay", "lfo_attack", "lfo_hold", "lfo_decay", "lfo_sustain", "lfo_release", "aeg_mode",
-               "feg_mode"],
-    "stepseq": ["seq_%d" % (i + 1) for i in range(16)] + ["seq_start", "seq_end", "lfo_sel"] + ["-"] * 13 +
-               ["ms_point", "ms_value", "ms_time", "ms_bend", "ms_type", "ms_loop", "ms_mode", "lfo_sel"] +
-               ["-"] * 8 + ["fs_scroll", "lfo_sel"],     # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
+               "f1_type", "f1_subtype", "-", "-", "f2_type", "f2_subtype", "-", "-",
+               "feedback", "f_balance", "highpass", "-", "fb_config", "ws_type", "ws_drive", "-",
+               "f2_linkres", "f2_offset"],
+    "envlfo": ["aeg_a", "aeg_d", "aeg_s", "aeg_r", "feg_a", "feg_d", "feg_s", "feg_r",       # ENV / LFO 1: ENVELOPES
+               "aeg_mode", "aeg_ash", "aeg_dsh", "aeg_rsh", "feg_mode", "feg_ash", "feg_dsh", "feg_rsh",
+               "lfo_sel", "lfo_trig", "lfo_uni", "lfo_shape", "lfo_rate", "lfo_phase", "lfo_amp", "lfo_deform",
+               "lfo_delay", "lfo_attack", "lfo_hold", "-", "lfo_decay", "lfo_sustain", "lfo_release"],   # 2: LFO
+    "stepseq": ["seq_%d" % (i + 1) for i in range(16)] +
+               ["seq_start", "seq_end", "-", "-", "lfo_sel"] + ["-"] * 11 +
+               ["ms_point", "ms_value", "ms_time", "ms_bend", "ms_type", "ms_loop", "ms_mode", "-", "lfo_sel"] +
+               ["-"] * 7 + ["fs_scroll", "-", "-", "-", "lfo_sel"],    # STEPS, LOOP, MSEG, FORMULA (SUBPAGES)
     "mod": ["ml_depth_%d" % (r + 1) for r in range(gen_params.ML_ROWS)],
-    "fx": ["fx_p1", "fx_p2", "fx_p3", "fx_p4", "fx_p5", "fx_p6", "fx_p7", "fx_p8",
-           "fx_p9", "fx_p10", "fx_p11", "fx_p12", "fx_type", "fx_sel", "fx_on", "fx_bypass",
-           "send_1", "send_2", "send_3", "send_4", "ret_1", "ret_2", "ret_3", "ret_4"],
-    "patch": ["macro_%d" % (i + 1) for i in range(8)] + ["patch", "volume", "poly_limit", "portamento", "bend_up",
-                                                         "bend_dn", "play_mode", "scene", "scene_mode", "split_key"],
+    "fx": ["fx_p%d" % (i + 1) for i in range(12)] + ["fx_type", "fx_on", "-", "-",            # FX 1: EFFECT
+           "fx_sel", "fx_bypass", "-", "-", "send_1", "send_2", "send_3", "send_4",                    # FX 2: FX SLOTS
+           "ret_1", "ret_2", "ret_3", "ret_4"],
+    "patch": ["macro_%d" % (i + 1) for i in range(8)] +
+             ["volume", "poly_limit", "portamento", "-", "bend_up", "bend_dn", "split_key", "-",
+              "scene", "scene_mode", "play_mode"],
 }
 
 

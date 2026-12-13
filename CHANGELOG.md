@@ -1,8 +1,23 @@
 # Changelog
 
 ## Unreleased
+- **Q-Links regrouped, every page**: each four (1-4, 5-8, 9-12, 13-16, the boxes below) are now controls that sit
+  together and belong together, in reading order, padded with empty knobs; before, many groups were spread over the
+  page. The page's main controls stay first, and where a page has several Q-Link pages each is one part of the
+  screen. OSC: Shape..Sub Mix; Sync..Unison Voices and TABLE; OSC, TYPE, Keytrack, Retrigger; Pitch, Octave (Pitch
+  was 8, now 13). MIXER: the strips are now OSC 1-3, NOISE, RING 1x2, RING 2x3, PRE-FILTER (NOISE moved left of the
+  rings), so MIXER 1 has the four sources' faders, then the rings' and PRE-FILTER, and the routes; MIXER 2 the mute
+  and solo buttons, two strips a group; MIXER 3 the SCENE panel. FILTER: the two filters' sliders, each filter's type
+  and sub-type; then BLOCK, CONFIG with the waveshaper, and FILTER 2's two switches (on Q-Links now). ENV / LFO: the
+  envelopes on the first Q-Link page (faders, then mode and shapes), the LFO on the second (LFO, TRIGGER, UNIPOLAR,
+  shape; Rate..Deform; the EG's two rows). STEP SEQ: LOOP, MSEG and FORMULA have the LFO buttons as a group of their
+  own. FX: the EFFECT panel is now TYPE and ON over three rows of 4 knobs (were two rows of 6), FX 1's four groups;
+  FX CHAIN moved to FX SLOTS as a list field under the slots (it is the chain's setting, not the effect's), so FX 2 is
+  that panel: the slot and FX CHAIN, the sends, the returns. PATCH: the macros, then the VOICE knobs, whose rows are
+  now Volume / Poly Limit / Portamento and Bend Up / Bend Down / Split Point (Volume and Bend Up swapped places), then
+  the scene and play mode. MOD unchanged. Projects and patches are unaffected (MPC keeps parameters by number).
 - **The data wheel steps the list fields** (FILTER 1 / 2 type, the waveshaper, LFO TRIGGER, the AMP and
-  FILTER EG shapes, the MSEG's CURVE, the FX type: 12 fields). A tap on one gives it MPC's focus (its orange ring)
+  FILTER EG shapes, the MSEG's CURVE, the FX type, FX CHAIN: 13 fields). A tap on one gives it MPC's focus (its orange ring)
   and the wheel then steps its option, one a click; a tap or a push of the wheel opens the list, as before. This is
   the framework's popup `wheel=1` (the field's Data handle is the option itself, its list toggled through a second
   handle, "Open"), not tried on a device before. The MOD triangle, NEW and the MOD list's source fields stay as they
@@ -12,8 +27,8 @@
 - **The Q-Link outline**: MPC draws a box with a "Q" in its top left corner round the controls the Q-Links turn,
   one box per column of four Q-Links, as Profit-5 and Mono-101 do (layout `qlink_bounds=column`). The framework
   sizes the boxes from layout.conf, which put ENV / LFO's TRIGGER and shapes in a box half the page high, so
-  `panel_art.qlink_outlines` makes them again from each control's own box with its name and value. A column whose
-  Q-Links are far apart on the page (OSC's 9-12: TABLE, Octave, TYPE, OSC) gets a big box. Checked on the virtual
+  `panel_art.qlink_outlines` makes them again from each control's own box with its name and value (the page's
+  control's: the pop-over's copy of it doesn't count). Checked on the virtual
   Live III: the box and its "Q" show, and QLINK_BANK moves it column by column (FILTER: FILTER 1's sliders, FILTER
   2's, then the types and BLOCK). MPC draws it over the patch browser pop-over too (the page's box, under it).
 - **ENV / LFO: all 12 LFOs, and a picture of the selected one.** LFO 1-6 and S-LFO 1-6 (Surge's voice and scene
