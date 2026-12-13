@@ -628,15 +628,21 @@ P += [readout("fs_num_%d" % (i + 1), "Formula Line Number %d" % (i + 1)) for i i
 
 # ---- the LFO view (ENV / LFO's wave display, src/lfo_view.h) ---------------------------------------------------------
 # The selected LFO as it plays from a note on: its wave through its EG (delay .. decay, then the release unless it is
-# Forever), over at least a pattern (2 cycles, the step sequence, the MSEG), as MSEG's curve is drawn: LV_COLS columns
-# of LV_COL_W px, each two bands of LV_BAND levels (above and below zero), a band's top and bottom row of the wave in
-# the column (LV_BAND: none). Display only.
-LV_COLS, LV_COL_W, LV_BAND = 121, 6, 48
-for _b, _bn in (("u", "Upper"), ("l", "Lower")):
-    P += [eng_num("lv%st_%d" % (_b, i + 1), "LFO View %s Top %d" % (_bn, i + 1), 0, LV_BAND, LV_BAND, display="int",
-                  poll=False) for i in range(LV_COLS)]
-    P += [eng_num("lv%sb_%d" % (_b, i + 1), "LFO View %s Bottom %d" % (_bn, i + 1), 0, LV_BAND, LV_BAND - 1,
-                  display="int", poll=False) for i in range(LV_COLS)]
+# Forever), over at least a pattern (2 cycles, the step sequence, the MSEG). Drawn as the OSC page's waveform is
+# (panel_art.wave_strips): LV_COLS columns of LV_COL_W px, each its highest level (lvt_N) and lowest (lvb_N) of
+# LV_LEVELS (1 px each, zero in the middle). Over it the EG (its level times the amplitude) as a line (lve_N,
+# panel_art.egline_strips): 0 none, else 1 + top * LV_EG_SPAN + (span - 1), the line's top row in the upper half
+# (LV_LEVELS // 2 rows) and how many rows it spans down from it in the column (joined to the column before); mirrored
+# below zero while the LFO is bipolar. Display only.
+LV_COLS, LV_COL_W, LV_LEVELS, LV_EG_SPAN = 242, 3, 96, 6
+P += [eng_num("lvt_%d" % (i + 1), "LFO View Top %d" % (i + 1), 0, LV_LEVELS - 1, LV_LEVELS // 2 - 1, display="int",
+              poll=False) for i in range(LV_COLS)]
+P += [eng_num("lvb_%d" % (i + 1), "LFO View Bottom %d" % (i + 1), 0, LV_LEVELS - 1, LV_LEVELS // 2 - 1, display="int",
+              poll=False) for i in range(LV_COLS)]
+P += [eng_num("lve_%d" % (i + 1), "LFO View EG %d" % (i + 1), 0, (LV_LEVELS // 2) * LV_EG_SPAN, 0, display="int",
+              poll=False) for i in range(LV_COLS)]
+# the EG line mirrored below zero: while the LFO's output goes below zero (bipolar, and a shape other than Envelope)
+P += [eng_opts("lv_mirror", "LFO View EG Mirror", ["Off", "On"], 1, poll=False)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
@@ -702,8 +708,8 @@ def main():
         f.write("// the MSEG editor (src/mseg_edit.h): the curve's columns, levels per band, touch strips, a strip's drag\n"
                 "#define MSEG_COLS %d\n#define MSEG_BAND %d\n#define MSEG_PADS %d\n#define MSEG_DRAG_PX %d\n"
                 "#define MSEG_TYPE_VALUES {%s}\n" % (MSEG_COLS, MSEG_BAND, MSEG_PADS, MSEG_DRAG_PX, ", ".join(str(v) for _, v in MSEG_TYPES)))
-        f.write("// the LFO view (src/lfo_view.h): columns, levels per band\n#define LV_COLS %d\n#define LV_BAND %d\n"
-                % (LV_COLS, LV_BAND))
+        f.write("// the LFO view (src/lfo_view.h): columns, levels, the EG line's longest span in a column\n"
+                "#define LV_COLS %d\n#define LV_LEVELS %d\n#define LV_EG_SPAN %d\n" % (LV_COLS, LV_LEVELS, LV_EG_SPAN))
         f.write("// the on-screen keyboard's keys (kb_key's options 1..)\n#define KB_KEYS {%s}\n#define KB_KEY_COUNT %d\n" %
                 (", ".join('"%s"' % k.replace("\\", "\\\\").replace('"', '\\"') for k in KB_KEYS), len(KB_KEYS)))
         f.write("// the sources' short names (the list's), for the bar's prompt\n#define MOD_SOURCE_NAMES {%s}\n" %

@@ -1367,6 +1367,27 @@ def wb_pads(sk):
     return sk.wb_parts
 
 
+EG_LINE = (0xd8, 0xe6, 0xff, 200)     # the LFO view's EG line: a pale blue, a little see-through
+
+
+def egline_strips(cw, half, span):
+    """the LFO view's EG line (src/lfo_view.h): a strip over the upper half of the view (half rows, zero under its
+    last), frame 0 nothing, frame 1 + t * span + (n - 1) the rows t .. t + n (the line from the column before's level
+    to this one's, at least 2 px), the rest clear; and the same mirrored for the lower half (shown while bipolar)"""
+    n = 1 + half * span
+    up = Image.new("RGBA", (cw, half * n), (0, 0, 0, 0))
+    d = ImageDraw.Draw(up)
+    for t in range(half):
+        for k in range(1, span + 1):
+            f = 1 + t * span + (k - 1)
+            y0, y1 = f * half + t, f * half + min(half - 1, t + k)
+            d.rectangle((0, y0, cw - 1, y1), fill=EG_LINE)
+    down = Image.new("RGBA", up.size, (0, 0, 0, 0))
+    for f in range(n):
+        down.paste(up.crop((0, f * half, cw, (f + 1) * half)).transpose(Image.FLIP_TOP_BOTTOM), (0, f * half))
+    return [up, down]
+
+
 def mseg_strips(cw, band, mark_h):
     """the MSEG editor's filmstrips (src/mseg_edit.h): each column shows four, stacked: the upper band's top and bottom
     strips, the lower band's, each band frame k at the row k of its band (frame band: the curve is not in it), 1 px per
@@ -1689,7 +1710,8 @@ def build_page(sk, t, sub=None):
                 wdef["value"]["actions"] = []          # display only: a touch does nothing
                 wdef["value"]["ignoreMousePresses"] = True
                 wdefs.append(wdef["key"])
-            first = {"top": sk.index["wf_1"], "bot": sk.index["wb_1"]}
+            # (the OSC page's and the pop-over's: wf_ / wb_; the LFO view's: its key and bot=)
+            first = {"top": sk.index[c["key"]], "bot": sk.index[c.get("bot", "wb_1")]}
             # the pop-over's (the wavetable browser's): over its picture, shown with it; the page's: always
             dest = vp_waves if c.get("vp") else pics_after
             hnds = ["IndexedEnabling/%d/%d/Parameter %d" % (gen_params.VP_VIEWS.index(c["view"].title()),
@@ -1706,6 +1728,32 @@ def build_page(sk, t, sub=None):
                                                   "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
                                                   "boundsType": "Absolute",
                                                   "bounds": bstr(c["x"] + i * c["col_w"], c["y"], c["col_w"], c["h"]),
+                                                  "additionalInvalidatingHandles": list(hnds)}})
+        elif k == "egline":                 # the LFO view's EG line (egline_strips): display only; the mirrored
+            # strip under zero shown while c["mirror_when"] (key, option, options) holds
+            tmpl = next(dd for k2, dd in sk.defs.items() if k2.startswith(("shKnob", "shSlider")))
+            half, span, cw = c["half"], c["span"], c["col_w"]
+            nfr = int(p["max"]) + 1
+            mk, mo, mn = c["mirror_when"]
+            mirror_h = ["IndexedEnabling/%d/%d/Parameter %d" % (mo, mn, sk.index[mk])]
+            for part, img, dy, hnds in zip(("up", "down"), egline_strips(cw, half, span), (0, half), ([], mirror_h)):
+                film = copy.deepcopy(find_sub(tmpl, "Knob"))
+                film["componentData"]["data"].update({"filmStrip": sk.save(img, "%s_egline_%s.png" % (pfx(c), part)),
+                                                      "numFrames": nfr, "dragOrientation": "Vertical"})
+                sub_bounds(film, 0, 0, cw, half)
+                edef = sk.add_def("%s_egline_%s" % (pfx(c), part), [film], tmpl)
+                edef["value"]["actions"] = []
+                edef["value"]["ignoreMousePresses"] = True
+                for i in range(c["cols"]):
+                    pics_after.append({"version": 2, "componentData": {"version": 1, "name": "EG %s %d" % (part, i + 1),
+                                                                       "type": edef["key"],
+                                                                       "data": {"version": 1, "handleName": "Data"}},
+                                       "handle remapping": {"version": 1, "map": [
+                                           {"key": "Data", "value": "Parameter %d" % (sk.index[c["key"]] + i)}]},
+                                       "bounds": {"version": 2, "acceptsHWFocus": "No",
+                                                  "showWhenDataModelInvalid": "Show", "whenVisible": "Always",
+                                                  "boundsType": "Absolute",
+                                                  "bounds": bstr(c["x"] + i * cw, c["y"] + dy, cw, half),
                                                   "additionalInvalidatingHandles": list(hnds)}})
         elif k == "mseg":                   # a curve in column strips (mseg_strips): display only. The MSEG editor's
             # (pfx "ms", with its point marks) and the LFO view's (pfx "lv", mark_h 0: no marks)

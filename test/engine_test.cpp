@@ -497,27 +497,31 @@ int lvDrain(void *s, int blocks, int *maxPerBlock) {
     render(s, 128);
     int in = 0;
     while (mpc_engine_changed(s, key, sizeof key) > 0)
-      if (!strncmp(key, "lvu", 3) || !strncmp(key, "lvl", 3)) ++in;
+      if (!strncmp(key, "lvt_", 4) || !strncmp(key, "lvb_", 4) || !strncmp(key, "lve_", 4)) ++in;
     total += in;
     if (in > *maxPerBlock) *maxPerBlock = in;
   }
   return total;
 }
-std::string lvPicture(void *s, int *drawn) {
+std::string lvPicture(void *s, int *drawn) {     // the wave's columns (drawn: not the flat zero line)
   std::string pic;
   *drawn = 0;
   for (int c = 1; c <= LV_COLS; ++c) {
     char k[32];
-    snprintf(k, sizeof k, "lvut_%d", c);
-    int ut = atoi(get(s, k).c_str());
-    snprintf(k, sizeof k, "lvlt_%d", c);
-    int lt = atoi(get(s, k).c_str());              // (a band with no wave in it: its top at LV_BAND)
-    snprintf(k, sizeof k, "lvlb_%d", c);
-    int lb = atoi(get(s, k).c_str());
-    *drawn += ut < LV_BAND || lt < LV_BAND;
-    pic += std::to_string(ut) + "," + std::to_string(lt) + "," + std::to_string(lb) + " ";
+    snprintf(k, sizeof k, "lvt_%d", c);
+    int t = atoi(get(s, k).c_str());
+    snprintf(k, sizeof k, "lvb_%d", c);
+    int b = atoi(get(s, k).c_str());
+    *drawn += t != LV_LEVELS / 2 - 1 || b != LV_LEVELS / 2 - 1;
+    pic += std::to_string(t) + "," + std::to_string(b) + " ";
   }
   return pic;
+}
+int lvEgTop(void *s, int c) {                       // the EG line's top row in column c (-1: none)
+  char k[32];
+  snprintf(k, sizeof k, "lve_%d", c);
+  int v = atoi(get(s, k).c_str());
+  return v ? (v - 1) / LV_EG_SPAN : -1;
 }
 void testLfoView(void *s, const char *dataDir) {
   std::string keep = get(s, "lfo_sel");
@@ -526,7 +530,15 @@ void testLfoView(void *s, const char *dataDir) {
   set(s, "lfo_shape", "0");                        // Sine
   lvDrain(s, 120, &maxPer);
   std::string sine = lvPicture(s, &drawn);
-  CHECK(drawn == LV_COLS, "LFO view: a sine drawn in %d of %d columns", drawn, LV_COLS);
+  CHECK(drawn >= LV_COLS - 4, "LFO view: a sine drawn in %d of %d columns", drawn, LV_COLS);
+  CHECK(lvEgTop(s, 1) >= 0 && lvEgTop(s, LV_COLS) >= 0, "LFO view: no EG line");
+  // an attack: the EG line rises from zero (the upper half's last rows) to the amplitude (its first)
+  std::string att = get(s, "lfo_attack");
+  setf(s, "lfo_attack", 0.6);
+  lvDrain(s, 120, &maxPer);
+  CHECK(lvEgTop(s, 1) > LV_LEVELS / 2 - 6 && lvEgTop(s, LV_COLS * 3 / 4) < 6, "LFO view: the attack's EG line from row "
+        "%d to %d", lvEgTop(s, 1), lvEgTop(s, LV_COLS * 3 / 4));
+  set(s, "lfo_attack", att.c_str());
   set(s, "lfo_shape", "2");                        // Square
   lvDrain(s, 120, &maxPer);
   CHECK(lvPicture(s, &drawn) != sine, "LFO view: Square drawn as Sine");
@@ -706,7 +718,7 @@ void testState(void *s, const char *dataDir) {
     // the MSEG editor's curve as each instance has reported it so far, and its drag
     if (!strncmp(k.key, "msu", 3) || !strncmp(k.key, "msl", 3) || !strncmp(k.key, "msm_", 4) ||
         !strcmp(k.key, "ms_drag") || !strcmp(k.key, "ms_info") ||   // (and its notes for a while)
-        !strncmp(k.key, "lvu", 3) || !strncmp(k.key, "lvl", 3))     // (the LFO view's: as far as its run got)
+        !strncmp(k.key, "lv", 2))   // (the LFO view's: as far as its run got)
       continue;
     // pick mode's taps rest where the instance's last tap left them (MPC's UNDO needs it), not part of the sound
     if (!strncmp(k.key, "mod_pick", 8) || !strncmp(k.key, "mod_clear", 9) || !strcmp(k.key, "mod_done") ||

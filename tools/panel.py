@@ -425,9 +425,12 @@ def lfo_buttons(tab, x, y, w, h, texts, fs, heads=None):
 LV_X, LV_Y = LI, 132
 lfo_buttons(T, LI, 80, LIW, 40, [str(i % 6 + 1) for i in range(12)], 28, heads=("LFO", "S-LFO"))
 lcd(T, LV_X, LV_Y, LIW, 104)
-add(T, "mseg", "lvut_1", x=LV_X + (LIW - gen_params.LV_COLS * gen_params.LV_COL_W) // 2,
-    y=LV_Y + (104 - 2 * gen_params.LV_BAND) // 2, cols=gen_params.LV_COLS, col_w=gen_params.LV_COL_W,
-    band=gen_params.LV_BAND, mark_h=0, pfx="lv")
+_lvx = LV_X + (LIW - gen_params.LV_COLS * gen_params.LV_COL_W) // 2
+_lvy = LV_Y + (104 - gen_params.LV_LEVELS) // 2
+add(T, "wave", "lvt_1", bot="lvb_1", x=_lvx, y=_lvy, col_w=gen_params.LV_COL_W, cols=gen_params.LV_COLS,
+    h=gen_params.LV_LEVELS)
+add(T, "egline", "lve_1", x=_lvx, y=_lvy, col_w=gen_params.LV_COL_W, cols=gen_params.LV_COLS,
+    half=gen_params.LV_LEVELS // 2, span=gen_params.LV_EG_SPAN, mirror_when=("lv_mirror", 1, 2))
 # left: TRIGGER (a list) and UNIPOLAR over the shapes
 text(T, LI, 250, 170, "TRIGGER", 22, DIM, align="left")
 popup(T, "lfo_trig", LI, 278, 170, 44)
@@ -991,7 +994,7 @@ def controls(tab):
 
 def qlink_order(tab):
     """the page's knob order (keys, "-" for an empty knob): qlinks.json, else the default"""
-    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop", "pad", "mseg",
+    allowed = set(c["key"] for c in controls(tab) if c["kind"] not in ("readout", "picture", "button", "wave", "pop", "pad", "mseg", "egline",
                                                                          "modbar") and (not c.get("when") or c.get("qlink"))
                   and not c.get("tri") and not c.get("face") and c["key"] not in gen_params.ML_SRC_KEYS)
     if os.path.exists(QLINK_FILE):
@@ -1055,6 +1058,8 @@ def touch_box(c):
         return (c["x"], c["y"], c["cols"] * c["col_w"], c["h"])
     if k == "mseg":
         return (c["x"], c["y"], c["cols"] * c["col_w"], 2 * c["band"] + c["mark_h"])
+    if k == "egline":
+        return (c["x"], c["y"], c["cols"] * c["col_w"], 2 * c["half"])
     raise SystemExit("touch_box: %s" % k)
 
 
@@ -1072,7 +1077,7 @@ def layout_lines():
         L.append("[tab %s]" % name)
         for c in controls(t):
             k = c["kind"]
-            if k in ("picture", "wave", "pop", "modbar", "pad", "mseg"):
+            if k in ("picture", "wave", "pop", "modbar", "pad", "mseg", "egline"):
                 continue
             n0 = len(L)
             if k == "seg":
