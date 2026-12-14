@@ -555,6 +555,12 @@ FOCUS_THICK = 3.0
 FOCUS_MARGIN = 4
 
 
+def seg_wheel(c):
+    """a page's option list as buttons (OSC TYPE, CONFIG, ROUTE, the LFO buttons, the FX slots...) takes the data wheel;
+    not the pop-over's (its own wheel: the browser's columns), nor pick mode's or a list row's (shown by a condition)"""
+    return c["kind"] == "seg" and not c.get("vp") and not c.get("when") and not c.get("nofocus")
+
+
 def focus_ring(comp, x, y, w, h):
     """a definition's Focus subcomponent as the visible ring, at (x, y, w, h) in the definition"""
     d = comp["componentData"]["data"]
@@ -1618,10 +1624,18 @@ def build_page(sk, t, sub=None):
             b["onImage"], b["offImage"] = non, noff
             b["buttonId"], b["numButtonsInGroup"] = i, nopts
             sub_bounds(comps[0], 0, 0, r[2], r[3])
+            if seg_wheel(c):
+                # the data wheel and - / + step the option list from a tap on any of its buttons: MPC turns the focused
+                # component's Data, which a button has too (the wrapper's settle(): an option a click). Its Focus is
+                # under the button's opaque picture, so it doesn't show (one over it would take the button's taps)
+                ring = copy.deepcopy(find_sub(next(dd for k2, dd in sk.defs.items()
+                                                   if k2.startswith(("shKnob", "shSlider"))), "Focus"))
+                focus_ring(ring, 0, 0, r[2], r[3])
+                comps.insert(0, ring)
             key = "%s_%s_%d" % (pfx(c), c["key"], i)
             sk.add_def(key, comps, tmpl)
             keys[i] = (key, r)
-            if c.get("focus"):
+            if c.get("focus") or seg_wheel(c):
                 wheel.add(key)                     # the browser's rows take the data wheel (gen_params PB_SEL_KEYS)
         put(c, ("seg", keys))
 

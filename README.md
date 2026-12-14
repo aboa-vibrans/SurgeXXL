@@ -43,6 +43,8 @@ MPC project.
   controls its Q-Links turn now (a box with a "Q" in its corner, one per column of four Q-Links).
 - **The data wheel on the lists**: a tap on a list field (FILTER's types, the waveshaper, TRIGGER, the EG shapes,
   CURVE, the FX type, FX CHAIN) gives it the data wheel, which then steps through its options; a push of the wheel opens the list.
+  A tap on a button of a button list (OSC TYPE, CONFIG, ROUTE, the LFO buttons, the FX slots, the modes...) gives that
+  list the wheel and - / + in the same way, an option a click.
 - **Left out**: Spring Reverb (Surge's own build flags it as not working on 32-bit Linux). The 16 patches that use it
   load with that slot off. Airwindows (Surge's effect with 56 Airwindows algorithms inside) is in: 538 patches use it.
   MTS-ESP microtuning is off (it needs a host-wide library); Scala tunings in patches work.
