@@ -31,8 +31,8 @@ void DeEss::processReplacing(float **inputs, float **outputs, VstInt32 sampleFra
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 
 		s3L = s2L;
 		s2L = s1L;

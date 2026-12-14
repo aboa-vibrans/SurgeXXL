@@ -80,10 +80,10 @@ void MatrixVerb::processReplacing(float **inputs, float **outputs, VstInt32 samp
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		aML[countM] = inputSampleL;
 		aMR[countM] = inputSampleR;
@@ -92,12 +92,12 @@ void MatrixVerb::processReplacing(float **inputs, float **outputs, VstInt32 samp
 		inputSampleR = aMR[countM];
 		//predelay
 		
-		long double tempSampleL = (inputSampleL * biquadA[2]) + biquadA[7];
+		double tempSampleL = (inputSampleL * biquadA[2]) + biquadA[7];
 		biquadA[7] = (inputSampleL * biquadA[3]) - (tempSampleL * biquadA[5]) + biquadA[8];
 		biquadA[8] = (inputSampleL * biquadA[4]) - (tempSampleL * biquadA[6]);
 		inputSampleL = tempSampleL; //like mono AU, 7 and 8 store L channel
 		
-		long double tempSampleR = (inputSampleR * biquadA[2]) + biquadA[9];
+		double tempSampleR = (inputSampleR * biquadA[2]) + biquadA[9];
 		biquadA[9] = (inputSampleR * biquadA[3]) - (tempSampleR * biquadA[5]) + biquadA[10];
 		biquadA[10] = (inputSampleR * biquadA[4]) - (tempSampleR * biquadA[6]);
 		inputSampleR = tempSampleR; //note: 9 and 10 store the R channel
@@ -109,15 +109,15 @@ void MatrixVerb::processReplacing(float **inputs, float **outputs, VstInt32 samp
 		inputSampleL = sin(inputSampleL);
 		inputSampleR = sin(inputSampleR);
 		
-		long double allpassIL = inputSampleL;
-		long double allpassJL = inputSampleL;
-		long double allpassKL = inputSampleL;
-		long double allpassLL = inputSampleL;
+		double allpassIL = inputSampleL;
+		double allpassJL = inputSampleL;
+		double allpassKL = inputSampleL;
+		double allpassLL = inputSampleL;
 		
-		long double allpassIR = inputSampleR;
-		long double allpassJR = inputSampleR;
-		long double allpassKR = inputSampleR;
-		long double allpassLR = inputSampleR;
+		double allpassIR = inputSampleR;
+		double allpassJR = inputSampleR;
+		double allpassKR = inputSampleR;
+		double allpassLR = inputSampleR;
 		
 		int allpasstemp = countI + 1;
 		if (allpasstemp < 0 || allpasstemp > delayI) {allpasstemp = 0;}

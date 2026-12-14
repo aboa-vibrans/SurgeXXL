@@ -34,17 +34,17 @@ void VariMu::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 	double coefficient;
 	double output = outGain * C;
 	double wet = D;
-	long double squaredSampleL;
-	long double squaredSampleR;
+	double squaredSampleL;
+	double squaredSampleR;
 	
 	// µ µ µ µ µ µ µ µ µ µ µ µ is the kitten song o/~
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		if (fabs(inputSampleL) > fabs(previousL)) squaredSampleL = previousL * previousL;
 		else squaredSampleL = inputSampleL * inputSampleL;

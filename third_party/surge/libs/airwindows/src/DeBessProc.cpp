@@ -31,8 +31,8 @@ void DeBess::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		
 		sL[0] = inputSampleL; //set up so both [0] and [1] will be input sample
 		sR[0] = inputSampleR; //set up so both [0] and [1] will be input sample

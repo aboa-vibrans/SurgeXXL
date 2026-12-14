@@ -20,8 +20,8 @@ void ADClip7::processReplacing(float **inputs, float **outputs, VstInt32 sampleF
 	double overallscale = 1.0;
 	overallscale /= 44100.0;
 	overallscale *= getSampleRate();
-	long double fpOld = 0.618033988749894848204586; //golden ratio!
-	long double fpNew = 1.0 - fpOld;
+	double fpOld = 0.618033988749894848204586; //golden ratio!
+	double fpNew = 1.0 - fpOld;
 	double inputGain = pow(10.0,(A*18.0)/20.0);
 	double softness = B * fpNew;
 	double hardness = 1.0 - softness;
@@ -31,7 +31,7 @@ void ADClip7::processReplacing(float **inputs, float **outputs, VstInt32 sampleF
 	double calibsubs = subslift/53;
 	double invcalibsubs = 1.0 - calibsubs;
 	double subs = 0.81 + (calibsubs*2);
-	long double bridgerectifier;
+	double bridgerectifier;
 	int mode = (int) floor(D*2.999)+1;
 	double overshootL;
 	double overshootR;
@@ -58,8 +58,8 @@ void ADClip7::processReplacing(float **inputs, float **outputs, VstInt32 sampleF
 	double highsR = 0.0;
 	int count = 0;
 	
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	
     while (--sampleFrames >= 0)
     {

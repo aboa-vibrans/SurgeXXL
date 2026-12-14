@@ -31,6 +31,13 @@
    in the first Formula LFO (`lj_BC_ISGE`, 2026-12-04). The Force's `vm_arm.dasc` doesn't use it.
    The generated `lj_vm.S` / `lj_*def.h` also depend on buildvm's sources (`buildvm_arch.h` included): in a cross build
    buildvm is a custom target without an output file, so a flag change rebuilt buildvm and kept the old `lj_vm.S`.
+6. `libs/airwindows/src/*`: `long double` is `double` (every occurrence; 458 in 98 files, `sed 's/long double/double/g'`).
+   On aarch64 (the 64-bit MPCs, and the offline tests on an aarch64 machine) `long double` is a 128-bit type with no
+   hardware support: every add, multiply and `powl` / `sinl` was a software routine, and one Airwindows effect (ToTape6,
+   Altenberg's "Snare 2") took about 70 % of a block's real time on a Raspberry Pi 5 (`test/cpu_bench.cpp`, 2026-12-14;
+   78 % for the patch, 8 % after). On the Force's armv7 `long double` is `double` already, so its build is unchanged; Surge
+   on Apple Silicon Macs runs Airwindows in `double` the same way. Not marked "SurgeXXL" in each file (too many): this
+   entry is the record.
 
 ### Build settings (CMakeLists.txt, tools/armv7-zig.cmake)
 
@@ -40,5 +47,5 @@ gone and NEON on, the rest, Airwindows included, builds and passes the offline t
 modulators run in LuaJIT's interpreter: no JIT code pages inside MPC). The device build targets the Force's Cortex-A17
 with NEON and 64-bit file offsets.
 
-To re-vendor a newer Surge: copy the same folders from the new tag, re-apply the five changes (search "SurgeXXL"),
+To re-vendor a newer Surge: copy the same folders from the new tag, re-apply the six changes (search "SurgeXXL"; the sixth is the `sed` above),
 run `test/dump_facts` to refresh `tools/surge_facts.json`, then `test/run_tests.sh`.

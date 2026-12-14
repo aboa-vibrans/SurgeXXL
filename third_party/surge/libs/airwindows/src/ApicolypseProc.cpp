@@ -40,8 +40,8 @@ void Apicolypse::processReplacing(float **inputs, float **outputs, VstInt32 samp
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		
 		inputSampleL *= indrive;
 		inputSampleR *= indrive;

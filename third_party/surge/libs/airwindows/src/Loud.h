@@ -58,8 +58,8 @@ public:
     
 	double lastSampleL = 0.0;
 	double lastSampleR = 0.0;
-	long double fpNShapeL = 0.0;
-	long double fpNShapeR = 0.0;
+	double fpNShapeL = 0.0;
+	double fpNShapeR = 0.0;
 	//default stuff
 
     float A;

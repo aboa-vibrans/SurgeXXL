@@ -55,14 +55,14 @@ public:
     char _programName[kVstMaxProgNameLen + 1];
     std::set< std::string > _canDo;
     
-	long double fpNShapeL;
-	long double fpNShapeR;
+	double fpNShapeL;
+	double fpNShapeR;
 	bool flip;
-	long double chaseA;
-	long double chaseB;
-	long double chaseC;
-	long double chaseD;
-	long double chaseMax;
+	double chaseA;
+	double chaseB;
+	double chaseC;
+	double chaseD;
+	double chaseMax;
 	
     float A;
     float B;

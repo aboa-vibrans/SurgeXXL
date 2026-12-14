@@ -21,10 +21,10 @@ void Surge::processReplacing(float **inputs, float **outputs, VstInt32 sampleFra
 	overallscale /= 44100.0;
 	overallscale *= getSampleRate();
 
-	long double inputSampleL;
-	long double inputSampleR;
-	long double drySampleL;
-	long double drySampleR;
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
 	
 	double chaseMax = 0.0;
 	double intensity = (1.0-(pow((1.0-A),2)))*0.7;

@@ -42,13 +42,13 @@ void NCSeventeen::processReplacing(float **inputs, float **outputs, VstInt32 sam
 	double maxfeedTreb = 0.972;
 	double maxfeed = 0.975;
 	double bridgerectifier;
-	long double inputSampleL;
+	double inputSampleL;
 	double lowSampleL = 0.0;
 	double highSampleL;
 	double distSampleL;
 	double minusSampleL;
 	double plusSampleL;
-	long double inputSampleR;
+	double inputSampleR;
 	double lowSampleR = 0.0;
 	double highSampleR;
 	double distSampleR;

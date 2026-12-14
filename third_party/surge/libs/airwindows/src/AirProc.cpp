@@ -26,8 +26,8 @@ void Air::processReplacing(float **inputs, float **outputs, VstInt32 sampleFrame
 	double dry = 1.0-wet;
 	
 
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	double drySampleL;
 	double drySampleR;
 	double correctionL;

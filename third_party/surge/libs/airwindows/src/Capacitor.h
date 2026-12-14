@@ -98,8 +98,8 @@ public:
     double lastHighpass;
     double lastWet;
 
-    long double fpNShapeL;
-    long double fpNShapeR;
+    double fpNShapeL;
+    double fpNShapeR;
     //default stuff
 
     float A;

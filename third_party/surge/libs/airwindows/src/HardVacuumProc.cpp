@@ -39,8 +39,8 @@ void HardVacuum::processReplacing(float **inputs, float **outputs, VstInt32 samp
 
 	double drySampleL;
 	double drySampleR;
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	    
     while (--sampleFrames >= 0)
     {

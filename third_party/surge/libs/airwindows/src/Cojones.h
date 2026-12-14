@@ -59,15 +59,15 @@ public:
     char _programName[kVstMaxProgNameLen + 1];
     std::set< std::string > _canDo;
     
-	long double fpNShapeL;
-	long double fpNShapeR;
+	double fpNShapeL;
+	double fpNShapeR;
 	//default stuff
 
-	long double storedL[2];
-	long double diffL[6];
+	double storedL[2];
+	double diffL[6];
 
-	long double storedR[2];
-	long double diffR[6];
+	double storedR[2];
+	double diffR[6];
 
     float A;
     float B;

@@ -27,7 +27,7 @@ void Pressure4::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 	release /= overallscale;
 	double fastest = sqrt(release);
 	//speed settings around release
-	long double bridgerectifier;
+	double bridgerectifier;
 	double coefficient;
 	double inputSense;
 	double mewiness = (C*2.0)-1.0;
@@ -47,8 +47,8 @@ void Pressure4::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 	}
 	// µ µ µ µ µ µ µ µ µ µ µ µ is the kitten song o/~
 
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	    
     while (--sampleFrames >= 0)
     {

@@ -31,10 +31,10 @@ void DeRez2::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		incrementA = ((incrementA*999.0)+targetA)/1000.0;
 		incrementB = ((incrementB*999.0)+targetB)/1000.0;
@@ -42,8 +42,8 @@ void DeRez2::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 		//incrementB is the bit depth derez
 		position += incrementA;
 		
-		long double outputSampleL = heldSampleL;
-		long double outputSampleR = heldSampleR;
+		double outputSampleL = heldSampleL;
+		double outputSampleR = heldSampleR;
 		if (position > 1.0)
 		{
 			position -= 1.0;
@@ -57,8 +57,8 @@ void DeRez2::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 		inputSampleL = outputSampleL;
 		inputSampleR = outputSampleR;
 		
-		long double tempL = inputSampleL;
-		long double tempR = inputSampleR;
+		double tempL = inputSampleL;
+		double tempR = inputSampleR;
 		
 		if (inputSampleL != lastOutputSampleL) {
 			tempL = inputSampleL;

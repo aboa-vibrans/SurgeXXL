@@ -58,15 +58,15 @@ public:
     char _programName[kVstMaxProgNameLen + 1];
     std::set< std::string > _canDo;
     
-	long double iirSampleAL;
-	long double iirSampleBL;
-	long double prevSampleL;
-	long double fpNShapeL;
+	double iirSampleAL;
+	double iirSampleBL;
+	double prevSampleL;
+	double fpNShapeL;
 
-	long double iirSampleAR;
-	long double iirSampleBR;
-	long double prevSampleR;
-	long double fpNShapeR;
+	double iirSampleAR;
+	double iirSampleBR;
+	double prevSampleR;
+	double fpNShapeR;
 	bool flip;
 	//default stuff
 

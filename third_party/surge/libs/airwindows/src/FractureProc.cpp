@@ -26,10 +26,10 @@ void Fracture::processReplacing(float **inputs, float **outputs, VstInt32 sample
 	double bridgerectifier;
 	density = density * fabs(density);
 	
-	long double inputSampleL;
-	long double inputSampleR;
-	long double drySampleL;
-	long double drySampleR;
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
 	    
     while (--sampleFrames >= 0)
     {

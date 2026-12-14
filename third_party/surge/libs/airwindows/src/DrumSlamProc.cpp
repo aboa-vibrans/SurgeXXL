@@ -31,16 +31,16 @@ void DrumSlam::processReplacing(float **inputs, float **outputs, VstInt32 sample
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
-		long double lowSampleL;
-		long double lowSampleR;
-		long double midSampleL;
-		long double midSampleR;
-		long double highSampleL;
-		long double highSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		double lowSampleL;
+		double lowSampleR;
+		double midSampleL;
+		double midSampleR;
+		double highSampleL;
+		double highSampleR;
 		
 		inputSampleL *= drive;
 		inputSampleR *= drive;
@@ -111,10 +111,10 @@ void DrumSlam::processReplacing(float **inputs, float **outputs, VstInt32 sample
 		midSampleL = midSampleL * drive;
 		midSampleR = midSampleR * drive;
 		
-		long double skew = (midSampleL - lastSampleL);
+		double skew = (midSampleL - lastSampleL);
 		lastSampleL = midSampleL;
 		//skew will be direction/angle
-		long double bridgerectifier = fabs(skew);
+		double bridgerectifier = fabs(skew);
 		if (bridgerectifier > 3.1415926) bridgerectifier = 3.1415926;
 		//for skew we want it to go to zero effect again, so we use full range of the sine
 		bridgerectifier = sin(bridgerectifier);

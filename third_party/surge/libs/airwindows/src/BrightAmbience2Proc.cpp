@@ -25,12 +25,12 @@ void BrightAmbience2::processReplacing(float **inputs, float **outputs, VstInt32
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
-		long double tempL = 0.0;
-		long double tempR = 0.0;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
+		double tempL = 0.0;
+		double tempR = 0.0;
 		
 		if (gcount < 0 || gcount > 32767) gcount = 32767;
 		int count = gcount;

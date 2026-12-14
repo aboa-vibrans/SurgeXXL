@@ -20,8 +20,8 @@ void Logical4::processReplacing(float **inputs, float **outputs, VstInt32 sample
 	double overallscale = 1.0;
 	overallscale /= 44100.0;
 	overallscale *= getSampleRate();
-	long double fpOld = 0.618033988749894848204586; //golden ratio!
-	long double fpNew = 1.0 - fpOld;
+	double fpOld = 0.618033988749894848204586; //golden ratio!
+	double fpNew = 1.0 - fpOld;
 
 	float drySampleL;
 	float drySampleR;

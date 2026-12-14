@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **The Airwindows effects about ten times lighter on the 64-bit MPCs** (Live III, XL, One G2, Key G2): their code
+  computes in `long double`, a 128-bit type with no hardware on aarch64, so every operation was a software routine.
+  Altenberg's "Snare 2" (ToTape6 in G1) took 78 % of real time with 4-6 voices on a Raspberry Pi 5, 8 % now; with all
+  FX off, 6 %. The Force's build is unchanged (`long double` is `double` on armv7). Surge change 6 in `src/VENDORED.md`.
 - **`test/cpu_bench.cpp`**: one patch's CPU time per block (mean, 99th percentile, worst, each second), with a run of
   notes, a poly limit, the FX chain off (`--fx-off`) or a TABLE turn (`--wt-every N`). Built with the offline tests
   (`build/x86/cpu_bench build/stage "Snare 2" Altenberg`), not run by `run_tests.sh`. The display ticks (waveform, LFO

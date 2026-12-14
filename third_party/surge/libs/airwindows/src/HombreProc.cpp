@@ -32,8 +32,8 @@ void Hombre::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 	double totalR;
 	int count;
 	
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	double drySampleL;
 	double drySampleR;
 	    

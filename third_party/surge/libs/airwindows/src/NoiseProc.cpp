@@ -25,8 +25,8 @@ void Noise::processReplacing(float **inputs, float **outputs, VstInt32 sampleFra
 	double invcutoffR;
 	double drySampleL;
 	double drySampleR;
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	double highpass = C*38.0;
 	int lowcut = floor(highpass);
 	int dcut;

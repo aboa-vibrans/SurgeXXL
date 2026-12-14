@@ -20,12 +20,12 @@ void Pyewacket::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 	double overallscale = 1.0;
 	overallscale /= 44100.0;
 	overallscale *= getSampleRate();
-	long double fpOld = 0.618033988749894848204586; //golden ratio!
-	long double fpNew = 1.0 - fpOld;
-	long double inputSampleL;
-	long double inputSampleR;
-	long double drySampleL;
-	long double drySampleR;
+	double fpOld = 0.618033988749894848204586; //golden ratio!
+	double fpNew = 1.0 - fpOld;
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
 	double bridgerectifier;
 	double temprectifier;
 	double inputSense;

@@ -76,10 +76,10 @@ void MackEQ::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		if (fabs(iirSampleAL)<1.18e-37) iirSampleAL = 0.0;
 		iirSampleAL = (iirSampleAL * (1.0 - iirAmountA)) + (inputSampleL * iirAmountA);
@@ -91,10 +91,10 @@ void MackEQ::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 		if (inTrim != 1.0) {inputSampleL *= inTrim; inputSampleR *= inTrim;}
 		
 		//begin Mackity input stage
-		long double outSampleL = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
+		double outSampleL = biquadA[2]*inputSampleL+biquadA[3]*biquadA[7]+biquadA[4]*biquadA[8]-biquadA[5]*biquadA[9]-biquadA[6]*biquadA[10];
 		biquadA[8] = biquadA[7]; biquadA[7] = inputSampleL; inputSampleL = outSampleL; biquadA[10] = biquadA[9]; biquadA[9] = inputSampleL; //DF1 left
 		
-		long double outSampleR = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
+		double outSampleR = biquadA[2]*inputSampleR+biquadA[3]*biquadA[11]+biquadA[4]*biquadA[12]-biquadA[5]*biquadA[13]-biquadA[6]*biquadA[14];
 		biquadA[12] = biquadA[11]; biquadA[11] = inputSampleR; inputSampleR = outSampleR; biquadA[14] = biquadA[13]; biquadA[13] = inputSampleR; //DF1 right
 		
 		if (inputSampleL > 1.0) inputSampleL = 1.0;
@@ -124,10 +124,10 @@ void MackEQ::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 		if (fabs(iirSampleCR)<1.18e-37) iirSampleCR = 0.0;
 		iirSampleCR = (iirSampleCR * (1.0 - iirBassMid)) + (inputSampleR * iirBassMid);
 		
-		long double bassSampleL = iirSampleCL;
-		long double midSampleL = inputSampleL - bassSampleL;
-		long double bassSampleR = iirSampleCR;
-		long double midSampleR = inputSampleR - bassSampleR;
+		double bassSampleL = iirSampleCL;
+		double midSampleL = inputSampleL - bassSampleL;
+		double bassSampleR = iirSampleCR;
+		double midSampleR = inputSampleR - bassSampleR;
 		
 		if (gainBass != 1.0) {bassSampleL *= gainBass; bassSampleR *= gainBass;}
 		
@@ -150,11 +150,11 @@ void MackEQ::processReplacing(float **inputs, float **outputs, VstInt32 sampleFr
 		
 		if (fabs(iirSampleEL)<1.18e-37) iirSampleEL = 0.0;
 		iirSampleEL = (iirSampleEL * (1.0 - iirMidHigh)) + (midSampleL * iirMidHigh);
-		long double highSampleL = midSampleL - iirSampleEL;
+		double highSampleL = midSampleL - iirSampleEL;
 		midSampleL = iirSampleEL;
 		if (fabs(iirSampleER)<1.18e-37) iirSampleER = 0.0;
 		iirSampleER = (iirSampleER * (1.0 - iirMidHigh)) + (midSampleR * iirMidHigh);
-		long double highSampleR = midSampleR - iirSampleER;
+		double highSampleR = midSampleR - iirSampleER;
 		midSampleR = iirSampleER;
 		//here is where we make the high sample out of the mid, and take highs
 		//away from the mid.

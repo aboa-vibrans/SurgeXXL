@@ -26,8 +26,8 @@ void SingleEndedTriode::processReplacing(float **inputs, float **outputs, VstInt
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		double drySampleL = inputSampleL;
 		double drySampleR = inputSampleR;
 		
@@ -38,7 +38,7 @@ void SingleEndedTriode::processReplacing(float **inputs, float **outputs, VstInt
 			inputSampleL -= 0.5;
 			inputSampleR -= 0.5;
 			
-			long double bridgerectifier = fabs(inputSampleL);
+			double bridgerectifier = fabs(inputSampleL);
 			if (bridgerectifier > 1.57079633) bridgerectifier = 1.57079633;
 			bridgerectifier = sin(bridgerectifier);
 			if (inputSampleL > 0) inputSampleL = bridgerectifier;
@@ -58,7 +58,7 @@ void SingleEndedTriode::processReplacing(float **inputs, float **outputs, VstInt
 		
 		if (softcrossover > 0.0)
 		{
-			long double bridgerectifier = fabs(inputSampleL);
+			double bridgerectifier = fabs(inputSampleL);
 			if (bridgerectifier > 0.0) bridgerectifier -= (softcrossover*(bridgerectifier+sqrt(bridgerectifier)));
 			if (bridgerectifier < 0.0) bridgerectifier = 0;
 			if (inputSampleL > 0.0) inputSampleL = bridgerectifier;
@@ -74,7 +74,7 @@ void SingleEndedTriode::processReplacing(float **inputs, float **outputs, VstInt
 		
 		if (hardcrossover > 0.0)
 		{
-			long double bridgerectifier = fabs(inputSampleL);
+			double bridgerectifier = fabs(inputSampleL);
 			bridgerectifier -= hardcrossover;
 			if (bridgerectifier < 0.0) bridgerectifier = 0.0;
 			if (inputSampleL > 0.0) inputSampleL = bridgerectifier;

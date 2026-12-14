@@ -25,10 +25,10 @@ void Melt::processReplacing(float **inputs, float **outputs, VstInt32 sampleFram
 	double dry = 1.0-wet;	
 
 
-	long double inputSampleL;
-	long double inputSampleR;
-	long double drySampleL;
-	long double drySampleR;
+	double inputSampleL;
+	double inputSampleR;
+	double drySampleL;
+	double drySampleR;
 	
 	minTap[0] = floor(2 * depthA); maxTap[0] = floor(2 * depthB);
 	minTap[1] = floor(3 * depthA); maxTap[1] = floor(3 * depthB);

@@ -60,8 +60,8 @@ public:
 	double slide;
 	int gcount;
 	
-	long double fpNShapeL;
-	long double fpNShapeR;
+	double fpNShapeL;
+	double fpNShapeR;
 	//default stuff
 
     float A;

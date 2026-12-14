@@ -28,8 +28,8 @@ void BassDrive::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		
 		sumL = 0.0;
 		sumR = 0.0;

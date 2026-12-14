@@ -82,8 +82,8 @@ private:
 
 	double f[11];
 	
-	long double fpNShapeL;
-	long double fpNShapeR;
+	double fpNShapeL;
+	double fpNShapeR;
 	//default stuff
 
     float A;

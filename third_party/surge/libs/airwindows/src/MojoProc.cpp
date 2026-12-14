@@ -21,15 +21,15 @@ void Mojo::processReplacing(float **inputs, float **outputs, VstInt32 sampleFram
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 
 		if (gain != 1.0) {
 			inputSampleL *= gain;
 			inputSampleR *= gain;
 		}		
 
-		long double mojo = pow(fabs(inputSampleL),0.25);
+		double mojo = pow(fabs(inputSampleL),0.25);
 		if (mojo > 0.0) inputSampleL = (sin(inputSampleL * mojo * M_PI * 0.5) / mojo) * 0.987654321;
 		//mojo is the one that flattens WAAAAY out very softly before wavefolding
 		mojo = pow(fabs(inputSampleR),0.25);

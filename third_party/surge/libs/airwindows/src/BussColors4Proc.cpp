@@ -35,8 +35,8 @@ void BussColors4::processReplacing(float **inputs, float **outputs, VstInt32 sam
 	double outgain = 1.0;
 	double bridgerectifier;	
 
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	
 	int console = (int)( A * 7.999 )+1; //the AU used a 1-8 index, will just keep it
 	switch (console)

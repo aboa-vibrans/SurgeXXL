@@ -51,8 +51,8 @@ void DubCenter::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 
     while (--sampleFrames >= 0)
     {
-        long double inputSampleL = *in1;
-        long double inputSampleR = *in2;
+        double inputSampleL = *in1;
+        double inputSampleR = *in2;
 
         static int noisesourceL = 0;
         static int noisesourceR = 850010;
@@ -102,8 +102,8 @@ void DubCenter::processReplacing(float **inputs, float **outputs, VstInt32 sampl
         }
         // for live air, we always apply the dither noise. Then, if our result is
         // effectively digital black, we'll subtract it again. We want a 'air' hiss
-        long double drySampleL = inputSampleL;
-        long double drySampleR = inputSampleR;
+        double drySampleL = inputSampleL;
+        double drySampleR = inputSampleR;
 
         // here's the plan.
         // Grind Boost
@@ -392,7 +392,7 @@ void DubCenter::processReplacing(float **inputs, float **outputs, VstInt32 sampl
         // stereo 32 bit dither, made small and tidy.
         int expon;
         frexpf((float)inputSampleL, &expon);
-        long double dither = (rand() / (RAND_MAX * 7.737125245533627e+25)) * pow(2, expon + 62);
+        double dither = (rand() / (RAND_MAX * 7.737125245533627e+25)) * pow(2, expon + 62);
         inputSampleL += (dither - fpNShapeL);
         fpNShapeL = dither;
         frexpf((float)inputSampleR, &expon);
@@ -452,8 +452,8 @@ void DubCenter::processDoubleReplacing(double **inputs, double **outputs, VstInt
 
     while (--sampleFrames >= 0)
     {
-        long double inputSampleL = *in1;
-        long double inputSampleR = *in2;
+        double inputSampleL = *in1;
+        double inputSampleR = *in2;
 
         static int noisesourceL = 0;
         static int noisesourceR = 850010;
@@ -503,8 +503,8 @@ void DubCenter::processDoubleReplacing(double **inputs, double **outputs, VstInt
         }
         // for live air, we always apply the dither noise. Then, if our result is
         // effectively digital black, we'll subtract it again. We want a 'air' hiss
-        long double drySampleL = inputSampleL;
-        long double drySampleR = inputSampleR;
+        double drySampleL = inputSampleL;
+        double drySampleR = inputSampleR;
 
         // here's the plan.
         // Grind Boost
@@ -793,7 +793,7 @@ void DubCenter::processDoubleReplacing(double **inputs, double **outputs, VstInt
         // stereo 64 bit dither, made small and tidy.
         int expon;
         frexp((double)inputSampleL, &expon);
-        long double dither = (rand() / (RAND_MAX * 7.737125245533627e+25)) * pow(2, expon + 62);
+        double dither = (rand() / (RAND_MAX * 7.737125245533627e+25)) * pow(2, expon + 62);
         dither /= 536870912.0; // needs this to scale to 64 bit zone
         inputSampleL += (dither - fpNShapeL);
         fpNShapeL = dither;

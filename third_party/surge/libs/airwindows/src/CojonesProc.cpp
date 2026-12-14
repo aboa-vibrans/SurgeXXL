@@ -27,8 +27,8 @@ void Cojones::processReplacing(float **inputs, float **outputs, VstInt32 sampleF
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		double drySampleL = inputSampleL;
 		double drySampleR = inputSampleR;
 		
@@ -54,17 +54,17 @@ void Cojones::processReplacing(float **inputs, float **outputs, VstInt32 sampleF
 		averageL[3] /= 5.0;
 		averageL[4] /= 6.0;
 		
-		long double meanA = diffL[0];
-		long double meanB = diffL[0];
+		double meanA = diffL[0];
+		double meanB = diffL[0];
 		if (fabs(averageL[4]) < fabs(meanB)) {meanA = meanB; meanB = averageL[4];}
 		if (fabs(averageL[3]) < fabs(meanB)) {meanA = meanB; meanB = averageL[3];}
 		if (fabs(averageL[2]) < fabs(meanB)) {meanA = meanB; meanB = averageL[2];}
 		if (fabs(averageL[1]) < fabs(meanB)) {meanA = meanB; meanB = averageL[1];}
 		if (fabs(averageL[0]) < fabs(meanB)) {meanA = meanB; meanB = averageL[0];}
-		long double meanOut = ((meanA+meanB)/2.0);
+		double meanOut = ((meanA+meanB)/2.0);
 		storedL[0] = (storedL[1] + meanOut);
 		
-		long double outputSample = storedL[0]*body;
+		double outputSample = storedL[0]*body;
 		//presubtract cojones
 		outputSample += (((inputSampleL - storedL[0])-averageL[1])*cojones);
 		

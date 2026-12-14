@@ -24,10 +24,10 @@ void TripleSpread::processReplacing(float **inputs, float **outputs, VstInt32 sa
 	    
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		airFactorL = airPrevL - inputSampleL;
 		if (flip) {airEvenL += airFactorL; airOddL -= airFactorL; airFactorL = airEvenL;}
@@ -292,8 +292,8 @@ void TripleSpread::processReplacing(float **inputs, float **outputs, VstInt32 sa
 		thirdtempR = lasttempR;
 		lasttempR = tempR;
 		
-		long double mid = (inputSampleL + inputSampleR)*(1-wet);
-		long double side = inputSampleL - inputSampleR;
+		double mid = (inputSampleL + inputSampleR)*(1-wet);
+		double side = inputSampleL - inputSampleR;
 		//assign mid and side.Between these sections, you can do mid/side processing
 		inputSampleL = (mid+side)/2.0;
 		inputSampleR = (mid-side)/2.0;

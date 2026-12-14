@@ -65,8 +65,8 @@ void IronOxide5::processReplacing(float **inputs, float **outputs, VstInt32 samp
 	double dry = 1.0;
 	if (invdrywet > 0.0) dry -= invdrywet;
 	
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	double drySampleL;
 	double drySampleR;
 	    

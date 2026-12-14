@@ -66,8 +66,8 @@ public:
 	double muSpeedB;
 	double muCoefficientA;
 	double muCoefficientB;
-	long double fpNShapeL;
-	long double fpNShapeR;
+	double fpNShapeL;
+	double fpNShapeR;
 	bool flip;
 
     float A;

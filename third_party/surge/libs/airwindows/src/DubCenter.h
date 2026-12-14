@@ -123,8 +123,8 @@ class DubCenter : public AudioEffectX
     double iirSampleZ;
     double oscGate;
 
-    long double fpNShapeL;
-    long double fpNShapeR;
+    double fpNShapeL;
+    double fpNShapeR;
     // default stuff
 
     float A;

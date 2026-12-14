@@ -30,8 +30,8 @@ void Point::processReplacing(float **inputs, float **outputs, VstInt32 sampleFra
 	double nibnobFactor = 0.0; //start with the fallthrough value, why not
 	double absolute;
 	
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	    
     while (--sampleFrames >= 0)
     {

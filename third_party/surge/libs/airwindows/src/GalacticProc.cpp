@@ -48,10 +48,10 @@ void Galactic::processReplacing(float **inputs, float **outputs, VstInt32 sample
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		vibM += (oldfpd*drift);
 		if (vibM > (3.141592653589793238*2.0)) {

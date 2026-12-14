@@ -34,8 +34,8 @@ void Capacitor::processReplacing(float **inputs, float **outputs, VstInt32 sampl
 	double dry;
 	
 
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	float drySampleL;
 	float drySampleR;
 	    

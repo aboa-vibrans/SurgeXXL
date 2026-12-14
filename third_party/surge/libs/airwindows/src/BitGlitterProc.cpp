@@ -35,10 +35,10 @@ void BitGlitter::processReplacing(float **inputs, float **outputs, VstInt32 samp
 
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 
 		//first, the distortion section
 		inputSampleL *= ingain;
@@ -68,7 +68,7 @@ void BitGlitter::processReplacing(float **inputs, float **outputs, VstInt32 samp
 		
 		//begin raw sample L
 		positionAL += rateA;
-		long double outputSampleL = heldSampleAL;
+		double outputSampleL = heldSampleAL;
 		if (positionAL > 1.0)
 		{
 			positionAL -= 1.0;
@@ -97,7 +97,7 @@ void BitGlitter::processReplacing(float **inputs, float **outputs, VstInt32 samp
 		
 		//begin raw sample R
 		positionAR += rateA;
-		long double outputSampleR = heldSampleAR;
+		double outputSampleR = heldSampleAR;
 		if (positionAR > 1.0)
 		{
 			positionAR -= 1.0;

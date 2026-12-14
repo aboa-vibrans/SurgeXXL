@@ -102,8 +102,8 @@ void CrunchyGrooveWear::processReplacing(float **inputs, float **outputs, VstInt
 	
 	double drySampleL;
 	double drySampleR;
-	long double inputSampleL;
-	long double inputSampleR;
+	double inputSampleL;
+	double inputSampleR;
 	
     while (--sampleFrames >= 0)
     {

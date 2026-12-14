@@ -33,38 +33,38 @@ void ButterComp2::processReplacing(float **inputs, float **outputs, VstInt32 sam
     
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		double drySampleL = inputSampleL;
 		double drySampleR = inputSampleR;
 		
 		inputSampleL *= inputgain;
 		inputSampleR *= inputgain;
 		
-		long double divisor = compfactor / (1.0+fabs(lastOutputL));
+		double divisor = compfactor / (1.0+fabs(lastOutputL));
 		//this is slowing compressor recovery while output waveforms were high
 		divisor /= overallscale;
-		long double remainder = divisor;
+		double remainder = divisor;
 		divisor = 1.0 - divisor;
 		//recalculate divisor every sample		
 		
-		long double inputposL = inputSampleL + 1.0;
+		double inputposL = inputSampleL + 1.0;
 		if (inputposL < 0.0) inputposL = 0.0;
-		long double outputposL = inputposL / 2.0;
+		double outputposL = inputposL / 2.0;
 		if (outputposL > 1.0) outputposL = 1.0;		
 		inputposL *= inputposL;
 		targetposL *= divisor;
 		targetposL += (inputposL * remainder);
-		long double calcposL = pow((1.0/targetposL),2);
+		double calcposL = pow((1.0/targetposL),2);
 		
-		long double inputnegL = (-inputSampleL) + 1.0;
+		double inputnegL = (-inputSampleL) + 1.0;
 		if (inputnegL < 0.0) inputnegL = 0.0;
-		long double outputnegL = inputnegL / 2.0;
+		double outputnegL = inputnegL / 2.0;
 		if (outputnegL > 1.0) outputnegL = 1.0;		
 		inputnegL *= inputnegL;
 		targetnegL *= divisor;
 		targetnegL += (inputnegL * remainder);
-		long double calcnegL = pow((1.0/targetnegL),2);
+		double calcnegL = pow((1.0/targetnegL),2);
 		//now we have mirrored targets for comp
 		//outputpos and outputneg go from 0 to 1
 		
@@ -104,23 +104,23 @@ void ButterComp2::processReplacing(float **inputs, float **outputs, VstInt32 sam
 		divisor = 1.0 - divisor;
 		//recalculate divisor every sample		
 		
-		long double inputposR = inputSampleR + 1.0;
+		double inputposR = inputSampleR + 1.0;
 		if (inputposR < 0.0) inputposR = 0.0;
-		long double outputposR = inputposR / 2.0;
+		double outputposR = inputposR / 2.0;
 		if (outputposR > 1.0) outputposR = 1.0;		
 		inputposR *= inputposR;
 		targetposR *= divisor;
 		targetposR += (inputposR * remainder);
-		long double calcposR = pow((1.0/targetposR),2);
+		double calcposR = pow((1.0/targetposR),2);
 		
-		long double inputnegR = (-inputSampleR) + 1.0;
+		double inputnegR = (-inputSampleR) + 1.0;
 		if (inputnegR < 0.0) inputnegR = 0.0;
-		long double outputnegR = inputnegR / 2.0;
+		double outputnegR = inputnegR / 2.0;
 		if (outputnegR > 1.0) outputnegR = 1.0;		
 		inputnegR *= inputnegR;
 		targetnegR *= divisor;
 		targetnegR += (inputnegR * remainder);
-		long double calcnegR = pow((1.0/targetnegR),2);
+		double calcnegR = pow((1.0/targetnegR),2);
 		//now we have mirrored targets for comp
 		//outputpos and outputneg go from 0 to 1
 		
@@ -153,8 +153,8 @@ void ButterComp2::processReplacing(float **inputs, float **outputs, VstInt32 sam
 		}
 		//this causes each of the four to update only when active and in the correct 'flip'
 		
-		long double totalmultiplierL;
-		long double totalmultiplierR;
+		double totalmultiplierL;
+		double totalmultiplierR;
 		if (flip)
 		{
 			totalmultiplierL = (controlAposL * outputposL) + (controlAnegL * outputnegL);

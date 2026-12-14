@@ -472,12 +472,12 @@ void PocketVerbs::processReplacing(float **inputs, float **outputs, VstInt32 sam
 	
     while (--sampleFrames >= 0)
     {
-		long double inputSampleL = *in1;
-		long double inputSampleR = *in2;
+		double inputSampleL = *in1;
+		double inputSampleR = *in2;
 		
 		
-		long double drySampleL = inputSampleL;
-		long double drySampleR = inputSampleR;
+		double drySampleL = inputSampleL;
+		double drySampleR = inputSampleR;
 		
 		peakL -= release;
 		if (peakL < fabs(inputSampleL*2.0)) peakL = fabs(inputSampleL*2.0);
