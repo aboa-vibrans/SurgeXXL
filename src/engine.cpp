@@ -568,6 +568,35 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   int fxSlot() { return fxslot_order[clampi(fxPos, 0, n_fx_slots - 1)]; }
 
+  // A tempo-synced parameter (Surge's Tempo Sync: the LFO's rate with SYNC on, a delay time...) snaps to note lengths:
+  // whole, triplet (x 4/3) and dotted (x 1.5) in each octave of its log2 value (Parameter::bound_value). Those are up to
+  // 0.42 octave apart, while a Q-Link event or a data wheel click moves 1/128 or 1/100 of the range (an LFO rate's 16
+  // octaves: 0.125 or 0.16), which snaps straight back: the control would never move. So a move that would snap back
+  // to where it is goes to the next note length that way. Returns whether it handled the set.
+  bool syncStep(Parameter *p, float v01) {
+    if (!p->temposync || p->valtype != vt_float || !p->can_temposync()) return false;
+    float lo = p->val_min.f, hi = p->val_max.f, cur = p->val.f, want = lo + v01 * (hi - lo);
+    if (fabsf(want - cur) < 1e-5f) return false;
+    Parameter probe = *p;
+    probe.val.f = want;
+    probe.bound_value();
+    if (fabsf(probe.val.f - cur) > 1e-4f) return false;      // it lands on another length: as it is
+    static const float kGrid[3] = {0.f, 0.4150375f, 0.5849625f};   // log2 of 1, 4/3, 3/2
+    float best = want > cur ? 1e9f : -1e9f;
+    for (int oct = (int)floorf(lo) - 1; oct <= (int)ceilf(hi); ++oct)
+      for (float g : kGrid) {
+        float x = oct + g;
+        if (x < lo - 1e-4f || x > hi + 1e-4f) continue;
+        if (want > cur ? (x > cur + 1e-3f && x < best) : (x < cur - 1e-3f && x > best)) best = x;
+      }
+    if (fabsf(best) > 1e8f) return true;                    // at the end of the range: stays
+    // a hair above the length, so that rounding can't put it just under a whole octave (which snaps to the dotted
+    // length below)
+    float f = clampf((best + 1e-4f - lo) / (hi - lo), 0.f, 1.f);
+    synth->setParameter01(synth->idForParameter(p), f, false, false);
+    return true;
+  }
+
   Parameter *resolve(const KeyDef &k) {
     char name[96];
     int o = 0;
@@ -3487,7 +3516,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         learnTarget(p);
       }
       switch (k.bind) {
-        case B_CONT: synth->setParameter01(synth->idForParameter(p), clampf(v, 0.f, 1.f), false, false); break;
+        case B_CONT:
+          if (!syncStep(p, clampf(v, 0.f, 1.f)))
+            synth->setParameter01(synth->idForParameter(p), clampf(v, 0.f, 1.f), false, false);
+          break;
         case B_INT: {
           int idx = clampi((int)lroundf(v), 0, k.nvals - 1);
           setInt(p, k.vals[idx]);
@@ -3513,6 +3545,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_FX_SEL: fxPos = clampi((int)lroundf(v), 0, n_fx_slots - 1); bump(); break;
       case P_WT: wtSelectPos((int)lroundf(v)); break;
       case P_PATCH: browse = clampi((int)lroundf(v), 0, std::max(0, numPatches() - 1)); bump(); break;
+      case P_LFO_SYNC: {
+        Parameter *r = resolve(kKeys[P_LFO_RATE]);
+        if (r && r->can_temposync()) {
+          r->temposync = v >= 0.5f;
+          r->bound_value();                    // on: to the nearest note length, as Surge's own Tempo Sync
+          bump();
+        }
+        break;
+      }
       case P_FX_ON: {
         int bit = 1 << fxSlot();
         int d = patch().fx_disable.val.i;
@@ -3687,6 +3728,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         int pic = id >= 0 && id < (int)wtPicOf.size() ? wtPicOf[id] : 0;
         if (disp) return snprintf(buf, len, "%d", pic);
         return snprintf(buf, len, "%d", pic);
+      }
+      case P_LFO_SYNC: {
+        Parameter *r = resolve(kKeys[P_LFO_RATE]);
+        return snprintf(buf, len, "%d", r && r->temposync ? 1 : 0);
       }
       case P_FX_ON: return snprintf(buf, len, "%d", (patch().fx_disable.val.i >> fxSlot() & 1) ? 0 : 1);
       case P_SEQ_START: return snprintf(buf, len, "%d", patch().stepsequences[scene()][lfoIndex()].loop_start + 1);

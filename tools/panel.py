@@ -79,7 +79,12 @@ C = []
 # Q-Links): SUBPAGES[tab] = their names. Controls and art made while ON is set are only on those sub-pages (layout.conf's
 # banks=, panel_art draws each sub-page's picture); with ON None, on all of the page's sub-pages. MPC tells the plugin
 # nothing about which sub-page shows: whatever a sub-page needs is its own controls.
-SUBPAGES = {4: ["STEPS", "LOOP", "MSEG", "FORMULA"]}
+SUBPAGES = {4: ["STEP SEQ", "LOOP", "MSEG", "FORMULA"]}
+# The names of the other pages' Q-Link pages, as MPC's page strip shows them (default: the page's name, numbered). The
+# first is the page's own name: the strip shows it while another page is open. The rest name the part of the screen
+# they turn (tools/panel.py DEFAULT_QLINKS).
+QLINK_TITLES = {1: ["MIXER", "MUTE / SOLO", "SCENE"], 2: ["FILTER", "BLOCK / CONFIG"], 3: ["ENV / LFO", "LFO"],
+                6: ["FX", "FX SLOTS"], 7: ["PATCH", "SCENE / PLAY"]}
 ON = None
 
 
@@ -451,6 +456,9 @@ for i, (k, lab) in enumerate((("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lf
     cx, cy = LI + 250 + 25, 248 + 33 + i * 74
     knob(T, k, cx, cy, 50, "", value=True, value_side="right", vw=136, value_size=36, value_dy=14)
     text(T, cx + 31, cy - 32, 136, lab, 26, align="left")
+# Rate's SYNC (in note lengths: Surge's Tempo Sync), right of its name. Touch only: the LFO's Q-Link groups are full
+add(T, "lit", "lfo_sync", x=LI + 362, y=252, size=28)
+text(T, LI + 394, 254, 64, "SYNC", 22, align="left")
 # right: the EG, last
 EG_X = 1250 - 276
 header(T, EG_X, 248, 276, "LFO EG")
@@ -460,9 +468,9 @@ for i, k in enumerate(("delay", "attack", "hold", "decay", "sustain", "release")
 
 # ---------------------------------------------------------------------------------------------------------- 4 STEP SEQ
 T = 4
-# Sub-pages (SUBPAGES): STEPS and LOOP show the step sequencer (LOOP: its loop and the LFO on the Q-Links), MSEG and
+# Sub-pages (SUBPAGES): STEP SEQ and LOOP show the step sequencer (LOOP: its loop and the LFO on the Q-Links), MSEG and
 # FORMULA their editors (to come; for now a frame saying so). The LFO's buttons are on all of them.
-on("STEPS", "LOOP")
+on("STEP SEQ", "LOOP")
 frame(T, 12, 26, 1256, 590, "STEP SEQUENCER")
 text(T, 30, 52, 600, "The selected LFO plays these steps", 22, DIM, align="left")
 text(T, 30, 78, 600, "when its shape is Step Seq.", 22, DIM, align="left")
@@ -1054,6 +1062,9 @@ def qlink_names(tab):
     if tab in SUBPAGES:
         return list(SUBPAGES[tab])
     n = len(qlink_pages(tab))
+    if tab in QLINK_TITLES:
+        assert len(QLINK_TITLES[tab]) == n, "QLINK_TITLES: %s has %d Q-Link pages" % (TABS[tab], n)
+        return list(QLINK_TITLES[tab])
     return [TABS[tab] if n == 1 else "%s %d" % (TABS[tab], i + 1) for i in range(n)]
 
 

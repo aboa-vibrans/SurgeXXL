@@ -2171,7 +2171,8 @@
 #define P_LVE_241 2168
 #define P_LVE_242 2169
 #define P_LV_MIRROR 2170
-#define P_COUNT 2171
+#define P_LFO_SYNC 2171
+#define P_COUNT 2172
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 81

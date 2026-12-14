@@ -1,6 +1,20 @@
 # Changelog
 
 ## Unreleased
+- **LFO Rate SYNC** (ENV / LFO, right of Rate's name): the selected LFO's rate in note lengths at the host's tempo
+  (Surge's Tempo Sync on the rate, which the desktop has in Rate's menu): whole, triplet and dotted lengths, shown as
+  Surge shows them (1/4, 1/8 triplet...); the LFO view follows. Turning it on snaps the rate to the nearest length.
+  Surge snaps a synced value to those lengths, up to 0.42 octave apart, while a Q-Link event or a data wheel click
+  moves the rate 0.125 or 0.16 octave, which snapped straight back: a move that would now goes to the next length
+  that way (`syncStep`, for every tempo-synced parameter: a patch's synced FX times too). Saved with the patch.
+  Touch only (the LFO's Q-Link groups are full). Checked offline (`engine_test`: on, the display, Q-Link and wheel
+  steps up and down, S-LFO 1 its own, off) and on the virtual Live III (1 Hz became 1/2 note at 120 BPM; the wheel
+  went 1/4 dotted, 1/2 triplet, 1/4 note, a length a click).
+- **Q-Link pages named for what they turn**, in MPC's page strip: the first by the page's own name (the strip shows
+  it while another page is open), the others by their part of the screen: MIXER, MUTE / SOLO, SCENE; FILTER, BLOCK /
+  CONFIG; ENV / LFO, LFO; FX, FX SLOTS; PATCH, SCENE / PLAY (were MIXER 1-3 ...). STEP SEQ's first is now STEP SEQ
+  (was STEPS). 1 parameter more (2172). Checked on the virtual Live III: every name fits its tab, and a page's tab
+  shows its own name while another page is open.
 - **Q-Links regrouped, every page**: each four (1-4, 5-8, 9-12, 13-16, the boxes below) are now controls that sit
   together and belong together, in reading order, padded with empty knobs; before, many groups were spread over the
   page. The page's main controls stay first, and where a page has several Q-Link pages each is one part of the

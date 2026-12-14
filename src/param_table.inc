@@ -2171,3 +2171,4 @@
 {"lve_241", B_ENGINE, "", 0, {}, 0.0f, 288.0f},
 {"lve_242", B_ENGINE, "", 0, {}, 0.0f, 288.0f},
 {"lv_mirror", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
+{"lfo_sync", B_ENGINE, "", 0, {}, 0.0f, 1.0f},

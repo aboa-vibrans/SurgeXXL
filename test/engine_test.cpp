@@ -573,6 +573,41 @@ void testLfoView(void *s, const char *dataDir) {
          "LFO (and an old state's)\n", LV_COLS, maxPer);
 }
 
+// SYNC: the selected LFO's rate in note lengths; a Q-Link event (read-back + 1/128) and a data wheel click (+ 0.01) each
+// move it to the next length, which Surge's own snapping would undo
+void testLfoSync(void *s) {
+  std::string keepSel = get(s, "lfo_sel"), keepRate = get(s, "lfo_rate");
+  seti(s, "lfo_sel", 0);
+  CHECK(get(s, "lfo_sync") == "0", "SYNC: on in the init patch");
+  std::string free_ = get(s, "lfo_rate_display");
+  seti(s, "lfo_sync", 1);
+  CHECK(get(s, "lfo_sync") == "1", "SYNC: didn't turn on");
+  std::string d = get(s, "lfo_rate_display");
+  CHECK(d.find('/') != std::string::npos || d.find("bar") != std::string::npos || d.find("whole") != std::string::npos,
+        "SYNC: rate shows %s (was %s), not a note length", d.c_str(), free_.c_str());
+  for (double step : {1.0 / 128, 0.01}) {
+    std::vector<std::string> seen;
+    for (int i = 0; i < 6; ++i) {
+      seen.push_back(get(s, "lfo_rate_display"));
+      setf(s, "lfo_rate", atof(get(s, "lfo_rate").c_str()) + step);
+    }
+    for (int i = 1; i < 6; ++i)
+      CHECK(seen[i] != seen[i - 1], "SYNC: a step of %.4f stuck at %s", step, seen[i].c_str());
+    for (int i = 0; i < 6; ++i)                     // and back down
+      setf(s, "lfo_rate", atof(get(s, "lfo_rate").c_str()) - step);
+    CHECK(get(s, "lfo_rate_display") == seen[0], "SYNC: down again to %s, not %s", get(s, "lfo_rate_display").c_str(),
+          seen[0].c_str());
+  }
+  seti(s, "lfo_sel", 6);                            // S-LFO 1: its own flag
+  CHECK(get(s, "lfo_sync") == "0", "SYNC: S-LFO 1 synced with LFO 1");
+  seti(s, "lfo_sel", 0);
+  seti(s, "lfo_sync", 0);
+  CHECK(get(s, "lfo_sync") == "0" && get(s, "lfo_rate_display").find('/') == std::string::npos,
+        "SYNC: off still shows %s", get(s, "lfo_rate_display").c_str());
+  set(s, "lfo_rate", keepRate.c_str());
+  set(s, "lfo_sel", keepSel.c_str());
+}
+
 void testMseg(void *s, const char *dataDir) {
   std::string keep = get(s, "lfo_sel");
   seti(s, "lfo_sel", 1);
@@ -2362,6 +2397,7 @@ int main(int argc, char **argv) {
   testFilmstripPurge();
   testMseg(s, data.c_str());
   testLfoView(s, data.c_str());
+  testLfoSync(s);
   testState(s, data.c_str());
   testAudioIn(s);
   testFormula(s);

@@ -22373,6 +22373,15 @@
    ],
    "default": 1,
    "poll": false
+  },
+  {
+   "key": "lfo_sync",
+   "name": "LFO Rate Sync",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
   }
  ]
 }

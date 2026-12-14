@@ -644,6 +644,10 @@ P += [eng_num("lve_%d" % (i + 1), "LFO View EG %d" % (i + 1), 0, (LV_LEVELS // 2
 # the EG line mirrored below zero: while the LFO's output goes below zero (bipolar, and a shape other than Envelope)
 P += [eng_opts("lv_mirror", "LFO View EG Mirror", ["Off", "On"], 1, poll=False)]
 
+# ENV / LFO: the selected LFO's Rate in note lengths (Surge's Tempo Sync on the rate: a flag of the parameter, so the
+# engine's; the rate then snaps to whole, triplet and dotted lengths, src/engine.cpp syncStep)
+P += [eng_opts("lfo_sync", "LFO Rate Sync", ["Off", "On"], 0)]
+
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
 assert len(keys) == len(set(keys)), "duplicate key"

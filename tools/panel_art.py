@@ -1453,7 +1453,7 @@ def build_page(sk, t, sub=None):
     PAGE[0] = t
     cs = [c for c in panel.controls(t) if panel.on_sub(c.get("banks"), sub)]
     art_items = panel.art_of(t, sub)
-    tag = "%d" % t if sub is None else "%d%s" % (t, sub.lower())   # its images' and definitions' names
+    tag = "%d" % t if sub is None else "%d%s" % (t, "".join(ch for ch in sub.lower() if ch.isalnum()))   # its images' and definitions' names
     page = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
     d = ImageDraw.Draw(page)
     for item in art_items:
