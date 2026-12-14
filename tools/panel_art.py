@@ -561,6 +561,22 @@ def seg_wheel(c):
     return c["kind"] == "seg" and not c.get("vp") and not c.get("when") and not c.get("nofocus")
 
 
+SEG_RIM, SEG_RING = 3, 2   # a wheel list's button: its transparent rim (px), the focus ring in its outer part
+
+
+def seg_rim(r, img):
+    """a wheel list's button (rect r, its picture) grown by SEG_RIM px all round, the picture as it was in the middle of
+    a transparent rim: the button looks the same, and its Focus ring (under it) shows round it while MPC's focus is on it.
+    Neighbours' touch areas overlap by up to 2 x SEG_RIM px less their gap"""
+    x, y, w, h = r
+    m = SEG_RIM
+    x0, y0 = max(0, x - m), max(0, y - m)
+    x1, y1 = min(panel.W, x + w + m), min(panel.H, y + h + m)
+    big = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    big.paste(img.convert("RGBA"), (x - x0, y - y0))
+    return (x0, y0, x1 - x0, y1 - y0), big
+
+
 def focus_ring(comp, x, y, w, h):
     """a definition's Focus subcomponent as the visible ring, at (x, y, w, h) in the definition"""
     d = comp["componentData"]["data"]
@@ -1617,6 +1633,8 @@ def build_page(sk, t, sub=None):
         first = c.get("first", 0)                  # option `first` is the first button (the ones before have none)
         nopts = len(panel.P[c["key"]]["options"])
         for i, (r, (off, on)) in enumerate(zip(rects, images), first):
+            if seg_wheel(c):                       # a transparent rim round the button, the focus ring shows in it
+                (r, off), (_, on) = seg_rim(r, off), seg_rim(r, on)
             noff = sk.save(off, "%s_%s_%d_off.png" % (pfx(c), c["key"], i))
             non = sk.save(on, "%s_%s_%d_on.png" % (pfx(c), c["key"], i))
             comps = copy.deepcopy(tmpl["value"]["componentsData"])
@@ -1626,11 +1644,13 @@ def build_page(sk, t, sub=None):
             sub_bounds(comps[0], 0, 0, r[2], r[3])
             if seg_wheel(c):
                 # the data wheel and - / + step the option list from a tap on any of its buttons: MPC turns the focused
-                # component's Data, which a button has too (the wrapper's settle(): an option a click). Its Focus is
-                # under the button's opaque picture, so it doesn't show (one over it would take the button's taps)
+                # component's Data, which a button has too (the wrapper's settle(): an option a click). Its Focus ring
+                # is under the button's picture (one over it would take the button's taps) and shows in the picture's
+                # transparent rim (seg_rim): only round the button MPC's focus is on
                 ring = copy.deepcopy(find_sub(next(dd for k2, dd in sk.defs.items()
                                                    if k2.startswith(("shKnob", "shSlider"))), "Focus"))
                 focus_ring(ring, 0, 0, r[2], r[3])
+                ring["componentData"]["data"]["outlineThickness"] = float(SEG_RING)
                 comps.insert(0, ring)
             key = "%s_%s_%d" % (pfx(c), c["key"], i)
             sk.add_def(key, comps, tmpl)

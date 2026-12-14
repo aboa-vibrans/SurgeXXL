@@ -4,9 +4,13 @@
 - **The data wheel and - / + step the button lists too**: OSC / TYPE, MIXER's ROUTEs, FM ROUTING, FILTER CONFIG, the
   EG modes, the LFO buttons and shapes (ENV / LFO and STEP SEQ), MSEG's loop and mode, the FX slots, SCENE, SCENE MODE,
   PLAY MODE. A tap on any button of the list gives the list MPC's focus (the buttons' `acceptsHWFocus`, with a Focus
-  under each, `panel_art.seg_wheel`); the wheel or - / + then steps the option, one a click. The focus isn't drawn on
-  these (a ring over a button would take its taps; under it, the opaque picture hides it). Not the pop-over's lists,
-  nor pick mode's. Checked on the virtual Live III (LFO 3, then two wheel clicks to 5, - to 4, + + to 6).
+  under each, `panel_art.seg_wheel`); the wheel or - / + then steps the option, one a click. The focused button has
+  MPC's orange focus ring, drawn under the button (one over it would take its taps) and showing in a 3 px transparent
+  rim round the button's picture (`seg_rim`: the button's component 3 px bigger all round, its picture as before in the
+  middle; neighbours' touch areas overlap a few px at their edges). The ring stays on the button tapped while the
+  wheel moves the selection, and goes when another control takes the focus. Not the pop-over's lists, nor pick mode's.
+  Checked on the virtual Live III (LFO 3, then two wheel clicks to 5, - to 4, + + to 6; the ring round 3, gone after
+  a tap on Rate, on 4 after a tap on 4).
 - **LFO Rate SYNC** (ENV / LFO, right of Rate's name): the selected LFO's rate in note lengths at the host's tempo
   (Surge's Tempo Sync on the rate, which the desktop has in Rate's menu): whole, triplet and dotted lengths, shown as
   Surge shows them (1/4, 1/8 triplet...); the LFO view follows. Turning it on snaps the rate to the nearest length.
