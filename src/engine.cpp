@@ -74,6 +74,8 @@
 #include <atomic>
 #include <string>
 #include <pthread.h>
+#include <condition_variable>
+#include <mutex>
 #include <chrono>
 #include <unordered_map>
 #include <vector>
@@ -363,6 +365,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   std::string mlMsg;
   unsigned char restK[P_COUNT];         // which of its three rests an undoable parameter is at (restValue)
   bool restDue[P_COUNT];                // ... and is to be reported there (changed())
+  bool restAny = false;                 // some restDue[] is set
   // The pop-over (see "The pop-over" below): the sub-page shown (0: closed, 1 BROWSE, 2 VOICE, 3 the keyboard over
   // BROWSE), the one its tabs chose
   static constexpr uint64_t kAuditionFrames = 44100 * 3 / 10;
@@ -674,6 +677,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     memset(srcMarks, 0, sizeof srcMarks), memset(srcShown, 0, sizeof srcShown);
     waveInit();
+    wtStart();
     link = sxxl_link_open(1);
     sxxl_rx_init(&rx, link);
     if (!link) sxxl::Diag::get().log("audio link: cannot open (%s); no audio input", strerror(errno));
@@ -944,12 +948,17 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
 
   // mpc_engine_changed: the pop-over first, then the waveform's columns
   int changed(char *key, int len) {
-    for (int i = 0; i < P_COUNT; ++i)          // a pick mode tap: back at a rest (a plate after its flash)
-      if (restDue[i] && !(i == P_MOD_PICK && pickShown && frames < pickUntil)) {
-        restDue[i] = false;
-        if (i == P_MOD_PICK) pickShown = 0;
-        return snprintf(key, len, "%s", kKeys[i].key) > 0;
-      }
+    if (restAny) {                              // a pick mode tap: back at a rest (a plate after its flash)
+      bool more = false;                        // (restAny: one is due, so the ~2170 aren't scanned on every call)
+      for (int i = 0; i < P_COUNT; ++i)
+        if (restDue[i]) {
+          if (i == P_MOD_PICK && pickShown && frames < pickUntil) { more = true; continue; }
+          restDue[i] = false;
+          if (i == P_MOD_PICK) pickShown = 0;
+          return snprintf(key, len, "%s", kKeys[i].key) > 0;
+        }
+      restAny = more;
+    }
     const unsigned char *sm = srcMarkStates();
     for (int n = 0; n < kSources; ++n)
       if (sm[n] != srcShown[n]) {
@@ -1027,6 +1036,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     waveAbort();
     if (synth) {
       joinLoader();                             // a load in flight finishes first
+      wtStop();
       delete synth;
     }
     sxxl_link_close(link, 1);
@@ -1162,6 +1172,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
 
   void afterPatchLoad() {
     loading = false;
+    wtForget();                                 // a table still on its way was for the patch before
     // removed FX types: their slots off
     removedFx = 0;
     for (int s = 0; s < n_fx_slots; ++s) {
@@ -1406,7 +1417,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (fabsf(v - c.barV[l]) < 1e-5f) return;
     int m = pbMaxTop(k, l);
     float lo = 1.f / (PB_BAR_FRAMES - 1);
-    if (!m || v < lo) restDue[P_PBS_BAR + l * kPadStride] = true;   // (back to no bar, or to the bottom's frame)
+    if (!m || v < lo) restDue[P_PBS_BAR + l * kPadStride] = restAny = true;   // (back to no bar, or to the bottom's frame)
     if (m) {
       float qa = (PB_BAR_FRAMES - 1) * (1.f - v);                     // the thumb's top, 0 at the bar's top
       c.top[l] = clampi((int)lroundf(qa / kBarQ * pbCount(k, l)), 0, m);
@@ -1550,7 +1561,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
     bool drag = touch.col >= 0 && frames - touch.at < kTouchFrames;
     navHost = v;
-    if (!drag && (v < 0.2f || v > 0.8f)) navHost = 0.5f, restDue[P_PB_NAV] = true;   // the wheel: room both ways
+    if (!drag && (v < 0.2f || v > 0.8f)) navHost = 0.5f, restDue[P_PB_NAV] = restAny = true;   // the wheel: room both ways
     if (fabsf(d) < 1e-5f || fabsf(d) > 0.3f) return;                                  // an echo, or not ours
     if (drag) {
       pbDragMove(v, d);
@@ -1611,7 +1622,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       int l = touch.col, k = catIdx();
       if (flingTime > 0 && fabsf(speed) >= 5.f && (speed > 0 ? cats[k].top[l] < pbMaxTop(k, l) : cats[k].top[l] > 0))
         fling.col = l, fling.speed = std::max(-150.f, std::min(150.f, speed)), fling.acc = touch.acc;
-      if (fabsf(navHost - 0.5f) > 1e-4f) navHost = 0.5f, restDue[P_PB_NAV] = true, bump();
+      if (fabsf(navHost - 0.5f) > 1e-4f) navHost = 0.5f, restDue[P_PB_NAV] = restAny = true, bump();
       sxxl::Diag::get().log("drag: column %d, %d moves in %d ms, pb_nav %.3f -> %.3f (%.3f..%.3f, largest move %.3f), "
                             "%.1f rows, glide %.0f rows/s", l + 1, touch.moves,
                             (int)((touch.at - touch.start) * 1000 / 44100), touch.v0, navMpc, touch.vMin, touch.vMax,
@@ -1895,7 +1906,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
     bool drag = wtTouched && frames - wtTouchAt < kTouchFrames;
     wtNavHost = v;
-    if (!drag && (v < 0.2f || v > 0.8f)) wtNavHost = 0.5f, restDue[P_WT_NAV] = true;   // the wheel: room both ways
+    if (!drag && (v < 0.2f || v > 0.8f)) wtNavHost = 0.5f, restDue[P_WT_NAV] = restAny = true;   // the wheel: room both ways
     if (fabsf(d) < 1e-5f || fabsf(d) > 0.3f || loading) return;                     // an echo, or not ours
     int steps;
     if (drag) {
@@ -1914,7 +1925,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void wtTick() {                              // a drag's end: wt_nav back to the middle
     if (wtTouched && wtMoves && frames - wtTouchAt >= kDragQuiet) {
       wtTouched = false, wtMoves = 0;
-      if (fabsf(wtNavHost - 0.5f) > 1e-4f) wtNavHost = 0.5f, restDue[P_WT_NAV] = true, bump();
+      if (fabsf(wtNavHost - 0.5f) > 1e-4f) wtNavHost = 0.5f, restDue[P_WT_NAV] = restAny = true, bump();
     }
   }
   void wtPad(int focus) {
@@ -1979,7 +1990,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (fabsf(dm) < fabsf(d)) d = dm;          // (MPC kept its own value)
     bool drag = msTouched && frames - msTouchAt < kTouchFrames;
     msDragHost = v;
-    if (!drag && (v < 0.2f || v > 0.8f)) msDragHost = 0.5f, restDue[P_MS_DRAG] = true;   // the wheel: room both ways
+    if (!drag && (v < 0.2f || v > 0.8f)) msDragHost = 0.5f, restDue[P_MS_DRAG] = restAny = true;   // the wheel: room both ways
     if (fabsf(d) < 1e-5f || fabsf(d) > 0.6f || loading) return;                        // an echo, or not ours
     MSEGStorage *ms = msegEdit();
     if (drag) {
@@ -1997,7 +2008,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!loading) mseg.fix(msegOf()), mseg.draw(msegOf(), msegDeform());
     if (msTouched && msMoves && frames - msTouchAt >= kDragQuiet) {
       msTouched = false, msMoves = 0;
-      if (fabsf(msDragHost - 0.5f) > 1e-4f) msDragHost = 0.5f, restDue[P_MS_DRAG] = true;
+      if (fabsf(msDragHost - 0.5f) > 1e-4f) msDragHost = 0.5f, restDue[P_MS_DRAG] = restAny = true;
     }
     if (!msNote.empty() && frames >= msNoteUntil) msNote.clear(), bump();
   }
@@ -2096,7 +2107,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void fsScroll(int top) {
     fsWrap();
     top = clampi(top, 0, fsMaxTop());
-    if (top != fsTop) fsTop = top, bump(), restDue[P_FS_SCROLL] = true;   // (SCROLL's Q-Link from where it is now)
+    if (top != fsTop) fsTop = top, bump(), restDue[P_FS_SCROLL] = restAny = true;   // (SCROLL's Q-Link from where it is now)
   }
   std::string fsInfo() {
     char t[160], name[16];
@@ -2114,7 +2125,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (fabsf(dm) < fabsf(d)) d = dm;
     bool drag = fsTouched && frames - fsTouchAt < kTouchFrames;
     fsDragHost = v;
-    if (!drag && (v < 0.2f || v > 0.8f)) fsDragHost = 0.5f, restDue[P_FS_DRAG] = true;
+    if (!drag && (v < 0.2f || v > 0.8f)) fsDragHost = 0.5f, restDue[P_FS_DRAG] = restAny = true;
     if (fabsf(d) < 1e-5f || fabsf(d) > 0.6f || loading) return;
     int steps;
     if (drag) {
@@ -2132,7 +2143,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void fsTick() {
     if (fsTouched && fsMoves && frames - fsTouchAt >= kDragQuiet) {
       fsTouched = false, fsMoves = 0;
-      if (fabsf(fsDragHost - 0.5f) > 1e-4f) fsDragHost = 0.5f, restDue[P_FS_DRAG] = true;
+      if (fabsf(fsDragHost - 0.5f) > 1e-4f) fsDragHost = 0.5f, restDue[P_FS_DRAG] = restAny = true;
     }
     if (!loading) {                            // another formula (a patch, a preset): from its top
       uint64_t k = fsKey;
@@ -2145,7 +2156,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_FS_SCROLL:                        // past the end: MPC's value back to the last line's, or a turn
         fsScroll((int)lroundf(v));             // back would do nothing until it came under it
-        if ((int)lroundf(v) != fsTop) restDue[P_FS_SCROLL] = true;
+        if ((int)lroundf(v) != fsTop) restDue[P_FS_SCROLL] = restAny = true;
         break;
       case P_FS_UP: if (fires(i, v)) fsScroll(fsTop - (FS_LINES - 1)); break;
       case P_FS_DOWN: if (fires(i, v)) fsScroll(fsTop + FS_LINES - 1); break;
@@ -2424,7 +2435,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_KB_KEY:
         if (n >= 1 && n <= KB_KEY_COUNT) {
           kbKey(n);
-          restDue[i] = true;                   // back to none: the next tap of the same key sets it again
+          restDue[i] = restAny = true;                   // back to none: the next tap of the same key sets it again
         }
         return true;
       default: break;
@@ -2522,6 +2533,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   OscillatorStorage &oscData() { return patch().scene[scene()].osc[osc]; }
   int wtCurrent() {
     auto &w = oscData().wt;
+    int pend = wtPend[scene()][osc].load(std::memory_order_relaxed);
+    if (pend >= 0) return pend;                  // chosen, still loading (wtRequest)
     if (w.queue_id >= 0) return w.queue_id;
     auto &list = synth->storage.wt_list;
     if (w.current_id >= 0 && w.current_id < (int)list.size()) return w.current_id;   // (Surge sets it by name on a load)
@@ -2529,6 +2542,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (size_t i = 0; i < list.size(); ++i)
       if (list[i].name == name) return (int)i;
     return -1;
+  }
+  std::string wtName() {                       // the table chosen, while it loads too
+    int pend = wtPend[scene()][osc].load(std::memory_order_relaxed);
+    auto &list = synth->storage.wt_list;
+    if (pend >= 0 && pend < (int)list.size()) return list[pend].name;
+    return oscData().wavetable_display_name;
   }
   int wtPos() {
     int id = wtCurrent();
@@ -2562,7 +2581,137 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auto &o = wtOrder;
     if (o.empty()) return;          // any oscillator keeps a table (Surge loads it whatever the type); it sounds once
                                     // the type is Wavetable or Window
-    oscData().wt.queue_id = o[clampi(pos, 0, (int)o.size() - 1)];
+    wtRequest(o[clampi(pos, 0, (int)o.size() - 1)]);
+    bump();
+  }
+
+  // A wavetable is read and built on a thread of its own, not on the audio thread. Surge loads a queued table
+  // (wt.queue_id) inside process(): the file read and the build (mipmaps) took up to 9 blocks' time per table, so a
+  // TABLE Q-Link turn, which queues a table per event, crackled (a Force, 2026-12-14), whatever the oscillator type
+  // (every oscillator keeps a table). wtRequest() names the table at once (wtPend, shown by wtCurrent) and hands it to
+  // the loader, which builds it into a Wavetable of its own; at the start of a block the audio thread swaps the built
+  // table's buffers into the oscillator's (wtArrive: pointers, no copying) and gives the old ones back to the loader to
+  // free. Only the last table chosen is loaded: one chosen while another loads replaces it, and a table that arrives
+  // after another was chosen, or after a patch load (wtGen), is dropped.
+  struct WtJob {
+    int sc = -1, o = -1, id = -1;
+    uint64_t gen = 0;
+    std::string path, name;
+    Wavetable *wt = nullptr;
+  };
+  std::mutex wtMx;
+  std::condition_variable wtCv;
+  pthread_t wtThread;
+  bool wtRunning = false, wtQuit = false, wtHasReq = false;   // under wtMx
+  WtJob wtReq;                                  // the latest request, for the loader (under wtMx)
+  WtJob *wtDone = nullptr;                      // built, for the audio thread (under wtMx)
+  std::vector<WtJob *> wtTrash;                 // swapped out or dropped, for the loader to free (under wtMx)
+  std::atomic<bool> wtReady{false};             // wtDone is set: the audio thread looks only then
+  std::atomic<int> wtPend[n_scenes][n_oscs];    // the table chosen for each oscillator while it loads, -1 none
+  std::atomic<uint64_t> wtGen{0};
+
+  void wtStart() {
+    for (auto &sc : wtPend)
+      for (auto &p : sc) p = -1;
+    wtRunning = pthread_create(&wtThread, nullptr, wtMain, this) == 0;
+    if (!wtRunning) sxxl::Diag::get().log("wavetables: no loader thread, Surge loads them in place");
+  }
+  void wtStop() {
+    if (wtRunning) {
+      {
+        std::lock_guard<std::mutex> lk(wtMx);
+        wtQuit = true;
+      }
+      wtCv.notify_one();
+      pthread_join(wtThread, nullptr), wtRunning = false;
+    }
+    if (wtDone) wtTrash.push_back(wtDone), wtDone = nullptr;
+    for (WtJob *j : wtTrash) delete j->wt, delete j;
+    wtTrash.clear();
+  }
+  void wtRequest(int id) {
+    auto &st = synth->storage;
+    if (id < 0 || id >= (int)st.wt_list.size()) return;
+    if (!wtRunning) {
+      oscData().wt.queue_id = id;
+      return;
+    }
+    wtPend[scene()][osc] = id;
+    {
+      std::lock_guard<std::mutex> lk(wtMx);
+      wtReq.sc = scene(), wtReq.o = osc, wtReq.id = id, wtReq.gen = wtGen;
+      wtReq.path = st.wt_list[id].path.generic_string(), wtReq.name = st.wt_list[id].name;
+      wtHasReq = true;
+    }
+    wtCv.notify_one();
+  }
+  void wtForget() {                             // a patch load: nothing chosen before it arrives
+    ++wtGen;
+    for (auto &sc : wtPend)
+      for (auto &p : sc) p = -1;
+  }
+  static void *wtMain(void *self) {
+    sxxl::Diag::altStack();
+    ((Inst *)self)->wtLoaderBody();
+    return nullptr;
+  }
+  void wtLoaderBody() {
+    std::unique_lock<std::mutex> lk(wtMx);
+    for (;;) {
+      wtCv.wait(lk, [this] { return wtQuit || wtHasReq || !wtTrash.empty(); });
+      if (wtQuit) return;
+      std::vector<WtJob *> trash;
+      trash.swap(wtTrash);
+      WtJob *job = nullptr;
+      if (wtHasReq) job = new WtJob(wtReq), wtHasReq = false;
+      lk.unlock();
+      for (WtJob *j : trash) delete j->wt, delete j;
+      if (job) {
+        job->wt = new Wavetable();
+        try {
+          synth->storage.load_wt(job->path, job->wt, nullptr);   // the file and the build, here
+        } catch (...) {
+          job->wt->everBuilt = false;
+        }
+        if (!job->wt->everBuilt) sxxl::Diag::get().log("WAVETABLE: cannot load %s", job->path.c_str());
+      }
+      lk.lock();
+      if (job) {
+        if (wtHasReq) {
+          wtTrash.push_back(job);               // another table was chosen meanwhile: that one next
+        } else {
+          if (wtDone) wtTrash.push_back(wtDone);
+          wtDone = job;
+          wtReady = true;
+        }
+      }
+    }
+  }
+  // the audio thread, as a block starts: a built table into its oscillator
+  void wtArrive() {
+    if (!wtReady.load(std::memory_order_acquire)) return;
+    std::unique_lock<std::mutex> lk(wtMx, std::try_to_lock);
+    if (!lk.owns_lock()) return;                // the loader holds it a moment: next block
+    WtJob *j = wtDone;
+    wtDone = nullptr, wtReady = false;
+    if (!j) return;
+    bool wanted = j->gen == wtGen && wtPend[j->sc][j->o].load() == j->id;
+    if (wanted && j->wt->everBuilt) {
+      OscillatorStorage &os = patch().scene[j->sc].osc[j->o];
+      Wavetable &d = os.wt, &s = *j->wt;
+      if (d.everBuilt) patch().isDirty = true;
+      std::swap(d.size, s.size), std::swap(d.n_tables, s.n_tables), std::swap(d.size_po2, s.size_po2);
+      std::swap(d.flags, s.flags), std::swap(d.dt, s.dt), std::swap(d.everBuilt, s.everBuilt);
+      std::swap(d.dataSizes, s.dataSizes), std::swap(d.TableF32Data, s.TableF32Data), std::swap(d.TableI16Data, s.TableI16Data);
+      std::swap(d.TableF32WeakPointers, s.TableF32WeakPointers), std::swap(d.TableI16WeakPointers, s.TableI16WeakPointers);
+      d.current_id = j->id, d.queue_id = -1, d.refresh_display = true;
+      d.current_filename.clear();               // as Surge's load_wt(id) leaves it
+      os.wavetable_display_name.swap(j->name);
+    }
+    if (wanted) wtPend[j->sc][j->o] = -1;       // loaded, or it could not be: the oscillator's own table shows
+    wtTrash.push_back(j);                       // the old buffers (or the dropped table): freed by the loader
+    lk.unlock();
+    wtCv.notify_one();
     bump();
   }
   void wtStepFolder(int dir) {
@@ -3424,7 +3573,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       return undoTrace(i, v, "a rest, not the last step's");
     }
     if (trig ? !fires(i, v) : (i == P_MOD_PICK ? n > kTargets : n > kSources)) {
-      restDue[i] = true;                         // MPC reads it at the tap's value: back to where it rests
+      restDue[i] = restAny = true;                         // MPC reads it at the tap's value: back to where it rests
       return undoTrace(i, v, "no tap");
     }
     undoTrace(i, v, !redoSteps.empty() && redoSteps.back().param == i ? "tap or REDO" : "tap");
@@ -3439,7 +3588,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     else
       k1 = undoSteps.back().kAfter;              // (a REDO by the tap's value: the rest that step had after it)
-    restK[i] = k1, restDue[i] = true;            // changed() reports it at the next rest (a plate after its flash)
+    restK[i] = k1, restDue[i] = restAny = true;            // changed() reports it at the next rest (a plate after its flash)
   }
   void tap(int i, int n) {
     if (i != P_MOD_LEARN_CC && i != P_MOD_LEARN_MORE) cancelLearn();   // anything else done in pick mode disarms LEARN
@@ -3665,6 +3814,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!strcmp(key, "test_user_dir")) return put(buf, len, userDir);
     if (!strcmp(key, "test_num_patches")) return snprintf(buf, len, "%d", numPatches());
     if (!strcmp(key, "test_num_wt")) return snprintf(buf, len, "%d", (int)wtOrder.size());
+    if (!strcmp(key, "test_voices"))   // test/cpu_bench.cpp: the voices playing, both scenes
+      return snprintf(buf, len, "%d", (int)(synth->voices[0].size() + synth->voices[1].size()));
     if (!strcmp(key, "test_wave_us")) return snprintf(buf, len, "%d", waveUs);
     std::string k(key);
     if (k.size() > 8 && k.compare(k.size() - 8, 8, "_default") == 0) {
@@ -3715,13 +3866,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_LFO_SEL: return snprintf(buf, len, "%d", lfo);
       case P_FX_SEL: return snprintf(buf, len, "%d", fxPos);
       case P_WT:
-        if (disp) return put(buf, len, oscData().wavetable_display_name);
+        if (disp) return put(buf, len, wtName());
         return snprintf(buf, len, "%d", wtPos());
       // as Surge's own display: a table's name and folder only for a type that plays one (Wavetable, Window); otherwise
       // the type's name (the oscillator still keeps a table, which < > and TABLE still pick)
       case P_WT_NAME:
         if (!oscUsesWt()) return put(buf, len, osc_type_names[clampi(oscData().type.val.i, 0, n_osc_types - 1)]);
-        return put(buf, len, oscData().wavetable_display_name);
+        return put(buf, len, wtName());
       case P_WT_FOLDER: return put(buf, len, oscUsesWt() ? wtFolder() : std::string("No wavetable"));
       case P_WT_PIC: {
         int id = wtCurrent();
@@ -4060,6 +4211,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     ScopedDenormalDisable ftz;
     if ((int)bufL.size() < n) bufL.resize(n), bufR.resize(n);
     finishLoad(false);
+    if (!loading) wtArrive();                   // (the patch loader owns the patch while it loads)
     auditionTick();
     pbTick(n);
     if (loading) {                             // silence while the patch loads

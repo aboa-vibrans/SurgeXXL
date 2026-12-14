@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- **Wavetables load off the audio thread**: a TABLE turn (Q-Link 8 on OSC, the wheel, < >, the browser) crackled, with
+  peaks to 900 % on an MPC Live III, whatever the oscillator type: Surge reads and builds a queued table inside its audio
+  processing, and a Q-Link turn queues one per event. The engine now has a loader thread: the table's name shows at
+  once, the loader reads and builds it into a table of its own, and the audio thread swaps the built buffers in as a
+  block starts (pointers, no copying). Only the last table chosen is loaded; one that arrives after another was chosen,
+  or after a patch load, is dropped. `test/cpu_bench.cpp --wt-every 20` (a table every 20 blocks, with Altenberg's
+  "Snare 2" playing 8 notes a second, on a Raspberry Pi 5): the worst block 450 % of its real time before, 27 % now.
+- **Less audio-thread work after a change the engine reports** (a TABLE or TYPE step, a patch load, the waveform's
+  sweep), in SurgeXXL's copy of the wrapper (`tools/wrap_chunk.py`, points 5 and 6) and the engine:
+  - a changed `display_rev` made the wrapper read every parameter (~2170) in one audio block to report the values the
+    engine moved: about 90 % of a block's time on a Raspberry Pi 5, several blocks' on a Force (?), once per 100 ms while
+    TABLE turned. The re-read is now spread over the next blocks, 128 parameters a block (all reported within 50 ms);
+  - each key the engine reports changed was found by comparing it with every parameter's key; now by a hash;
+  - the engine's `changed()` scanned all ~2170 "back at rest" flags on each call (several calls a block); now only
+    when one is set.
+  `test/host_bench.c` (the whole plugin's processReplacing, a set every 40 blocks, Pi 5): TABLE's worst block about
+  90 % before, 10 % now; a MIXER fader's 6 %, 4 % now; the mean of every block down by about a quarter. OSC TYPE's
+  first block after a change is still about 90 % there: Surge's own switch of oscillator (a String's init, for one).
 - **The Airwindows effects about ten times lighter on the 64-bit MPCs** (Live III, XL, One G2, Key G2): their code
   computes in `long double`, a 128-bit type with no hardware on aarch64, so every operation was a software routine.
   Altenberg's "Snare 2" (ToTape6 in G1) took 78 % of real time with 4-6 voices on a Raspberry Pi 5, 8 % now; with all

@@ -29,6 +29,14 @@
    0.01 or 0.02 (host event log, virtual Live III, 2026-12-14: 0.0909 -> 0.08). It steps one option its way: settle()
    took a wheel reversal on a list of over 25 options (a click is under half an option there) for a move on.
    Taps, drags and automation step as before.
+5. A changed display_rev's re-read of every parameter (to report the values the engine moved by itself) is spread over
+   the next blocks, SXXL_REV_SCAN parameters a block, instead of all ~2170 in the one block: it took about 90 % of a
+   block's time on a Raspberry Pi 5 (test/host_bench.c), several blocks' on a Force, after every change that bumps
+   display_rev (a TABLE or TYPE step, a patch load): crackles (2026-12-14). A value the engine moved reaches MPC within
+   about 17 blocks (50 ms). A display_rev change during a scan finishes it and scans once more.
+6. A key the engine reports changed (mpc_engine_changed: the waveform's columns, a list's marks, a type change's
+   controls) is found by a hash of the keys, not by comparing it with every parameter's (up to ~2170 strcmp a key, on
+   the audio thread, several keys a block).
 Everything else is the framework's file as it is.
 """
 import os
@@ -80,10 +88,12 @@ static int sxxl_ql_units(float n, float from) {
 }
 """
 QL_FIELD_OLD = "    float qacc[NPARAMS];"
-QL_FIELD_NEW = ("    float sxxl_sent[NPARAMS];   /* SurgeXXL (tools/wrap_chunk.py, 4): an option list's last host value (-1 = none) */\n"
+QL_FIELD_NEW = ("    int sxxl_scan, sxxl_again;   /* SurgeXXL (tools/wrap_chunk.py, 5): the re-read's next parameter (-1 = none), once more */\n"
+                "    float sxxl_sent[NPARAMS];   /* SurgeXXL (tools/wrap_chunk.py, 4): an option list's last host value (-1 = none) */\n"
                 "    float qacc[NPARAMS];")
 QL_INIT_OLD = "for (int i = 0; i < NPARAMS; i++) w->last_pos[i] = w->last_norm[i] = -1;"
-QL_INIT_NEW = "for (int i = 0; i < NPARAMS; i++) w->last_pos[i] = w->last_norm[i] = w->sxxl_sent[i] = -1;"
+QL_INIT_NEW = ("for (int i = 0; i < NPARAMS; i++) w->last_pos[i] = w->last_norm[i] = w->sxxl_sent[i] = -1;\n"
+               "    w->sxxl_scan = -1;   /* SurgeXXL (tools/wrap_chunk.py, 5) */")
 QL_OLD = """        nudge = fabsf(pos - roundf(pos)) > 0.001f;
         if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {"""
 QL_NEW = """        nudge = fabsf(pos - roundf(pos)) > 0.001f;
@@ -119,6 +129,77 @@ QL_NEW = """        nudge = fabsf(pos - roundf(pos)) > 0.001f;
 AUTO_RE = re.compile(r"(\w+)->master\(&\1->fx, audioMasterAutomate, (\w+(?:->\w+)?(?:\[\w+\])?), 0, 0, (.*?)\);")
 
 
+SCAN_OLD = """            /* report what the engine changed by itself, so the host moves controls and re-evaluates
+             * IndexedEnabling (when= panels), not only text */
+            for (int i = 0; i < NPARAMS; i++) {
+""" + REV_NEW + """
+                float v = get_norm(w, i);
+                if (fabsf(v - w->last_norm[i]) > 1e-4f) { w->last_norm[i] = v; w->master(&w->fx, audioMasterAutomate, i, 0, 0, v); }
+            }
+        }
+    }
+"""
+SCAN_NEW = """            /* report what the engine changed by itself, so the host moves controls and re-evaluates
+             * IndexedEnabling (when= panels), not only text: SurgeXXL (tools/wrap_chunk.py, 5) over the next blocks */
+            if (w->sxxl_scan < 0) w->sxxl_scan = 0;
+            else w->sxxl_again = 1;
+        }
+    }
+    if (HAS_DISPLAY_REV && w->sxxl_scan >= 0) {
+        int end = w->sxxl_scan + SXXL_REV_SCAN < NPARAMS ? w->sxxl_scan + SXXL_REV_SCAN : NPARAMS;
+        for (int i = w->sxxl_scan; i < end; i++) {
+""" + REV_NEW + """
+                float v = get_norm(w, i);
+                if (fabsf(v - w->last_norm[i]) > 1e-4f) { w->last_norm[i] = v; w->master(&w->fx, audioMasterAutomate, i, 0, 0, v); }
+        }
+        if (end < NPARAMS) w->sxxl_scan = end;
+        else w->sxxl_scan = w->sxxl_again ? 0 : -1, w->sxxl_again = 0;
+    }
+"""
+SCAN_DEF = "#ifndef SXXL_REV_SCAN\n#define SXXL_REV_SCAN 128   /* SurgeXXL (tools/wrap_chunk.py, 5): parameters re-read a block */\n#endif\n"
+
+
+KEYS_OLD = """            for (int i = 0; i < NPARAMS; i++)
+                if (!strcmp(PARAMS[i].key, key)) {
+                    w->last_pos[i] = -1;   /* the host's last position no longer stands (settle()) */
+                    w->cc_changed[i] = 1;
+                    if (PARAMS[i].nopts > 1) w->need_update_display = 1;
+                    break;
+                }
+"""
+KEYS_NEW = """            for (int i = sxxl_key_index(key); i >= 0; i = -1) {   /* SurgeXXL (tools/wrap_chunk.py, 6) */
+                    w->last_pos[i] = -1;   /* the host's last position no longer stands (settle()) */
+                    w->cc_changed[i] = 1;
+                    if (PARAMS[i].nopts > 1) w->need_update_display = 1;
+            }
+"""
+KEYS_FUNC = r"""/* SurgeXXL (tools/wrap_chunk.py, 6): a parameter's index by its key, from a hash table made once */
+#define SXXL_KEY_SLOTS 8192   /* a power of two, over twice NPARAMS */
+static int sxxl_key_slot[SXXL_KEY_SLOTS];
+static pthread_once_t sxxl_key_once = PTHREAD_ONCE_INIT;
+static unsigned sxxl_key_hash(const char *s) {
+    unsigned h = 2166136261u;
+    for (; *s; s++) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+static void sxxl_key_init(void) {
+    for (int s = 0; s < SXXL_KEY_SLOTS; s++) sxxl_key_slot[s] = -1;
+    for (int i = 0; i < NPARAMS; i++) {
+        unsigned s = sxxl_key_hash(PARAMS[i].key) & (SXXL_KEY_SLOTS - 1);
+        while (sxxl_key_slot[s] >= 0) s = (s + 1) & (SXXL_KEY_SLOTS - 1);
+        sxxl_key_slot[s] = i;
+    }
+}
+static int sxxl_key_index(const char *key) {
+    pthread_once(&sxxl_key_once, sxxl_key_init);
+    for (unsigned s = sxxl_key_hash(key) & (SXXL_KEY_SLOTS - 1); sxxl_key_slot[s] >= 0; s = (s + 1) & (SXXL_KEY_SLOTS - 1))
+        if (!strcmp(PARAMS[sxxl_key_slot[s]].key, key)) return sxxl_key_slot[s];
+    return -1;
+}
+_Static_assert(NPARAMS * 2 < SXXL_KEY_SLOTS, "SXXL_KEY_SLOTS too small");
+"""
+
+
 def once(text, old, new):
     if text.count(old) != 1:
         sys.exit("wrap_chunk: mpc-vst-plugins' vst2_wrap.c changed; update tools/wrap_chunk.py (%r)" % old[:50])
@@ -138,6 +219,10 @@ def main():
     text = once(text, QL_INIT_OLD, QL_INIT_NEW)
     text = once(text, QL_OLD, QL_NEW)
     text = once(text, REV_OLD, REV_NEW)
+    text = once(text, SCAN_OLD, SCAN_NEW)
+    text = once(text, KEYS_OLD, KEYS_NEW)
+    text = once(text, "#ifndef HAS_TRANSPORT", KEYS_FUNC + "#ifndef HAS_TRANSPORT")
+    text = once(text, '#include "params.h"\n', '#include "params.h"\n' + SCAN_DEF)
     text = once(text, NOW_OLD, NOW_NEW)
     text = once(text, TRACE_OLD, TRACE_NEW)
     text = once(text, "#ifndef HAS_TRANSPORT", AUTO_DEF + "#ifndef HAS_TRANSPORT")
