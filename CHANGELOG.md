@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **`test/cpu_bench.cpp`**: one patch's CPU time per block (mean, 99th percentile, worst, each second), with a run of
+  notes, a poly limit, the FX chain off (`--fx-off`) or a TABLE turn (`--wt-every N`). Built with the offline tests
+  (`build/x86/cpu_bench build/stage "Snare 2" Altenberg`), not run by `run_tests.sh`. The display ticks (waveform, LFO
+  view, MSEG, formula) cost about 0.5 of those 8 points. `test/host_bench.c`: the whole plugin (the wrapper too) around
+  a parameter set, the worst block by blocks since the set (`cd build/stage/Synths/plugin; ./host_bench wt 40`).
 - **Q-Links on option lists slowed down and made steady** (the button lists, the list fields, the switches): three
   Q-Link events per option (two on a list of more than 16: the filter, waveshaper and FX types, the mod sources), in
   one direction; a turn back starts the count over. Before, every event stepped an option, so a list ran on too fast,
