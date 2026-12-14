@@ -15,6 +15,20 @@
 3. The host event log (src/hostlog.c, docs/HOST_EVENTS.md): the wrapper's own trace hook (WRAP_TRACE: every
    setParameter and getParameter, kinds 0 and 1) is on, and every audioMasterAutomate goes through SXXL_AUTOMATE,
    which traces it as kind 2 first. hostlog.c's wrap_trace() returns at once while log.conf has the log off.
+4. Q-Link turns on an option list (a button list, a popup field, a switch) are counted: SXXL_QL_TICKS events per option
+   (SXXL_QL_TICKS_LONG on a list of more than 16), one way; a turn back starts over. The framework steps one option per
+   event, so on a Force a list ran on too fast, and in a spin, where MPC sends from its own running value instead of the
+   value it read back, a move of half an option or more was taken as a direct set and could skip one or land one back
+   (2026-12-13). The data wheel sends the same kind of event, so the framework cannot count Q-Link events without
+   making the wheel take as many clicks; here they are told apart by size: a Q-Link event is a whole number (1..4 on a
+   Force) of 1/128 of the range from the value MPC read back or, in a spin, from the value it sent last, exact to float
+   precision (not put on a 1/128 grid first, as the wheel's value is on 0.01: the Force probe's whole-number knob, at
+   k/7, got exactly 7/128 per event), where a wheel click is 0.01 (1.28/128) and a drag an arbitrary amount (docs/NOTES.md "Input probe" in
+   mpc-vst-plugins). SurgeXXL has no list of 33 or 65 options, where a tap on the next option would also be a whole
+   number of 1/128 within the limit. A data wheel click (or +/-) is the read-back value put on a 0.01 grid and moved
+   0.01 or 0.02 (host event log, virtual Live III, 2026-12-14: 0.0909 -> 0.08). It steps one option its way: settle()
+   took a wheel reversal on a list of over 25 options (a click is under half an option there) for a move on.
+   Taps, drags and automation step as before.
 Everything else is the framework's file as it is.
 """
 import os
@@ -49,6 +63,59 @@ TRACE_NEW = ("#define WRAP_TRACE 1   /* SurgeXXL (tools/wrap_chunk.py): wrap_tra
 AUTO_DEF = ("/* SurgeXXL (tools/wrap_chunk.py): a report to the host, traced first (src/hostlog.c) */\n"
             "#define SXXL_AUTOMATE(w_, i_, v_) do { float sv_ = (v_); TRACE(2, (i_), sv_); "
             "(w_)->master(&(w_)->fx, audioMasterAutomate, (i_), 0, 0, sv_); } while (0)\n")
+QL_FUNC = r"""/* SurgeXXL (tools/wrap_chunk.py, 4): Q-Link turns on an option list, counted */
+#ifndef SXXL_QL_TICKS
+#define SXXL_QL_TICKS 3        /* Q-Link events per option on a list of up to 16 options */
+#endif
+#ifndef SXXL_QL_TICKS_LONG
+#define SXXL_QL_TICKS_LONG 2   /* on a longer list (filter, waveshaper and effect types) */
+#endif
+#define SXXL_QL_MAX 6          /* the largest Q-Link event, in 1/128 of the range (a Force: 1..4 in a spin) */
+/* a Q-Link event's size in 1/128 of the range, from the value MPC measured it from; 0: not a Q-Link event */
+static int sxxl_ql_units(float n, float from) {
+    if (from < 0) return 0;
+    float u = (n - from) * 128, r = roundf(u);
+    if (r == 0 || fabsf(r) > SXXL_QL_MAX || fabsf(u - r) > 0.002f) return 0;
+    return (int)r;
+}
+"""
+QL_FIELD_OLD = "    float qacc[NPARAMS];"
+QL_FIELD_NEW = ("    float sxxl_sent[NPARAMS];   /* SurgeXXL (tools/wrap_chunk.py, 4): an option list's last host value (-1 = none) */\n"
+                "    float qacc[NPARAMS];")
+QL_INIT_OLD = "for (int i = 0; i < NPARAMS; i++) w->last_pos[i] = w->last_norm[i] = -1;"
+QL_INIT_NEW = "for (int i = 0; i < NPARAMS; i++) w->last_pos[i] = w->last_norm[i] = w->sxxl_sent[i] = -1;"
+QL_OLD = """        nudge = fabsf(pos - roundf(pos)) > 0.001f;
+        if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {"""
+QL_NEW = """        nudge = fabsf(pos - roundf(pos)) > 0.001f;
+        /* SurgeXXL (tools/wrap_chunk.py, 4): a Q-Link event, measured from the value MPC read back or, in a spin, from
+         * the value it sent last, counts toward the next option; MPC then reads the same option back */
+        float from = get_norm(w, i), sent = w->sxxl_sent[i], wk = n * 100;
+        int qk = p->momentary ? 0 : sxxl_ql_units(n, from);
+        if (!qk && !p->momentary) qk = sxxl_ql_units(n, sent);
+        /* MPC clamps what it sends: an event that ends on the first or last option, in a run of Q-Link events */
+        int edge = !qk && !p->momentary && (n <= 0 || n >= 1) && sent >= 0 && n != sent &&
+                   fabsf(n - sent) * 128 <= SXXL_QL_MAX + 0.002f;
+        if (edge) qk = n >= 1 ? 1 : -1;
+        w->sxxl_sent[i] = qk ? n : -1;
+        /* a data wheel click (or +/-): MPC sends the value it read back put on a 0.01 grid, one or two 0.01 on (a Live
+         * III: 0.0909 -> 0.08). One option its way: settle() takes a wheel reversal on a list of over 25 options (a click
+         * is under half an option there) for a move on */
+        int wheel = !qk && !p->momentary && nudge && n != from && fabsf(n - from) < 0.031f && fabsf(wk - roundf(wk)) < 0.0001f;
+        if (qk && (nudge || edge)) {
+            int dir = qk > 0 ? 1 : -1;
+            int ticks = p->qlink_ticks > 1 ? p->qlink_ticks : p->nopts > 16 ? SXXL_QL_TICKS_LONG : SXXL_QL_TICKS;
+            w->last_pos[i] = -1;             /* a wheel click next takes its way from the option (settle()) */
+            if (dir * w->qacc[i] < 0) w->qacc[i] = 0;
+            w->qacc[i] += dir;
+            if (fabsf(w->qacc[i]) < ticks) return;
+            w->qacc[i] = 0;
+            idx = roundf(cur) + dir;
+            if (idx < 0 || idx > p->nopts - 1) return;
+        } else if (wheel && p->qlink_ticks <= 1) {
+            w->qacc[i] = 0;
+            w->last_pos[i] = pos;            /* as settle() keeps it: a drag event that landed on the grid goes on */
+            idx = fminf(fmaxf(roundf(cur) + (n > from ? 1 : -1), 0), p->nopts - 1);
+        } else if (p->qlink_ticks > 1 && nudge && fabsf(pos - cur) < 0.5f) {"""
 AUTO_RE = re.compile(r"(\w+)->master\(&\1->fx, audioMasterAutomate, (\w+(?:->\w+)?(?:\[\w+\])?), 0, 0, (.*?)\);")
 
 
@@ -66,6 +133,10 @@ def main():
         text = once(text, OLD, NEW)
         text = once(text, '#include "params.h"\n', '#include "params.h"\n' + GUARD)
     text = once(text, '#include "params.h"\n', '#include "params.h"\n' + WAVE_KEY)
+    text = once(text, '#include "params.h"\n', '#include "params.h"\n' + QL_FUNC)
+    text = once(text, QL_FIELD_OLD, QL_FIELD_NEW)
+    text = once(text, QL_INIT_OLD, QL_INIT_NEW)
+    text = once(text, QL_OLD, QL_NEW)
     text = once(text, REV_OLD, REV_NEW)
     text = once(text, NOW_OLD, NOW_NEW)
     text = once(text, TRACE_OLD, TRACE_NEW)

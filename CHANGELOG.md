@@ -1,6 +1,24 @@
 # Changelog
 
 ## Unreleased
+- **Q-Links on option lists slowed down and made steady** (the button lists, the list fields, the switches): three
+  Q-Link events per option (two on a list of more than 16: the filter, waveshaper and FX types, the mod sources), in
+  one direction; a turn back starts the count over. Before, every event stepped an option, so a list ran on too fast,
+  and in a quick turn, where MPC sends from its own running value rather than the value it read back, a move of half
+  an option or more was taken as a direct set and could skip an option or land one back (reported on a Force). The
+  framework can't count Q-Link events without making the data wheel take as many clicks, since MPC sends both as small
+  moves; SurgeXXL's wrapper copy (`tools/wrap_chunk.py`, point 4) tells them apart by size: a Q-Link event is a whole
+  number of 1/128 of the range from the value MPC read back (or, in a quick turn, from the value it sent last), and a
+  data wheel click (or - / +) the read-back value put on a 0.01 grid, moved 0.01. The wheel now also steps one option
+  per click on the long lists, where a turn back used to go on one the wrong way (the framework's `settle()` takes a
+  click of under half an option for a continuing move: FILTER type, LP Legacy Ladder, wheel down, stayed). Taps,
+  drags and automation work as before. Test: `test/qlink_test.c` (the LFO buttons, OSC type, waveshaper and filter
+  types, a switch: slow turns, accelerated events, turns back, a quick turn from MPC's running value, the ends, the
+  wheel before and after Q-Links, taps, a drag; 29 of its checks fail on the framework's stepping). The framework's
+  own host test is built with one event per option (`SXXL_QL_TICKS=1`), which it expects. Checked on the virtual
+  Live III: the wheel and - / + on the LFO buttons and the FILTER type, both ways (the host event log showed the grid:
+  0.0909 read, 0.08 sent). Q-Link turns could not be checked there (its Q-Links don't reach a plugin): a Force test
+  build is for that.
 - **The data wheel and - / + step the button lists too**: OSC / TYPE, MIXER's ROUTEs, FM ROUTING, FILTER CONFIG, the
   EG modes, the LFO buttons and shapes (ENV / LFO and STEP SEQ), MSEG's loop and mode, the FX slots, SCENE, SCENE MODE,
   PLAY MODE. A tap on any button of the list gives the list MPC's focus (the buttons' `acceptsHWFocus`, with a Focus
