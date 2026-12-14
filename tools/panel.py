@@ -641,6 +641,16 @@ for i, (k, lab) in enumerate((("bend_up", "Bend Up"), ("bend_dn", "Bend Down"), 
     knob(T, k, 872 + i * 156, 472, 70, lab, fs=26, value_size=38)
 button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
 
+# ---------------------------------------------------------------------------------------------------------- SCENE corner
+# A / B on every page, right of the pop-over's triangle: the scene the pages edit, one tap from anywhere (as PATCH's
+# SCENE and the pop-over's VOICE). It sits on the page frame's top line like a panel's title; pick mode's bar, added
+# after it, covers it while pick mode is on. corner=True: not a Q-Link control (panel_art leaves it out of the
+# Q-Link outlines, where PATCH's own SCENE is the one), the same on every page.
+SCENE_CORNER = [(62, 3, 52, 44), (118, 3, 52, 44)]
+on()                                     # on every sub-page
+for _t in range(len(TABS)):
+    seg(_t, "scene", SCENE_CORNER, fs=28).update(corner=True)
+
 # ---------------------------------------------------------------------------------------------------------- MOD corners
 for _t in gen_params.MOD_PAGES:
     mod_corner(_t)

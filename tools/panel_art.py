@@ -2103,7 +2103,7 @@ def build_page(sk, t, sub=None):
             c["bounds"]["acceptsHWFocus"] = "Yes" if ct in wheel or ct.startswith(("shPopField_", "shPopFieldW_")) else "No"
     ext = EXTENTS.setdefault((t, sub), {})
     for c in cs:
-        e = None if c.get("vp") else control_extent(c, *film_boxes.get(id(c), (None, None)))
+        e = None if c.get("vp") or c.get("corner") else control_extent(c, *film_boxes.get(id(c), (None, None)))
         if e:
             ext.setdefault(c["key"], []).append(e)
     return len(cs)

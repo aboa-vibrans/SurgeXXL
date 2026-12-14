@@ -44,6 +44,7 @@ MPC project.
   row of buttons, a list field, a switch) a Q-Link takes three steps of its turn per option (two on the long type
   lists), so a list steps steadily and a small wobble doesn't change it; the data wheel and - / + still step one
   option a click.
+- **A / B in every page's top left corner**, right of the triangle: one tap switches the scene the pages edit.
 - **The data wheel on the lists**: a tap on a list field (FILTER's types, the waveshaper, TRIGGER, the EG shapes,
   CURVE, the FX type, FX CHAIN) gives it the data wheel, which then steps through its options; a push of the wheel opens the list.
   A tap on a button of a button list (OSC TYPE, CONFIG, ROUTE, the LFO buttons, the FX slots, the modes...) gives that

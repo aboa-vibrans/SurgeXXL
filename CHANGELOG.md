@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **A / B on every page**: the scene the pages edit, one tap from any page, in the top left corner right of the
+  pop-over's triangle (as PATCH's SCENE and the pop-over's VOICE; the same parameter, so it follows them). It sits on
+  the page frame's top line like a panel's title; pick mode's bar covers it while pick mode is on. Not a Q-Link
+  control (panel_art leaves it out of the Q-Link outlines: PATCH's SCENE / PLAY keeps its own).
 - **Wavetables load off the audio thread**: a TABLE turn (Q-Link 8 on OSC, the wheel, < >, the browser) crackled, with
   peaks to 900 % on an MPC Live III, whatever the oscillator type: Surge reads and builds a queued table inside its audio
   processing, and a Q-Link turn queues one per event. The engine now has a loader thread: the table's name shows at
