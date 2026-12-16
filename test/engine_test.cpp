@@ -2074,6 +2074,49 @@ void testFxPresets(void *s, const std::string &init) {
   note(s, 60, 0);
   render(s, 4410, &a);
   CHECK(a.peak > 0.001 && a.peak < 1.01, "the Chorus preset plays: peak %f", a.peak);
+  // SAVE: the keyboard names the Chorus as a user preset; DONE writes it and selects it
+  std::string loadedName = row(s, 'p', atoi(get(s, "pbp_sel").c_str()));
+  tap(s, "fp_save");
+  CHECK(get(s, "vp_view") == "3" && get(s, "kb_text") == loadedName + "|" &&
+        get(s, "kb_info") == "DONE saves the Chorus preset", "SAVE: view %s, text %s (loaded %s), %s",
+        get(s, "vp_view").c_str(), get(s, "kb_text").c_str(), loadedName.c_str(), get(s, "kb_info").c_str());
+  int listed = atoi(get(s, "pb_pos").c_str());
+  seti(s, "kb_key", kbKey("CLEAR"));
+  reportedKeys(s, 1);
+  CHECK(get(s, "kb_info") == "Name the Chorus preset", "SAVE, no name: %s", get(s, "kb_info").c_str());
+  ::type(s, "sxxl test chorus");
+  CHECK(atoi(get(s, "pb_pos").c_str()) == listed, "SAVE's typing doesn't search: %s", get(s, "pb_pos").c_str());
+  seti(s, "kb_key", kbKey("DONE"));
+  reportedKeys(s, 1);
+  std::string fxDir = get(s, "test_user_dir") + "/FX Presets";
+  bool written = system(("find \"" + fxDir + "\" -name 'sxxl test chorus.srgfx' | grep -q .").c_str()) == 0;
+  int lit = atoi(get(s, "pbp_sel").c_str());
+  CHECK(written && get(s, "vp_view") == "6" && lit > 0 && row(s, 'p', lit) == "sxxl test chorus" &&
+        type() == "Chorus" && get(s, "vp_back") == "1" && rowOf(s, 's', "User") > 0,
+        "DONE saved: file %d, view %s, lit %d %s, type %s, back %s", (int)written, get(s, "vp_view").c_str(), lit,
+        lit > 0 ? row(s, 'p', lit).c_str() : "-", type().c_str(), get(s, "vp_back").c_str());
+  int users = atoi(get(s, "pb_pos").c_str());
+  CHECK(users == listed + 1, "the list has it: %d presets, %d before", users, listed);
+  // SAVE again with the name in another case: it replaces it (the MPC's drive doesn't tell case apart)
+  tap(s, "fp_save");
+  seti(s, "kb_key", kbKey("CLEAR"));
+  reportedKeys(s, 1);
+  ::type(s, "SXXL TEST CHORUS");
+  CHECK(get(s, "kb_info") == "DONE replaces your preset", "SAVE over it: %s", get(s, "kb_info").c_str());
+  seti(s, "kb_key", kbKey("DONE"));
+  reportedKeys(s, 1);
+  lit = atoi(get(s, "pbp_sel").c_str());
+  CHECK(atoi(get(s, "pb_pos").c_str()) == users && lit > 0 && row(s, 'p', lit) == "sxxl test chorus",
+        "replaced: %s presets, lit %s", get(s, "pb_pos").c_str(), lit > 0 ? row(s, 'p', lit).c_str() : "-");
+  // DONE with no name: nothing saved
+  tap(s, "fp_save");
+  seti(s, "kb_key", kbKey("CLEAR"));
+  reportedKeys(s, 1);
+  seti(s, "kb_key", kbKey("DONE"));
+  reportedKeys(s, 1);
+  CHECK(get(s, "vp_view") == "6" && atoi(get(s, "pb_pos").c_str()) == users, "DONE with no name: view %s, %s presets",
+        get(s, "vp_view").c_str(), get(s, "pb_pos").c_str());
+  system(("find \"" + fxDir + "\" -name 'sxxl test chorus.srgfx' -delete").c_str());
   // Airwindows: the folder under the effect in the rows' info
   settle(s);
   touchRow(s, 't', rowOf(s, 't', "Airwindows"));
@@ -2081,6 +2124,20 @@ void testFxPresets(void *s, const std::string &init) {
   while (first < PB_ROWS && kind(s, first) == 1) ++first;
   CHECK(!get(s, ("pbp_info_" + std::to_string(first)).c_str()).empty(), "an Airwindows preset's folder: %s",
         get(s, ("pbp_info_" + std::to_string(first)).c_str()).c_str());
+  // SAVE after a factory preset with a / in its name: a - there (Surge would make the part before it a folder)
+  settle(s);
+  touchRow(s, 't', rowOf(s, 't', "Delay"));
+  settle(s);
+  int basic = rowOf(s, 'p', "Basic 1/1");
+  CHECK(basic > 0, "Basic 1/1 among the Delay rows shown");
+  touchRow(s, 'p', basic);
+  render(s, 44100 * 4 / 10);
+  tap(s, "fp_save");
+  CHECK(get(s, "kb_text") == "Basic 1-1|", "SAVE after Basic 1/1: %s", get(s, "kb_text").c_str());
+  seti(s, "kb_key", kbKey("CLEAR"));
+  reportedKeys(s, 1);
+  seti(s, "kb_key", kbKey("DONE"));
+  reportedKeys(s, 1);
   // REVERT: the Delay as before
   tap(s, "vp_revert");
   render(s, 512);
@@ -2094,12 +2151,14 @@ void testFxPresets(void *s, const std::string &init) {
   tap(s, "fx_presets");
   CHECK(get(s, "fp_target") == "into A2:  Off" && atoi(get(s, "pb_pos").c_str()) > 200, "on A2 (Off): %s, %s presets",
         get(s, "fp_target").c_str(), get(s, "pb_pos").c_str());
+  tap(s, "fp_save");
+  CHECK(get(s, "vp_view") == "6", "SAVE on an Off slot: no keyboard (view %s)", get(s, "vp_view").c_str());
   tap(s, "vp_close");
   seti(s, "fx_sel", 0);
   set(s, "state", init.c_str());
   render(s, 4410);
   printf("ok   FX presets: opened on the slot's effect, a preset of it and of another effect loaded (and played), "
-         "the folder in the info, REVERT, CLOSE, an empty slot\n");
+         "SAVE (named, replaced, no name), the folder in the info, REVERT, CLOSE, an empty slot\n");
 }
 
 void testModPresets(void *s, const std::string &init) {

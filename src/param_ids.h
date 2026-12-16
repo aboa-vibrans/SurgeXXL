@@ -2184,7 +2184,8 @@
 #define P_FX_PNAME_6 2181
 #define P_FX_PNAME_7 2182
 #define P_FX_PNAME_8 2183
-#define P_COUNT 2184
+#define P_FP_SAVE 2184
+#define P_COUNT 2185
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 82

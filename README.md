@@ -313,9 +313,13 @@ browser does (the same touch, data wheel, drag, scroll bars, UP / DOWN, SEARCH, 
   opened.
 - The header says where they load ("into A1:  Delay"); along the bottom, the slot's first eight parameters, named
   for its effect, as the FX page's knobs.
+- **SAVE** keeps the slot's effect as one of your presets: the keyboard opens with the name of the preset last
+  loaded, DONE saves it (and selects it under User), DONE with no name saves nothing. A name you used before for
+  that effect replaces that preset (the keyboard's line says so). A `/` in a name becomes `-`.
 
-Your own presets go in `FX Presets/` in the SurgeXXL folder (see [Folders](#folders)), in Surge's `.srgfx` format
-(Surge XT on a computer saves them; a folder per effect, as in Surge). SurgeXXL reads them when it starts.
+Your own presets are in `FX Presets/` in the SurgeXXL folder (see [Folders](#folders)), a folder per effect, in
+Surge's `.srgfx` format: Surge XT on a computer saves the same files, so presets go both ways. SurgeXXL reads the
+folder when it starts and after each SAVE.
 
 ## Folders
 

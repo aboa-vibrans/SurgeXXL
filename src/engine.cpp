@@ -434,6 +434,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int kbBack = 1;                       // the view the keyboard goes back to (BROWSE or the wavetable browser)
   std::string kbText;                   // the keyboard's text
   int kbShift = 0;                      // 0 off, 1 the next letter a capital, 2 every letter
+  bool kbSave = false;                  // the keyboard names an FX preset to save (FX presets' SAVE), not a search
   bool auditionDue = false;             // an item was selected: load it at auditionAt (once the selection rests)
   uint64_t auditionAt = 0;
   int auditionCat = 0;                  // ... a patch (0) or a wavetable (1)
@@ -1804,7 +1805,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   void kbOpen() {
     kbBack = vpView >= 4 && vpView <= 6 ? vpView : 1;   // (catIdx() stays the list's)
-    kbText = cur().find, kbShift = 0, pbOpts = false;
+    kbText = cur().find, kbShift = 0, pbOpts = false, kbSave = false;
     vpView = 3;
     bump();
   }
@@ -1817,6 +1818,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     } else if (k == "SHIFT") {
       kbShift = (kbShift + 1) % 3;
     } else if (k == "DONE") {
+      if (kbSaving()) {
+        fpSaveDone();
+        return;
+      }
       vpView = kbBack;
     } else if (kbText.size() < kKbMax && (k == "SPACE" || k.size() == 1)) {
       char c = k == "SPACE" ? ' ' : k[0];
@@ -1826,10 +1831,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       }
       kbText += c;
     }
-    if (kbText != cur().find) pbSetFind(kbText);   // the list follows the typing
+    if (!kbSaving() && kbText != cur().find) pbSetFind(kbText);   // the list follows the typing
     bump();
   }
+  bool kbSaving() const { return vpView == 3 && kbSave; }
   std::string kbInfo() {
+    if (kbSaving()) return fpSaveInfo();
     int k = catIdx();
     Cat &c = cats[k];
     const char *one = k >= 2 ? "preset" : k ? "wavetable" : "patch";
@@ -2474,6 +2481,82 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     int type = fpLoaded >= 0 ? fpList[fpLoaded].p.type : patch().fx[s].type.val.i;   // (the load's, before Surge's
     return "into " + fxSlotName(fpPos) + ":  " + fx_type_names[clampi(type, 0, n_fx_types - 1)];   // block takes it)
   }
+  // SAVE: the slot's effect as a user preset, named on the keyboard. The slot's own storage, or the preset just loaded
+  // into it while Surge's block has yet to take it (fx_reload); nothing for an Off slot.
+  FxStorage *fpSaveSource() {
+    int s = fxslot_order[clampi(fpPos, 0, n_fx_slots - 1)];
+    FxStorage *fx = synth->fx_reload[s] ? &synth->fxsync[s] : &patch().fx[s];
+    return fx->type.val.i == fxt_off ? nullptr : fx;
+  }
+  // the name to save: no spaces at its ends, and no / or \ (Surge would take a part before one for a folder; factory
+  // names have them: Basic 1/16)
+  static std::string trimmed(std::string t) {
+    for (char &ch : t)
+      if (ch == '/' || ch == '\\') ch = '-';
+    size_t a = t.find_first_not_of(' '), b = t.find_last_not_of(' ');
+    return a == std::string::npos ? "" : t.substr(a, b - a + 1);
+  }
+  // the user preset of the slot's effect with this name (case not counted: the MPC's drive doesn't), else -1
+  int fpUserNamed(const std::string &name) {
+    FxStorage *fx = fpSaveSource();
+    if (!fx) return -1;
+    for (int pos = 0; pos < (int)fpList.size(); ++pos)
+      if (!fpList[pos].p.isFactory && fpList[pos].p.type == fx->type.val.i && lower(fpList[pos].p.name) == lower(name))
+        return pos;
+    return -1;
+  }
+  void fpSaveOpen() {
+    if (vpView != 6 || loading || !synth->storage.fxUserPreset) return;
+    if (!fpSaveSource()) {
+      sxxl::Diag::get().log("FX PRESET SAVE: %s is Off", fxSlotName(fpPos).c_str());
+      return;
+    }
+    int item = pbItem(3);                        // the preset loaded (or chosen) its name to start from
+    kbText = item >= 0 && item < (int)fpList.size() ? trimmed(fpList[item].p.name) : "";
+    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
+    kbShift = kbText.empty() ? 1 : 0, pbOpts = false;
+    kbBack = 6, kbSave = true, vpView = 3;
+    bump();
+  }
+  std::string fpSaveInfo() {
+    FxStorage *fx = fpSaveSource();
+    std::string type = fx ? fx_type_names[clampi(fx->type.val.i, 0, n_fx_types - 1)] : "";
+    std::string name = trimmed(kbText);
+    if (name.empty()) return "Name the " + type + " preset";
+    if (fpUserNamed(name) >= 0) return "DONE replaces your preset";
+    return "DONE saves the " + type + " preset";
+  }
+  // DONE: saved (Surge's saveFxIn: FX Presets/<effect>/<name>.srgfx, then its rescan) and selected; no name: not saved
+  void fpSaveDone() {
+    std::string name = trimmed(kbText);
+    FxStorage *fx = fpSaveSource();
+    kbSave = false, vpView = 6;
+    auto &st = synth->storage;
+    if (!name.empty() && fx && st.fxUserPreset && Surge::Storage::isValidName(name)) {
+      int old = fpUserNamed(name);
+      if (old >= 0) name = fpList[old].p.name;   // (the file there: its own spelling)
+      int type = fx->type.val.i;
+      st.fxUserPreset->saveFxIn(&st, fx, name);
+      fpScan();
+      pbBuild(3);
+      int found = -1;
+      for (int pos = 0; pos < (int)fpList.size(); ++pos)
+        if (!fpList[pos].p.isFactory && fpList[pos].p.type == type && fpList[pos].p.name == name) found = pos;
+      if (auditionDue && auditionCat == 3) auditionDue = false;
+      fpLoaded = fpBrowse = found;               // (the slot's sound is that preset now)
+      Cat &c = cats[3];
+      if (found >= 0) {
+        if (c.src != 0 && c.posSource[found] != c.src) c.src = 0;   // a source and search that show it
+        if (!pbMatch(3, found)) c.find.clear(), c.words.clear();
+        c.wantType = c.typeNames[c.posType[found]];
+        pbFilter(3, c.wantType);
+        pbShow(3, 2);
+      }
+      sxxl::Diag::get().log("FX PRESET SAVE %s: %s (%s)", fxSlotName(fpPos).c_str(), name.c_str(),
+                            found >= 0 ? fpList[found].p.file.c_str() : "not found after the save");
+    }
+    bump();
+  }
   // the selected slot's parameter n's name for its effect ("" for one it doesn't use)
   std::string fxParamName(int n) {
     Parameter &p = patch().fx[fxSlot()].p[n];
@@ -2521,6 +2604,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MP_TARGET: case P_MP_INFO: case P_MP_KNOBS: case P_MP_INFO_2: case P_MP_INFO_3: case P_MP_INFO_4:
         return true;   // the engine's to report
       case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
+      case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
       case P_FP_TARGET: return true;             // the engine's to report
       default:
         if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return true;
@@ -2609,7 +2693,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
         return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
       }
-      case P_FX_PRESETS: return snprintf(buf, len, "0");
+      case P_FX_PRESETS: case P_FP_SAVE: return snprintf(buf, len, "0");
       case P_FP_TARGET: return put(buf, len, catIdx() == 3 ? fpTarget() : "");   // (only while the presets are up)
       default:
         if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return put(buf, len, fxParamName(i - P_FX_PNAME_1));

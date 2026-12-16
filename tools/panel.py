@@ -971,12 +971,14 @@ VP_ART["mods"] += [("text", 12 + i * 157 + 4, VP_MACRO_Y + 11, 149, _n, 26, (0xf
 
 # ---------------------------------------------------------------------------------------------------------- FX PRESETS
 # The FX presets (src/engine.cpp, FX presets): the pop-over's view Effects, on the FX page only (its PRESETS). Its
-# header: FX PRESETS, the slot and effect they load into (fp_target), REVERT where the patch pop-over has it, CLOSE.
+# header: FX PRESETS, the slot and effect they load into (fp_target), SAVE (the keyboard names the slot as a user
+# preset), REVERT where the patch pop-over has it, CLOSE.
 # BROWSE's lists in BROWSE's columns on the same parameters (the engine fills them with the presets): SOURCE, TYPE (the
 # effects), PRESETS (the search, the count), VP_ROWS rows each. Under them where BROWSE has the macros: the slot's first
 # FP_KNOBS parameters (the FX page's fx_p1..), each under its name for the effect (fx_pname_<n>).
 FP_HEADER = (70, 30, "FX PRESETS")
-FP_TARGET = (300, 4, 560, VP_HEAD - 8)
+FP_TARGET = (300, 4, 420, VP_HEAD - 8)
+FP_SAVE = (728, 8, 132, 44)   # SAVE: the slot as a user preset, named on the keyboard
 
 
 def fp_view(tab):
@@ -986,6 +988,7 @@ def fp_view(tab):
         return c
 
     vp(readout(tab, "fp_target", *FP_TARGET, size=32, colour="ffffff"))
+    vp(button(tab, "fp_save", *FP_SAVE, "SAVE", fs=24))
     vp(button(tab, "pb_opts_tap", 1026, 8, 102, 44, "OPTIONS", fs=22))
     vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
     ty, th = VP_TITLE

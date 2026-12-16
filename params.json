@@ -22495,6 +22495,15 @@
    "default": 0.0,
    "display": "string",
    "type": "readout"
+  },
+  {
+   "key": "fp_save",
+   "name": "FX Preset Save",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
   }
  ]
 }

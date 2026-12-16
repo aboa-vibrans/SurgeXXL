@@ -664,6 +664,9 @@ P += [eng_opts("mm_scene", "Mod Mark Scene", MARK_STATES), eng_opts("mcc_scene",
 FP_KNOBS = 8
 P += [trigger("fx_presets", "FX Presets"), readout("fp_target", "FX Preset Target")]
 P += [readout("fx_pname_%d" % (i + 1), "FX Param %d Name" % (i + 1)) for i in range(FP_KNOBS)]
+# SAVE (fp_save, 2026-12-16): the keyboard (vp_view Keys) names the slot's effect as a user preset; DONE writes it to the
+# user's FX Presets/<effect>/<name>.srgfx (Surge's own save) and selects it in the lists, DONE with no name doesn't
+P += [trigger("fp_save", "FX Preset Save")]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
