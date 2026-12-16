@@ -1138,7 +1138,7 @@ void cc(void *s, int n, int v, int ch = 0) {
 // forgets; MORE's MIDI CC rows: CLEAR, CHANNEL (Omni, 1..16). Each is a step of MPC's UNDO, a learn too.
 void testLearn(void *s, const char *dataDir) {
   const int cutoff = P_MM_F1_CUTOFF - P_MM_FIRST + 1, res = P_MM_F1_RES - P_MM_FIRST + 1;
-  const int macro1 = MOD_MACRO_FIRST + 1, lfo2 = 18;
+  const int macro1 = MOD_MACRO_FIRST + 1, scene = MOD_SCENE_TARGET + 1, lfo2 = 18;
   auto plate = [&](int n) { mpcSeti(s, "mod_pick", n); reportedKeys(s, 130); };
   auto bar = [&]() { return get(s, "mod_bar"); };
   std::string before = modCount(s);
@@ -1280,18 +1280,43 @@ void testLearn(void *s, const char *dataDir) {
   reportedKeys(s, 130);
   cc(s, 23, 0), cc(s, 41, 0);
   render(s, 128 * 40);
+  // the scene selector (PATCH's SCENE): LEARN only; a CC 64 and up is B, below A; the pages follow, MPC sees it move
+  CHECK(get(s, "scene") == "0", "scene before its LEARN: %s", get(s, "scene").c_str());
+  plate(scene);
+  CHECK(bar().size() > 12 && bar().substr(bar().size() - 12) == ": no MIDI CC" && get(s, "mm_scene") == "4" &&
+        get(s, "mcc_scene") == "0" && get(s, "mod_tgt") == "1",
+        "the scene: %s, mark %s, CC mark %s", bar().c_str(), get(s, "mm_scene").c_str(), get(s, "mcc_scene").c_str());
+  ptap(s, "mod_learn_cc");
+  cc(s, 24, 0);
+  CHECK(bar().find("CC 24 sets ") == 0 && get(s, "mcc_scene") == "1", "the scene learned: %s", bar().c_str());
+  reportedKeys(s, 130);
+  cc(s, 24, 127);
+  render(s, 128 * 4);
+  rep = reportedKeys(s, 40);
+  CHECK(get(s, "scene") == "1" && has(rep, "scene"), "CC 24 at 127: scene %s, reported %d", get(s, "scene").c_str(),
+        (int)has(rep, "scene"));
+  cc(s, 24, 0);
+  render(s, 128 * 4);
+  CHECK(get(s, "scene") == "0", "CC 24 at 0: scene %s", get(s, "scene").c_str());
+  plate(scene);
+  ptap(s, "mod_clear");
+  CHECK(get(s, "mcc_scene") == "0", "CLEAR of the scene's CC: %s", bar().c_str());
+  reportedKeys(s, 130);
   // with a source active, a macro can't be selected (veiled)
   mpc_engine_popup(s, "mod_pick_src_7", 1);
   mpcSeti(s, "mod_pick_src_7", lfo2);
   mpc_engine_popup(s, "mod_pick_src_7", 0);
   reportedKeys(s, 2);
-  CHECK(get(s, "mm_macro_1") == "3", "Macro 1 with LFO 2 active: mark %s", get(s, "mm_macro_1").c_str());
+  CHECK(get(s, "mm_macro_1") == "3" && get(s, "mm_scene") == "3", "Macro 1 / the scene with LFO 2 active: marks %s, %s",
+        get(s, "mm_macro_1").c_str(), get(s, "mm_scene").c_str());
+  plate(scene);
+  CHECK(bar() == "The scene can't be modulated", "the scene with LFO 2 active: %s", bar().c_str());
   ptap(s, "mod_done");
   CHECK(get(s, "mm_macro_1") == "0" && get(s, "mcc_macro_1") == "1", "Macro 1 after DONE: mark %s, CC mark %s",
         get(s, "mm_macro_1").c_str(), get(s, "mcc_macro_1").c_str());
   CHECK(modCount(s) == before, "left %s routings (before %s)", modCount(s).c_str(), before.c_str());
   printf("ok   LEARN: refused CC 74, CC 21 > Cutoff (channel, reported, in the state, kept by a patch load), entries "
-         "routing then CC, CLEAR on the bar and in MORE, CHANNEL to Omni, UNDO, disarm, Macro 1 (CC 41, learned, UNDO/REDO)\n");
+         "routing then CC, CLEAR on the bar and in MORE, CHANNEL to Omni, UNDO, disarm, Macro 1 (CC 41, learned, UNDO/REDO), the scene (learned, A / B, CLEAR)\n");
 }
 
 // The MOD list (the MOD page): NEW (the MOD page's source list) starts pick mode, whose plates make the routings; the

@@ -163,6 +163,8 @@ that only focuses a control doesn't reach the plugin, so give the data wheel a c
 - **A control with no modulation** is only selected ("Filter 1 Cutoff: no modulation"); nothing is made.
 - **A macro knob** (on the PATCH page) has a plate too, for LEARN: a macro is a modulation source, so nothing routes to
   it. Surge gives the eight macros CCs 41-48 to start with, so they have the CC tag from the start.
+- **SCENE** (A / B on the PATCH page) has a plate too, for LEARN only: a CC from 64 up selects scene B, below 64
+  scene A, and the pages follow, so a button or a knob on a MIDI controller switches the scene you edit and play.
 
 On the bar:
 - **SOURCE** opens the modulation sources. A blue dot on a source means it already modulates something on this page;

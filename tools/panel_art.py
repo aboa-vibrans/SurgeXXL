@@ -899,15 +899,20 @@ def mod_parts(sk, t, cs, page_bar):
     mode's; ask: the panel over the bar's controls while CL.ALL asks; src_cells: the open source list's marked cells)"""
     import gen_params
     mode = "IndexedEnabling/1/2/Parameter %d" % sk.index["mod_mode"]
-    targets = gen_params.PICK_TARGETS                   # (the modulation targets, then the PATCH page's macros)
+    targets = gen_params.PICK_TARGETS                   # (the modulation targets, then PATCH's macros and SCENE)
     nopts = len(panel.P["mod_pick"]["options"])       # (the parameter's own count: check_groups)
     seg = next(dd for k2, dd in sk.defs.items() if k2.startswith("shSeg_"))
     marks, plates, veils, src_cells = [], [], [], []
     nstates = len(gen_params.MARK_STATES)
     for c in cs:
-        if c["key"] not in targets or c.get("when") or c.get("vp"):
+        if c["key"] not in targets or c.get("when") or c.get("vp") or c.get("corner"):
             continue
-        x, y, w, h = panel.touch_box(c)
+        if c["kind"] == "seg":                          # (SCENE: one plate over its buttons)
+            rs = c["rects"]
+            x, y = min(r[0] for r in rs), min(r[1] for r in rs)
+            w, h = max(r[0] + r[2] for r in rs) - x, max(r[1] + r[3] for r in rs) - y
+        else:
+            x, y, w, h = panel.touch_box(c)
         mk = "mm_" + c["key"]
         for state, (img, ox, oy) in enumerate(mark_images(w, h), 1):
             dk = "sx_%d_%s_%d" % (t, mk, state)

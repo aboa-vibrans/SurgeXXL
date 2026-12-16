@@ -4612,6 +4612,7 @@
     "macro_6",
     "macro_7",
     "macro_8",
+    "scene",
     "Rest",
     "Rest 2"
    ],
@@ -22377,6 +22378,27 @@
   {
    "key": "lfo_sync",
    "name": "LFO Rate Sync",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_scene",
+   "name": "Mod Mark Scene",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_scene",
+   "name": "CC Mark Edit Scene",
    "options": [
     "Off",
     "On"

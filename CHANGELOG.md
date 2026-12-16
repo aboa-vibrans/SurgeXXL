@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **LEARN for the scene (A / B)**: in pick mode on the PATCH page, SCENE has a plate, which takes LEARN only (like the
+  macro knobs: nothing routes to it; with a source picked it is hatched over, "The scene can't be modulated"). The
+  learned CC switches the scene, 64 and up B, below A, as in Surge XT; the pages follow and MPC's SCENE (and the
+  corner A / B) shows it. The CC goes in the state with the other learned CCs, CLEAR and CHANNEL work as for any
+  control.
 - **A / B on every page**: the scene the pages edit, one tap from any page, in the top left corner right of the
   pop-over's triangle (as PATCH's SCENE and the pop-over's VOICE; the same parameter, so it follows them). It sits on
   the page frame's top line like a panel's title; pick mode's bar covers it while pick mode is on. Not a Q-Link

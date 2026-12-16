@@ -325,7 +325,11 @@ MOD_TARGETS = [p["key"] for p in P if p["bind"][0] == "cont"]
 # learned to a macro; a source can't modulate a macro, so with one active their plates are veiled, Can't). mod_pick's
 # options 1.. are PICK_TARGETS; the macros' marks mm_macro_<k> are appended (MOD_MARK_KEYS: every plate's mark).
 MACRO_TARGETS = ["macro_%d" % (i + 1) for i in range(8)]
-PICK_TARGETS = MOD_TARGETS + MACRO_TARGETS
+# then the scene selector (2026-12-16): LEARN only, as Surge's own MIDI learn of Active Scene (a CC under 64: A, else B);
+# a source can't modulate it (veiled, Can't). Its plate is on PATCH's SCENE (not the corner A / B of every page, nor
+# the pop-over's); its marks mm_scene and mcc_scene are appended at the end (params.lock).
+SCENE_TARGETS = ["scene"]
+PICK_TARGETS = MOD_TARGETS + MACRO_TARGETS + SCENE_TARGETS
 # the source list's names: Surge's, short enough for its cells; its group headings in panel.py (MOD_LIST_GROUPS)
 MOD_PICK_NAMES = (["Velocity", "Keytrack", "Poly AT", "Channel AT", "Pitch Bend", "Mod Wheel"] +
                   ["Macro %d" % (i + 1) for i in range(8)] + ["Amp EG", "Filter EG"] +
@@ -352,7 +356,8 @@ P += [eng_opts("mod_ask", "Mod Pick Clear Ask", ["Off", "On"]),
 # the page each target is on (panel.py checks it against the layout): the source list's "Here" marks
 MOD_PAGE_PREFIX = [("osc_p", 0), ("mix_", 1), ("fm_", 1), ("noise_", 1), ("osc_drift", 1), ("sc_", 1), ("f1_", 2),
                    ("f2_", 2), ("feedback", 2), ("f_balance", 2), ("highpass", 2), ("ws_", 2), ("aeg_", 3), ("feg_", 3),
-                   ("lfo_", 3), ("send_", 6), ("ret_", 6), ("fx_", 6), ("portamento", 7), ("volume", 7), ("macro_", 7)]
+                   ("lfo_", 3), ("send_", 6), ("ret_", 6), ("fx_", 6), ("portamento", 7), ("volume", 7), ("macro_", 7),
+                   ("scene", 7)]
 MOD_TARGET_PAGE = [next(t for pre, t in MOD_PAGE_PREFIX if k.startswith(pre)) for k in PICK_TARGETS]
 # Every page with a target has the MOD triangle (panel.mod_corner) and its own source list: mod_pick_src on page 0 (OSC,
 # the first), mod_pick_src_<t> on page t (appended later), so the engine knows the page a source was picked on. The
@@ -537,7 +542,7 @@ P += [pick_trigger("mod_learn_cc", "Mod Pick MIDI Learn"), eng_opts("mod_tgt", "
 # routing or the CC selected), CHANNEL and its text
 P += [eng_opts("mm_%s" % k, "Mod Mark Macro %s" % k[6:], MARK_STATES) for k in MACRO_TARGETS]
 P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"] == k), ["Off", "On"])
-      for k in PICK_TARGETS]
+      for k in MOD_TARGETS + MACRO_TARGETS]
 P += [eng_opts("mod_clr", "Mod Pick Clear Shown", ["Off", "On"]), pick_trigger("mod_cc_chan", "Mod Pick CC Channel"),
       readout("mod_n_chan", "Mod Pick CC Channel Text")]
 MOD_MARK_KEYS = ["mm_" + k for k in PICK_TARGETS]
@@ -647,6 +652,8 @@ P += [eng_opts("lv_mirror", "LFO View EG Mirror", ["Off", "On"], 1, poll=False)]
 # ENV / LFO: the selected LFO's Rate in note lengths (Surge's Tempo Sync on the rate: a flag of the parameter, so the
 # engine's; the rate then snaps to whole, triplet and dotted lengths, src/engine.cpp syncStep)
 P += [eng_opts("lfo_sync", "LFO Rate Sync", ["Off", "On"], 0)]
+# the scene selector as a LEARN target (SCENE_TARGETS, 2026-12-16): its mark and its CC mark
+P += [eng_opts("mm_scene", "Mod Mark Scene", MARK_STATES), eng_opts("mcc_scene", "CC Mark Edit Scene", ["Off", "On"])]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
@@ -689,6 +696,7 @@ def main():
                 "// MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>\n")
         f.write("#define MOD_TARGET_COUNT %d\n#define MOD_MACRO_FIRST %d\n#define P_MM_FIRST P_MM_%s\n" % (
             len(PICK_TARGETS), len(MOD_TARGETS), MOD_TARGETS[0].upper()))
+        f.write("#define MOD_SCENE_TARGET %d   // (0-based) the scene selector: LEARN only\n" % PICK_TARGETS.index("scene"))
         f.write("#define MOD_MARK_PARAMS {%s}\n" % ", ".join("P_%s" % k.upper() for k in MOD_MARK_KEYS))
         f.write("#define MOD_CC_MARK_PARAMS {%s}\n" % ", ".join("P_MCC_%s" % k.upper() for k in PICK_TARGETS))
         f.write("// the page (panel.py TABS) each target is on, and the source list's marks msrc_<n> (mod_pick_src's options 1..)\n")

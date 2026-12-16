@@ -645,7 +645,8 @@ button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
 # A / B on every page, right of the pop-over's triangle: the scene the pages edit, one tap from anywhere (as PATCH's
 # SCENE and the pop-over's VOICE). It sits on the page frame's top line like a panel's title; pick mode's bar, added
 # after it, covers it while pick mode is on. corner=True: not a Q-Link control (panel_art leaves it out of the
-# Q-Link outlines, where PATCH's own SCENE is the one), the same on every page.
+# Q-Link outlines, where PATCH's own SCENE is the one), nor a pick mode target (LEARN for the scene is on PATCH's
+# SCENE: gen_params.SCENE_TARGETS), the same on every page.
 SCENE_CORNER = [(62, 3, 52, 44), (118, 3, 52, 44)]
 on()                                     # on every sub-page
 for _t in range(len(TABS)):
@@ -1169,7 +1170,8 @@ def check_mod_pages():
     """gen_params.MOD_TARGET_PAGE (the engine's: which page each target is on) against where the layout puts them"""
     for t in range(len(TABS)):
         for c in controls(t):
-            if c["key"] in gen_params.PICK_TARGETS and not c.get("vp"):   # (the pop-over's are on every page)
+            if c["key"] in gen_params.PICK_TARGETS and not c.get("vp") and not c.get("corner"):   # (the pop-over's
+                # and the corner A / B are on every page)
                 want = gen_params.MOD_TARGET_PAGE[gen_params.PICK_TARGETS.index(c["key"])]
                 if want != t:
                     raise SystemExit("panel: %s is on page %d, gen_params.MOD_PAGE_PREFIX says %d" % (c["key"], t, want))
@@ -1181,7 +1183,7 @@ def check_mod_pages():
     for t in gen_params.MOD_PAGES:
         tri = next(touch_box(c) for c in controls(t) if c.get("tri"))
         for c in controls(t):
-            if c["key"] not in gen_params.PICK_TARGETS or c.get("when") or c.get("vp"):
+            if c["key"] not in gen_params.PICK_TARGETS or c.get("when") or c.get("vp") or c.get("corner"):
                 continue
             for r in (c["rects"] if c["kind"] == "seg" else [touch_box(c)]):
                 for name, b in (("bar", BAR), ("MOD triangle", tri)):

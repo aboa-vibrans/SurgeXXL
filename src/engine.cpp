@@ -320,6 +320,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int srcMarksPage = -2;
   int targetParam[kTargets];            // mod_pick option n's control: kKeys index of PICK_TARGETS[n - 1]
   static constexpr int kMacroFirst = MOD_MACRO_FIRST;          // targets from here (0-based) are the macro knobs
+  static constexpr int kSceneTgt = MOD_SCENE_TARGET + 1;       // target n of the scene selector (A / B): LEARN only
   static constexpr int kMarkParam[kTargets] = MOD_MARK_PARAMS;     // each target's mark mm_<key>
   static constexpr int kCcMarkParam[kTargets] = MOD_CC_MARK_PARAMS; // and its CC mark mcc_<key>
   std::vector<int> tgtOfParam = std::vector<int>(P_COUNT, 0);   // parameter -> its target number (0: none)
@@ -2247,8 +2248,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     asking = false;
     if (!pickOn) return;
     Parameter *p = pickTgtParam();
-    if (pickTgt && (!p || p->ctrltype == ct_none)) {
-      pickMsg = macroOf(pickTgt) >= 0 ? "A macro has no LFO" : "This control can't be modulated";
+    if (pickTgt && (!p || p->ctrltype == ct_none || learnOnly(pickTgt))) {
+      pickMsg = macroOf(pickTgt) >= 0 ? "A macro has no LFO" : noModMsg(pickTgt);
       return bump();
     }
     ModSlot m;
@@ -2984,7 +2985,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // keeps for itself (disallowedLearnCCs: 0, 6, 32, 38, 64, 74, 98-101, 120, 123) and stays armed; the bar says so.
   // Any other tap in pick mode disarms (tap()). The CCs go in the state (populateDawExtraState, stateString()).
   // Surge's macros come with CCs 41-48 learned (Omni).
-  int macroOf(int n) const { return n > kMacroFirst && n <= kTargets ? n - 1 - kMacroFirst : -1; }   // target n's macro
+  int macroOf(int n) const {                                    // target n's macro
+    return n > kMacroFirst && n <= kMacroFirst + n_customcontrollers ? n - 1 - kMacroFirst : -1;
+  }
+  // target n can only learn a CC (a macro knob, the scene selector): no routing to it, no LFO made on it
+  bool learnOnly(int n) const { return macroOf(n) >= 0 || n == kSceneTgt; }
+  std::string noModMsg(int n) const {
+    return n == kSceneTgt ? "The scene can't be modulated" : macroOf(n) >= 0 ? "A macro can't be modulated"
+                                                                             : "This control can't be modulated";
+  }
   Parameter *targetParamOf(int n) { return n > 0 && macroOf(n) < 0 ? resolve(kKeys[targetParam[n - 1]]) : nullptr; }
   std::string tgtName(int n) {
     if (int k = macroOf(n); k >= 0) return "Macro " + std::to_string(k + 1);
@@ -3078,9 +3087,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (ccRev != rev) {
       ccRev = rev;
       for (auto &v : ccTargets) v.clear();
-      for (int j = 0; j < kMacroFirst; ++j)
-        if (Parameter *p = resolve(kKeys[targetParam[j]]); p && p->midictrl >= 0 && p->midictrl < 128)
-          ccTargets[p->midictrl].push_back(targetParam[j]);
+      for (int j = 0; j < kTargets; ++j)
+        if (j < kMacroFirst || j + 1 == kSceneTgt)
+          if (Parameter *p = resolve(kKeys[targetParam[j]]); p && p->midictrl >= 0 && p->midictrl < 128)
+            ccTargets[p->midictrl].push_back(targetParam[j]);
     }
     auto mark = [&](int i) {
       if (!ccFlag[i]) ccFlag[i] = 1, ccDirty.push_back(i);
@@ -3134,10 +3144,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Parameter *p = targetParamOf(n);
     bool again = pickTgt == n && (picked || pickCC), wasCC = pickCC;
     pickTgt = n, pickCC = false;
-    if (macroOf(n) >= 0) {                      // a macro knob: no routing to it; its CC, if it has one
+    if (learnOnly(n)) {                         // a macro knob or the scene: no routing to it; its CC, if it has one
       picked = false;
       pickCC = !pickSrc && hasCC(n);
-      pickMsg = pickSrc ? "A macro can't be modulated" : "";
+      pickMsg = pickSrc ? noModMsg(n) : "";
       return bump();
     }
     if (!p || p->ctrltype == ct_none) {
@@ -3221,7 +3231,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       }
       return s;
     }
-    if (macroOf(pickTgt) >= 0) return tgtName(pickTgt) + ": no MIDI CC";
+    if (learnOnly(pickTgt)) return tgtName(pickTgt) + ": no MIDI CC";
     if (tp && !pickSrc) return std::string(tp->get_full_name()) + ": no modulation";
     return pickSrc ? srcName() + ": tap a control" : std::string("Tap a control");
   }
@@ -4204,7 +4214,20 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     memcpy(outR, synth->output[1], sizeof outR);
     outPos = 0;
     if (synth->patchChanged.exchange(false)) afterPatchLoad();
+    sceneSwitched();
     if (revAgain > 0 && --revAgain == 0) ++rev;
+  }
+  // the scene changed in Surge's block (a learned CC sets it through Surge's control smoothing, after midi() saw the
+  // CC): the pages show the other scene, and with a CC learned, MPC sees the A / B selector move
+  int sceneSeen = -1;
+  void sceneSwitched() {
+    int s = scene();
+    if (s == sceneSeen) return;
+    bool first = sceneSeen < 0;
+    sceneSeen = s;
+    if (first) return;
+    if (patch().scene_active.midictrl >= 0 && !ccFlag[P_SCENE]) ccFlag[P_SCENE] = 1, ccDirty.push_back(P_SCENE);
+    bump();
   }
 
   void render(int16_t *out, int n) {
