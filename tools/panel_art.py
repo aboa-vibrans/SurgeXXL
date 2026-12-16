@@ -1129,7 +1129,7 @@ def vp_pictures(sk):
         return sk.vp
     sk.vp = {}
     page0 = PAGE[0]
-    for view in ("browse", "rows", "voice", "keys", "tables", "mods", "modsbare"):
+    for view in ("browse", "rows", "voice", "keys", "tables", "mods", "modsbare", "effects"):
         PAGE[0] = "pop-over " + view
         img = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -1282,8 +1282,9 @@ def list_parts(sk, view):
         # OPTIONS' macro knobs: on, VP_ROWS rows; off, VP_ROWS_MAX (the rows past VP_ROWS, the longer bars and frames)
         macros = {True: shown("pb_macros", 1, 2)[:1], False: shown("pb_macros", 0, 2)[:1]}
         variants = ((True, panel.VP_ROWS), (False, panel.VP_ROWS_MAX))
-    elif view == "mods":                          # the modulator presets: BROWSE's columns, with the strip under them
-        cols, head_w, find, rows, pfx = panel.VP_COLS, panel.VP_HEAD_W, panel.VP_FIND, panel.VP_ROWS, "sx_mp"
+    elif view in ("mods", "effects"):             # the modulator / FX presets: BROWSE's columns, the strip under them
+        cols, head_w, find, rows = panel.VP_COLS, panel.VP_HEAD_W, panel.VP_FIND, panel.VP_ROWS
+        pfx = "sx_mp" if view == "mods" else "sx_fp"
         macros = {True: []}
         variants = ((True, panel.VP_ROWS),)
     else:
@@ -1385,6 +1386,13 @@ def mp_pads(sk):
     if not getattr(sk, "mp_parts", None):
         sk.mp_parts = list_parts(sk, "mods")
     return sk.mp_parts
+
+
+def fp_pads(sk):
+    """(under, over): the FX presets' lists' components (list_parts), the FX page's"""
+    if not getattr(sk, "fp_parts", None):
+        sk.fp_parts = list_parts(sk, "effects")
+    return sk.fp_parts
 
 
 def wb_pads(sk):
@@ -1536,7 +1544,8 @@ def build_page(sk, t, sub=None):
     def pfx(c):
         """a definition's and image's name: the page's own, or the pop-over's (the same on every page, made once; the
         wavetable browser's own, as its copies of BROWSE's and the page's controls have other sizes)"""
-        return {"tables": "sx_wb", "mods": "sx_mp"}.get(c.get("view"), "sx_vp") if c.get("vp") else "sx_%s" % tag
+        return {"tables": "sx_wb", "mods": "sx_mp", "effects": "sx_fp"}.get(c.get("view"), "sx_vp") if c.get("vp") \
+            else "sx_%s" % tag
     wheel = sk.wheel          # the definitions that take the data wheel (FOCUS_RING): the film controls, option fields
     pics = []          # Image components added to every sub-page: (image, x, y, w, h, handles)
     pics_after = []    # components added to every sub-page as they are (the live waveform's columns)
@@ -1896,6 +1905,10 @@ def build_page(sk, t, sub=None):
     if has_mp:                                         # the modulator presets (every page with pick mode's bar)
         mp_under, mp_over = mp_pads(sk)
         vp_under, vp_over = vp_under + mp_under, vp_over + mp_over
+    has_fp = any(c.get("view") == "effects" for c in cs)
+    if has_fp:                                         # the FX presets (the FX page's)
+        fp_under, fp_over = fp_pads(sk)
+        vp_under, vp_over = vp_under + fp_under, vp_over + fp_over
     lrects = mod_list_rects() if grids else None
     # the pop-over's pictures, over the page and pick mode's bar, under its controls; they take every other touch
     nviews = len(gen_params.VP_VIEWS)
@@ -1913,7 +1926,8 @@ def build_page(sk, t, sub=None):
                             (["IndexedEnabling/%d/2/Parameter %d" % (v == "mods", mpk)] if v in ("mods", "modsbare")
                              else []))
                 for v in ("browse", "rows", "voice", "keys") + (("tables",) if any(c.get("view") == "tables" for c in cs)
-                                                                else ()) + (("mods", "modsbare") if has_mp else ())]
+                                                                else ()) + (("mods", "modsbare") if has_mp else ())
+                + (("effects",) if has_fp else ())]
 
     def placement(key, child, occ):
         """the placement of key this child of the framework's is: a key on the page and in the pop-over has a child (a

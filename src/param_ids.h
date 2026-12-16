@@ -2174,7 +2174,17 @@
 #define P_LFO_SYNC 2171
 #define P_MM_SCENE 2172
 #define P_MCC_SCENE 2173
-#define P_COUNT 2174
+#define P_FX_PRESETS 2174
+#define P_FP_TARGET 2175
+#define P_FX_PNAME_1 2176
+#define P_FX_PNAME_2 2177
+#define P_FX_PNAME_3 2178
+#define P_FX_PNAME_4 2179
+#define P_FX_PNAME_5 2180
+#define P_FX_PNAME_6 2181
+#define P_FX_PNAME_7 2182
+#define P_FX_PNAME_8 2183
+#define P_COUNT 2184
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 82
@@ -2191,6 +2201,8 @@
 #define ML_ROWS 7
 // the modulator presets' box (THE LFO): its lines mp_info, mp_info_2..
 #define MP_INFO_LINES 4
+// the FX presets' knobs under the lists (fx_p1.., their names fx_pname_1..)
+#define FP_KNOBS 8
 // pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options
 #define UNDO_REST 0.25f
 #define UNDO_REST2 0.4f

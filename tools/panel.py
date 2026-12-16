@@ -602,6 +602,7 @@ for i in range(4):
 popup(T, "fx_type", 500, 54, 300, 58)
 add(T, "lit", "fx_on", x=944, y=64, size=38)
 text(T, 990, 70, 60, "ON", 24, align="left")
+button(T, "fx_presets", 1082, 58, 166, 50, "PRESETS", fs=26)    # the FX presets (the pop-over's view Effects)
 for i in range(12):
     knob(T, "fx_p%d" % (i + 1), 578 + (i % 4) * 197, 162 + (i // 4) * 163, 60, "", labels_by="fx_type", value=True,
          lfs=24, llines=2, lmaxw=184, value_size=34, vw=184)
@@ -693,9 +694,9 @@ VP_OPTS = (628, 62, 640, 236)                 # the OPTIONS panel
 VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch"),
                 ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
-VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": []}
+VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": [], "effects": []}
 VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", "tables": "vp_view:Tables",
-                "mods": "vp_view:Mods", None: "vp_shown:On"}
+                "mods": "vp_view:Mods", "effects": "vp_view:Effects", None: "vp_shown:On"}
 
 
 def vp_rows(x, n=VP_ROWS_MAX, cols=None):
@@ -967,6 +968,60 @@ VP_ART["mods"] += [("lcd",) + MP_BOX, ("text", MP_BOX[0] + 12, MP_BOX[1] + 8, MP
 VP_ART["modsbare"] = list(VP_ART["mods"])
 VP_ART["mods"] += [("text", 12 + i * 157 + 4, VP_MACRO_Y + 11, 149, _n, 26, (0xff, 0xff, 0xff), "center")
                    for i, (_k, _n) in enumerate(gen_params.MP_KNOBS)]
+
+# ---------------------------------------------------------------------------------------------------------- FX PRESETS
+# The FX presets (src/engine.cpp, FX presets): the pop-over's view Effects, on the FX page only (its PRESETS). Its
+# header: FX PRESETS, the slot and effect they load into (fp_target), REVERT where the patch pop-over has it, CLOSE.
+# BROWSE's lists in BROWSE's columns on the same parameters (the engine fills them with the presets): SOURCE, TYPE (the
+# effects), PRESETS (the search, the count), VP_ROWS rows each. Under them where BROWSE has the macros: the slot's first
+# FP_KNOBS parameters (the FX page's fx_p1..), each under its name for the effect (fx_pname_<n>).
+FP_HEADER = (70, 30, "FX PRESETS")
+FP_TARGET = (300, 4, 560, VP_HEAD - 8)
+
+
+def fp_view(tab):
+    """the FX presets on page tab (the FX page)"""
+    def vp(c):
+        c.update(vp=True, view="effects", when=VP_VIEW_WHEN["effects"])
+        return c
+
+    vp(readout(tab, "fp_target", *FP_TARGET, size=32, colour="ffffff"))
+    vp(button(tab, "pb_opts_tap", 1026, 8, 102, 44, "OPTIONS", fs=22))
+    vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
+    ty, th = VP_TITLE
+    for x, (cx0, cw, title) in VP_COLS.items():
+        vp(button(tab, "pb%s_up" % x, cx0 + cw - 132, ty, 64, th, "UP", fs=22))
+        vp(button(tab, "pb%s_dn" % x, cx0 + cw - 64, ty, 64, th, "DOWN", fs=22))
+        for r, (rx, ry, rw, rh) in enumerate(vp_rows(x, VP_ROWS)):
+            if x == "p":
+                vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - VP_INFO_W, rh, size=36, colour="ffffff"))
+                vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - VP_INFO_W, ry, VP_INFO_W, rh, size=26,
+                           colour="9a9a9a", align="right"))
+                vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"))
+            else:
+                vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=34, colour="e8e8e8"))
+    fx, fy, fw, fh = VP_FIND
+    vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"))
+    vp(button(tab, "pb_find_open", fx, fy, fw, fh, "", style="clear"))
+    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 44, fh, "X", fs=24)).update(when="pb_find_state:Text",
+                                                                                also="vp_view:Effects")
+    vp(readout(tab, "pb_pos", fx + fw + 50, ty, 1132 - (fx + fw + 50) - 4, th, size=30, colour="cfcfcf", align="right"))
+    # the slot's parameters: the FX page's knobs (its Q-Links turn the same ones); a touch leaves the wheel on the lists
+    for i in range(gen_params.FP_KNOBS):
+        x0 = 12 + i * 157
+        vp(readout(tab, "fx_pname_%d" % (i + 1), x0 + 4, VP_MACRO_Y + 8, 149, 32, size=30, colour="ffffff",
+                   align="center"))
+        vp(knob(tab, "fx_p%d" % (i + 1), x0 + 40, VP_MACRO_Y + 74, 60, "", value=True, value_side="right", vw=86,
+                value_size=32, nofocus=True))
+
+
+fp_view(TABS.index("FX"))
+VP_ART["effects"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("field",) + VP_FIND,
+                      ("text", FP_HEADER[0], 14, 220, FP_HEADER[2], FP_HEADER[1], (0xff, 0xff, 0xff), "left")]
+for _x, (_cx, _cw, _title) in VP_COLS.items():
+    VP_ART["effects"].append(("text", _cx + 4, 72, 200, "PRESETS" if _x == "p" else _title, 24, (0xcf, 0xcf, 0xcf),
+                              "left"))
+VP_ART["effects"] += [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x, VP_ROWS)]
 
 # ---------------------------------------------------------------------------------------------------------- Q-Links
 # The first order of each page's knobs (16 per Q-Link page, two banks of 8); qlinks.json (the Q-Link Map) replaces it. "-": empty knob.

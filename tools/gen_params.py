@@ -416,8 +416,9 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 PB_ROWS = 7
 PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
-VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods"]   # Tables: the wavetable browser (WB_ below), the OSC
-# page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET
+VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods", "Effects"]   # Tables: the wavetable browser (WB_
+# below), the OSC page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET; Effects: the FX presets
+# (FP_ below), the FX page's
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
       eng_opts("vp_page", "Voice Patch Sub-page", VP_VIEWS[1:3]),
       eng_opts("vp_view", "Voice Patch View", VP_VIEWS),
@@ -654,6 +655,15 @@ P += [eng_opts("lv_mirror", "LFO View EG Mirror", ["Off", "On"], 1, poll=False)]
 P += [eng_opts("lfo_sync", "LFO Rate Sync", ["Off", "On"], 0)]
 # the scene selector as a LEARN target (SCENE_TARGETS, 2026-12-16): its mark and its CC mark
 P += [eng_opts("mm_scene", "Mod Mark Scene", MARK_STATES), eng_opts("mcc_scene", "CC Mark Edit Scene", ["Off", "On"])]
+# FX presets (2026-12-16; src/engine.cpp, FX presets): Surge's .srgfx files (data/fx_presets, the user's FX Presets),
+# each one effect's type and parameters. The FX page's PRESETS (fx_presets) shows the pop-over's view Effects: the patch
+# browser's lists on the same parameters (SOURCE, TYPE: the effect, PRESETS), a preset selected loads into the slot
+# selected when the view opened (FX SLOTS), once the selection rests; REVERT puts the sound back. fp_target: the
+# header's "into A1: Delay"; under the lists the slot's first eight parameters as knobs (fx_p1..8, the FX page's), each
+# under its name for the effect (fx_pname_<n>).
+FP_KNOBS = 8
+P += [trigger("fx_presets", "FX Presets"), readout("fp_target", "FX Preset Target")]
+P += [readout("fx_pname_%d" % (i + 1), "FX Param %d Name" % (i + 1)) for i in range(FP_KNOBS)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
@@ -705,6 +715,7 @@ def main():
         f.write("// the MOD list's rows on the page\n#define ML_ROWS %d\n" % ML_ROWS)
         f.write("// the modulator presets' box (THE LFO): its lines mp_info, mp_info_2..\n#define MP_INFO_LINES %d\n" %
                 MP_INFO_LINES)
+        f.write("// the FX presets' knobs under the lists (fx_p1.., their names fx_pname_1..)\n#define FP_KNOBS %d\n" % FP_KNOBS)
         f.write("// pick mode's rests 1 and 2 (UNDO_REST, UNDO_REST2): a trigger's; a list's and mod_pick's are their last two options\n")
         f.write("#define UNDO_REST %gf\n#define UNDO_REST2 %gf\n" % (UNDO_REST, UNDO_REST2))
         f.write("// the pop-over's browser: rows per list (with the macro knobs shown, without)\n#define PB_ROWS %d\n"

@@ -83,6 +83,7 @@
 #include "SurgeSynthesizer.h"
 #include "SurgeStorage.h"
 #include "ModulatorPresetManager.h"
+#include "FxPresetAndClipboardManager.h"
 #include "dsp/Effect.h"
 #include "dsp/Oscillator.h"
 #include "dsp/oscillators/AliasOscillator.h"
@@ -396,7 +397,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     std::string find;                     // the search text
     std::vector<std::string> words;       // ... lower case, its words
   };
-  Cat cats[3];
+  Cat cats[4];
   int pbFocus = 0, pbLastFocus = 3;     // the column the data wheel steps (PB_FOCUS: 0 none shown yet), the last one
   float navHost = 0.5f;                 // pb_nav as reported to MPC (its next move is from there, or ...)
   float navMpc = 0.5f;                  // ... from the value MPC set last, when it didn't take the one reported
@@ -443,6 +444,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   };
   std::vector<ModPreset> mpList;
   int mpBrowse = -1;                    // the preset selected (mpList): waiting to load, or loaded
+  // the FX presets (catalog 3, see "FX presets"): every .srgfx of a type SurgeXXL has, the user's first
+  struct FxPreset {
+    Surge::Storage::FxUserPreset::Preset p;   // (Surge's scan: the type and the parameters, in memory)
+    std::string src, type, sub;               // its source (Factory, User), type (the effect's name), the folder under it
+  };
+  std::vector<FxPreset> fpList;
+  int fpBrowse = -1;                    // the preset selected (fpList): waiting to load, or loaded
+  int fpLoaded = -1;                    // the preset loaded last into the slot (-1: none since PRESETS)
+  int fpPos = 0;                        // the slot they load into (a display position, as fxPos)
   int mpLoaded = -1;                    // the preset loaded last into the LFO (-1: none since PRESET)
   int mpScene = 0, mpLfo = -1;          // the LFO the presets load into: its scene, Surge's LFO (0-5 voice, 6-11 scene)
   long mpPtag = -1;                     // the control PRESET was for (-1: none, the LFO becomes the active source)
@@ -1060,8 +1070,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (st.wt_list[id].category >= st.firstUserWTCategory) wtOrder.push_back(id);
     for (int id : st.wtOrdering)
       if (st.wt_list[id].category < st.firstUserWTCategory) wtOrder.push_back(id);
-    mpScan();
-    pbBuild(0), pbBuild(1), pbBuild(2);
+    mpScan(), fpScan();
+    pbBuild(0), pbBuild(1), pbBuild(2), pbBuild(3);
   }
   int numPatches() { return (int)patchOrder.size(); }
   int patchAt(int pos) {
@@ -1224,18 +1234,21 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // modulator presets' while theirs is
   int catIdx() const {
     int v = vpView == 3 ? kbBack : vpView;
-    return v == 4 ? 1 : v == 5 ? 2 : 0;
+    return v == 4 ? 1 : v == 5 ? 2 : v == 6 ? 3 : 0;
   }
   Cat &cur() { return cats[catIdx()]; }
-  int itemCount(int k) { return k == 2 ? (int)mpList.size() : k ? (int)wtOrder.size() : numPatches(); }
+  int itemCount(int k) {
+    return k == 3 ? (int)fpList.size() : k == 2 ? (int)mpList.size() : k ? (int)wtOrder.size() : numPatches();
+  }
   std::string itemName(int k, int pos) {
     auto &st = synth->storage;
     if (pos < 0 || pos >= itemCount(k)) return "";
     if (k == 2) return mpList[pos].name;
+    if (k == 3) return fpList[pos].p.name;
     return k ? st.wt_list[wtOrder[pos]].name : st.patch_list[patchAt(pos)].name;
   }
   // the item catalog k has selected (the browse position, the wavetable or preset waiting to load): pbItem() reads it
-  int &browseOf(int k) { return k == 2 ? mpBrowse : k ? wtBrowse : browse; }
+  int &browseOf(int k) { return k == 3 ? fpBrowse : k == 2 ? mpBrowse : k ? wtBrowse : browse; }
   // an item's source and type: a factory category is its type ("Basses"; "Tutorials/Formula Modulator": Tutorials;
   // a wavetable's "Basic"), a third-party one "<author>/<type>" (an author's files outside a folder: Unsorted), a user
   // one the folder under the user's Patches (Wavetables)
@@ -1243,6 +1256,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auto &st = synth->storage;
     if (k == 2) {
       src = mpList[pos].src, type = mpList[pos].type;
+      return;
+    }
+    if (k == 3) {
+      src = fpList[pos].src, type = fpList[pos].type;
       return;
     }
     int cat = k ? st.wt_list[wtOrder[pos]].category : st.patch_list[patchAt(pos)].category;
@@ -1348,7 +1365,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // the selected item's source and type selected (the view opening on an item the lists don't have)
   void pbFromBrowse(int k) {
     Cat &c = cats[k];
-    int pos = k == 2 ? pbItem(2) : k ? wtPosOrNone() : browse;
+    int pos = k >= 2 ? pbItem(k) : k ? wtPosOrNone() : browse;
     if (pos < 0 || pos >= itemCount(k)) return;
     c.src = c.posSource[pos];
     c.wantType = c.typeNames[c.posType[pos]];
@@ -1367,6 +1384,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int pbItem(int k) {
     if (!k) return browse;
     if (k == 2) return auditionDue && auditionCat == 2 ? mpBrowse : mpLoaded;
+    if (k == 3) return auditionDue && auditionCat == 3 ? fpBrowse : fpLoaded;
     return auditionDue && auditionCat == 1 ? wtBrowse : wtPosOrNone();
   }
   int pbSel(int k, int l) {
@@ -1378,7 +1396,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auto it = std::find(c.list.begin(), c.list.end(), item);
     return it == c.list.end() ? -1 : (int)(it - c.list.begin());
   }
-  bool browsing() const { return vpView == 1 || vpView == 4 || vpView == 5; }
+  bool browsing() const { return vpView == 1 || vpView == 4 || vpView == 5 || vpView == 6; }
   // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or no list is)
   int pbRow(int l) {
     int k = catIdx(), sel = pbSel(k, l), top = cats[k].top[l];
@@ -1650,6 +1668,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pbFocusOn(2);
       if (k == 2) {
         if (pbSel(2, 2) >= 0 && mpBrowse != mpLoaded) auditionDue = true, auditionCat = 2, auditionAt = frames;
+      } else if (k == 3) {
+        if (pbSel(3, 2) >= 0 && fpBrowse != fpLoaded) auditionDue = true, auditionCat = 3, auditionAt = frames;
       } else if (k) {
         int pos = pbItem(1);
         if (pbSel(1, 2) >= 0 && !wtIsLoaded(pos)) wtBrowse = pos, auditionDue = true, auditionCat = 1, auditionAt = frames;
@@ -1671,7 +1691,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Cat &c = cats[k];
     int idx = c.top[l] + r;
     if (l == 2 && !pbCount(k, 2) && r == 0)
-      return c.words.empty() ? "" : std::string(k == 2 ? "No preset has \"" : k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
+      return c.words.empty() ? "" : std::string(k >= 2 ? "No preset has \"" : k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
     if (idx < 0 || idx >= pbCount(k, l)) return "";
     if (l == 0) return c.sources[idx];
     if (l == 1) return pbTypeName(k, idx);
@@ -1707,6 +1727,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (c.src == 0 && !pbGrouped(k) && m.src != "Factory") s = m.src;
       if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + m.type;
       if (!m.sub.empty()) s += (s.empty() ? "" : ", ") + m.sub;
+      return s;
+    }
+    if (k == 3) {                              // an FX preset: its source, the effect, the folder under it
+      auto &f = fpList[c.list[idx]];
+      if (c.src == 0 && !pbGrouped(k) && f.src != "Factory") s = f.src;
+      if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + f.type;
+      if (!f.sub.empty()) s += (s.empty() ? "" : ", ") + f.sub;
       return s;
     }
     if (c.src == 0 && !pbGrouped(k)) s = c.sources[c.posSource[c.list[idx]]];
@@ -1776,7 +1803,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return n >= 1 && n <= KB_KEY_COUNT ? keys[n - 1] : "";
   }
   void kbOpen() {
-    kbBack = vpView == 4 || vpView == 5 ? vpView : 1;   // (catIdx() stays the list's)
+    kbBack = vpView >= 4 && vpView <= 6 ? vpView : 1;   // (catIdx() stays the list's)
     kbText = cur().find, kbShift = 0, pbOpts = false;
     vpView = 3;
     bump();
@@ -1805,8 +1832,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   std::string kbInfo() {
     int k = catIdx();
     Cat &c = cats[k];
-    const char *one = k == 2 ? "preset" : k ? "wavetable" : "patch";
-    const char *many = k == 2 ? "presets" : k ? "wavetables" : "patches";
+    const char *one = k >= 2 ? "preset" : k ? "wavetable" : "patch";
+    const char *many = k >= 2 ? "presets" : k ? "wavetables" : "patches";
     if (c.words.empty()) return std::string("Type a part of a ") + one + " name";
     if (!c.items) return std::string("No ") + one + " found";
     return c.items == 1 ? std::string("1 ") + one + " found" : std::to_string(c.items) + " " + many + " found";
@@ -1831,6 +1858,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auditionDue = false;
     if (auditionCat == 2) {
       if (mpBrowse >= 0 && mpBrowse != mpLoaded) mpLoad(mpBrowse);
+      return;
+    }
+    if (auditionCat == 3) {
+      if (fpBrowse >= 0 && fpBrowse != fpLoaded) fpLoad(fpBrowse);
       return;
     }
     if (auditionCat == 1) {
@@ -1863,9 +1894,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     haveRevert = false, revertArmed = true, loadedPath.clear();
     if (mpMade && mpPtag < 0 && pickOn) pickSrc = mpPrevSrc;   // (PRESET with no control: the source before)
     mpLoaded = -1, mpMade = false;               // (the LFO as before: a routing PRESET made is gone too)
+    fpLoaded = -1;                               // (the slot as before)
     browse = armBrowse = revertBrowse;  // the selection as before the browsing (lit if it's in the list shown);
                                         // SOURCE and TYPE stay where the browsing was
-    pbShow(0, 2), pbShow(1, 2), pbShow(2, 2);
+    pbShow(0, 2), pbShow(1, 2), pbShow(2, 2), pbShow(3, 2);
     sxxl::Diag::get().log("REVERT: %s", loadedName.c_str());
     bump();
   }
@@ -2374,6 +2406,80 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     bump();
   }
 
+  // ---- FX presets ----
+  // Surge's .srgfx files (data/fx_presets: a folder per effect, Airwindows' with folders under it; the user's FX
+  // Presets folder), each one effect's type and parameters, which Surge scans into memory at start (fxUserPreset). The
+  // FX page's PRESETS (fx_presets) shows the pop-over's view Effects: the patch browser's lists on the same parameters
+  // (catIdx() 3: cats[3], from fpList), SOURCE (All, Factory, User), TYPE (the effects) and the presets (the folder
+  // under the effect in each row's info). They load into the slot selected when the view opened (FX SLOTS; the view
+  // covers them), as Surge's own FX menu loads one: into the slot's fxsync, which Surge's next block takes (its type
+  // and parameters). A preset selected loads once the selection rests, as a patch does, and REVERT (the first load
+  // kept the whole sound) puts back the sound from before. The view opens on SOURCE All and the slot's own effect's
+  // presets (TYPE All when the effect has none, or the slot is Off: any effect is a candidate). Under the lists the
+  // slot's first FP_KNOBS parameters (the FX page's fx_p1..), each under its name for the effect (fx_pname_<n>).
+  void fpScan() {
+    auto &st = synth->storage;
+    fpList.clear();
+    if (!st.fxUserPreset) return;
+    const KeyDef &ft = kKeys[P_FX_TYPE];       // (the types SurgeXXL has: not Spring Reverb)
+    std::vector<FxPreset> factory;
+    for (int t = 0; t < n_fx_types; ++t) {
+      if (std::find(ft.vals, ft.vals + ft.nvals, t) == ft.vals + ft.nvals) continue;
+      for (auto &p : st.fxUserPreset->getPresetsForSingleType(t)) {
+        FxPreset f;
+        f.p = p, f.src = p.isFactory ? "Factory" : "User", f.type = fx_type_names[t];
+        f.sub = p.subPath.generic_string();
+        (p.isFactory ? factory : fpList).push_back(f);
+      }
+    }
+    fpList.insert(fpList.end(), factory.begin(), factory.end());
+  }
+  static std::string fxSlotName(int pos) {
+    static const char *names[n_fx_slots] = {"A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4",
+                                            "S1", "S2", "S3", "S4", "G1", "G2", "G3", "G4"};
+    return names[clampi(pos, 0, n_fx_slots - 1)];
+  }
+  void fpOpen() {
+    if (vpView == 6 || loading) return;
+    if (pickOn) pickEnd();                       // (pick mode and the other pop-overs exclude each other)
+    mlAsk = false, mlMsg.clear();
+    if (!vpView) revertArmed = true, armBrowse = browse;
+    fpPos = fxPos, fpLoaded = -1;
+    vpView = 6;
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    Cat &c = cats[3];                            // the slot's own effect's presets, else (Off) every preset
+    std::string type = fx_type_names[clampi(patch().fx[fxslot_order[fpPos]].type.val.i, 0, n_fx_types - 1)];
+    bool has = std::find(c.typeNames.begin(), c.typeNames.end(), type) != c.typeNames.end();
+    c.src = 0, c.wantType = has ? type : "All";
+    pbFilter(3, c.wantType);
+    c.fresh = false;
+    pbShow(3, 2);
+    sxxl::Diag::get().log("FX PRESETS: into %s (%s)", fxSlotName(fpPos).c_str(), type.c_str());
+    bump();
+  }
+  void fpLoad(int pos) {
+    if (pos < 0 || pos >= (int)fpList.size() || !synth->storage.fxUserPreset) return;
+    keepRevert();
+    int s = fxslot_order[clampi(fpPos, 0, n_fx_slots - 1)];
+    synth->storage.fxUserPreset->loadPresetOnto(fpList[pos].p, &synth->storage, &synth->fxsync[s]);
+    synth->fx_reload[s] = true;                  // (Surge's next block loads the slot from fxsync, as for a TYPE)
+    synth->load_fx_needed = true;
+    synth->switch_toggled_queued = true;
+    fpLoaded = pos;
+    sxxl::Diag::get().log("FX PRESET %s: %s", fxSlotName(fpPos).c_str(), fpList[pos].p.file.c_str());
+    bump();
+  }
+  std::string fpTarget() {
+    int s = fxslot_order[clampi(fpPos, 0, n_fx_slots - 1)];
+    int type = fpLoaded >= 0 ? fpList[fpLoaded].p.type : patch().fx[s].type.val.i;   // (the load's, before Surge's
+    return "into " + fxSlotName(fpPos) + ":  " + fx_type_names[clampi(type, 0, n_fx_types - 1)];   // block takes it)
+  }
+  // the selected slot's parameter n's name for its effect ("" for one it doesn't use)
+  std::string fxParamName(int n) {
+    Parameter &p = patch().fx[fxSlot()].p[n];
+    return p.ctrltype == ct_none ? "" : p.get_name();
+  }
+
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
   bool vpSet(int i, float v) {
     int n = (int)lroundf(v);
@@ -2414,7 +2520,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_BAR_SLOT: setSlot(n == 1); return true;
       case P_MP_TARGET: case P_MP_INFO: case P_MP_KNOBS: case P_MP_INFO_2: case P_MP_INFO_3: case P_MP_INFO_4:
         return true;   // the engine's to report
-      default: break;
+      case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
+      case P_FP_TARGET: return true;             // the engine's to report
+      default:
+        if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return true;
+        break;
     }
     if (loading && catIdx() == 1) return true; // (the wavetable lists read the oscillator: not while the load has it)
     switch (i) {
@@ -2427,7 +2537,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         bool &opt = i == P_PB_GROUP ? pbGroup : i == P_PB_INFO ? pbInfo : pbMacros;
         if (opt != (n != 0)) {
           opt = n != 0;
-          for (int k = 0; k < 3; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
+          for (int k = 0; k < 4; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
           pbSaveConf();
           bump();
         }
@@ -2499,7 +2609,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
         return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
       }
-      default: break;
+      case P_FX_PRESETS: return snprintf(buf, len, "0");
+      case P_FP_TARGET: return put(buf, len, catIdx() == 3 ? fpTarget() : "");   // (only while the presets are up)
+      default:
+        if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return put(buf, len, fxParamName(i - P_FX_PNAME_1));
+        break;
     }
     if (i >= P_PBS_TAP_1 && i < P_PBS_TAP_1 + 3 * kPadStride) {
       int l = (i - P_PBS_TAP_1) / kPadStride, k = (i - P_PBS_TAP_1) % kPadStride;
@@ -3649,7 +3763,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       finishLoad(true);
       sxxl::Diag::get().log("state: restoring %d bytes", (int)strlen(val));
       setState(val);
-      haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true;
+      haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true, fpLoaded = -1;
       sxxl::Diag::get().log("state: restored (%s)", loadedName.c_str());
       hostlog_note("state restored (a project or preset load; its name not logged)");
       return;

@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **FX presets**: PRESETS on the FX page opens Surge's effect presets (the 291 factory ones in `data/fx_presets`
+  and the user's `FX Presets` folder) in the pop-over, as the wavetable and LFO preset browsers: SOURCE, TYPE (the
+  effects), PRESETS, the search, OPTIONS. It opens on the selected slot's effect (all presets for an empty slot); a
+  preset selected loads into the slot once the selection rests, its effect type with it, as Surge's own FX menu loads
+  one; REVERT takes the sound back. The slot's first eight parameters are under the lists, named for the effect.
 - **LEARN for the scene (A / B)**: in pick mode on the PATCH page, SCENE has a plate, which takes LEARN only (like the
   macro knobs: nothing routes to it; with a source picked it is hatched over, "The scene can't be modulated"). The
   learned CC switches the scene, 64 and up B, below A, as in Surge XT; the pages follow and MPC's SCENE (and the

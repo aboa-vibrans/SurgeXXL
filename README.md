@@ -72,7 +72,7 @@ shows that one.
 | ENV / LFO | Amp EG and Filter EG: A, D, S, R, Digital / Analog, the three curve shapes (lists); all 12 LFOs, LFO 1-6 and S-LFO 1-6 (Surge's voice and scene LFOs); a picture of the selected LFO as it plays from a note on (its wave through its envelope, then the release); left to right: trigger (a list), unipolar and the shape; rate (SYNC: in note lengths, at the host's tempo), phase, amplitude, deform; its envelope (delay, attack, hold, decay, sustain, release) |
 | STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEP SEQ: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: the selected LFO's formula, read only (a drag or the data wheel scrolls it, UP / DOWN a page). The LFO buttons are on all four |
 | MOD | The scene's modulation routings as a list, seven rows at a time: number, SOURCE (change it in place), TARGET (a tap selects the row), DEPTH (a slider, value beside it); NEW, CLEAR, CLEAR ALL, UP / DOWN (see [The MOD page](#the-mod-page)) |
-| FX | FX SLOTS: the 16 slots (A and B inserts, sends, globals 1-4), FX CHAIN (bypass), the scene's four send levels and the four returns. EFFECT: the selected slot's type and On, its twelve parameters (named for the type, three rows of 4) |
+| FX | FX SLOTS: the 16 slots (A and B inserts, sends, globals 1-4), FX CHAIN (bypass), the scene's four send levels and the four returns. EFFECT: the selected slot's type and On, PRESETS (Surge's effect presets, see [FX presets](#fx-presets)), its twelve parameters (named for the type, three rows of 4) |
 | PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, PANIC |
 
 The other six voice LFOs and scene LFOs (Surge's 4-6) still run as the patches use them; the pages show 1-3 of each
@@ -299,6 +299,23 @@ a SurgeXXL is loaded; **INPUT LEVEL** shows the track's peak level.
 Every SurgeXXL instance hears the one Send (one Send works at a time: a second shows BUSY, and takes over when the
 first is removed or stops). The input reaches SurgeXXL one host block (2.9 ms) or so later, at most four blocks if MPC
 runs the two plugins in a changing order. With no Send, or the Send removed, the input is silence.
+
+## FX presets
+
+**PRESETS** on the FX page opens Surge's effect presets over the page, for the slot selected in FX SLOTS: 291
+factory ones (Airwindows 75, Reverb 2 40, Delay 29, EQ, Distortion, Chorus...) and your own. It works as the patch
+browser does (the same touch, data wheel, drag, scroll bars, UP / DOWN, SEARCH, OPTIONS and REVERT), with:
+- **SOURCE** (All, Factory, User), **TYPE** (All, then the effects) and the **PRESETS**, seven rows each. It opens
+  on the slot's own effect's presets, or on all of them for an empty slot. Airwindows' presets show their folder
+  (Filter, Tape, Lo-Fi...) at the right of each row.
+- A tap selects a preset, which loads into the slot a moment later: its effect too, so a Chorus preset on a Delay
+  slot makes it a Chorus. **REVERT** puts back the sound from before the first preset (or patch) loaded since it
+  opened.
+- The header says where they load ("into A1:  Delay"); along the bottom, the slot's first eight parameters, named
+  for its effect, as the FX page's knobs.
+
+Your own presets go in `FX Presets/` in the SurgeXXL folder (see [Folders](#folders)), in Surge's `.srgfx` format
+(Surge XT on a computer saves them; a folder per effect, as in Surge). SurgeXXL reads them when it starts.
 
 ## Folders
 

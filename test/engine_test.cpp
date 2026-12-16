@@ -2018,6 +2018,90 @@ void testPresetNoControl(void *s, const std::string &init) {
          "routed by a tap, REVERT\n");
 }
 
+// FX presets (src/engine.cpp, FX presets): the FX page's PRESETS shows the view Effects on the selected slot's effect's
+// presets; one selected loads into that slot once the selection rests (its type too), REVERT puts the slot back.
+void testFxPresets(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  const KeyDef *ft = nullptr;
+  for (const KeyDef &k : kKeys)
+    if (!strcmp(k.key, "fx_type")) ft = &k;
+  int delay = -1;
+  for (int o = 0; o < ft->nvals; ++o)
+    if (ft->vals[o] == 1) delay = o;           // (Surge's fxt_delay)
+  seti(s, "fx_sel", 0);
+  seti(s, "fx_type", delay);
+  render(s, 512);
+  auto type = [&]() { return get(s, "fx_type_display"); };
+  CHECK(type() == "Delay", "A1 is a Delay (%s)", type().c_str());
+  tap(s, "fx_presets");
+  CHECK(get(s, "vp_view") == "6" && get(s, "fp_target") == "into A1:  Delay" && row(s, 's', 1) == "All" &&
+        row(s, 's', 2) == "Factory", "PRESETS: view %s, %s, sources %s, %s", get(s, "vp_view").c_str(),
+        get(s, "fp_target").c_str(), row(s, 's', 1).c_str(), row(s, 's', 2).c_str());
+  int sel = atoi(get(s, "pbt_sel").c_str());
+  CHECK(sel > 0 && row(s, 't', sel) == "Delay" && atoi(get(s, "pb_pos").c_str()) >= 20,
+        "PRESETS opens on the Delay's presets: TYPE %s, %s presets", sel > 0 ? row(s, 't', sel).c_str() : "-",
+        get(s, "pb_pos").c_str());
+  CHECK(get(s, "fx_pname_1") == "Left" && get(s, "pbp_sel") == "0", "the first knob: %s; lit %s",
+        get(s, "fx_pname_1").c_str(), get(s, "pbp_sel").c_str());
+  // a Delay preset: the slot's parameters change, the type stays
+  std::string p2 = get(s, "fx_p2"), p3 = get(s, "fx_p3");
+  int first = 1;
+  while (first < PB_ROWS && kind(s, first) == 1) ++first;
+  std::string name = row(s, 'p', first);
+  touchRow(s, 'p', first);
+  render(s, 44100 * 4 / 10);
+  CHECK(get(s, "vp_back") == "1" && type() == "Delay" && get(s, "pbp_sel") == std::to_string(first) &&
+        (get(s, "fx_p2") != p2 || get(s, "fx_p3") != p3),
+        "%s loaded: back %s, type %s, lit %s, p2 %s -> %s", name.c_str(), get(s, "vp_back").c_str(), type().c_str(),
+        get(s, "pbp_sel").c_str(), p2.c_str(), get(s, "fx_p2").c_str());
+  // another effect's preset: the slot's type changes with it
+  settle(s);
+  int r = rowOf(s, 't', "Chorus");
+  CHECK(r > 0, "Chorus among the TYPE rows shown");
+  touchRow(s, 't', r);
+  first = 1;
+  while (first < PB_ROWS && kind(s, first) == 1) ++first;
+  settle(s);
+  touchRow(s, 'p', first);
+  render(s, 44100 * 4 / 10);
+  CHECK(type() == "Chorus" && get(s, "fp_target") == "into A1:  Chorus" && !get(s, "fx_pname_1").empty(),
+        "a Chorus preset: type %s, %s, knob 1 %s", type().c_str(), get(s, "fp_target").c_str(),
+        get(s, "fx_pname_1").c_str());
+  Audio a;                                       // (it plays)
+  note(s, 60, 110);
+  render(s, 22050, &a);
+  note(s, 60, 0);
+  render(s, 4410, &a);
+  CHECK(a.peak > 0.001 && a.peak < 1.01, "the Chorus preset plays: peak %f", a.peak);
+  // Airwindows: the folder under the effect in the rows' info
+  settle(s);
+  touchRow(s, 't', rowOf(s, 't', "Airwindows"));
+  first = 1;
+  while (first < PB_ROWS && kind(s, first) == 1) ++first;
+  CHECK(!get(s, ("pbp_info_" + std::to_string(first)).c_str()).empty(), "an Airwindows preset's folder: %s",
+        get(s, ("pbp_info_" + std::to_string(first)).c_str()).c_str());
+  // REVERT: the Delay as before
+  tap(s, "vp_revert");
+  render(s, 512);
+  CHECK(type() == "Delay" && get(s, "fx_p2") == p2 && get(s, "vp_back") == "0", "REVERT: %s, p2 %s", type().c_str(),
+        get(s, "fx_p2").c_str());
+  tap(s, "vp_close");
+  CHECK(get(s, "vp_view") == "0", "CLOSE: view %s", get(s, "vp_view").c_str());
+  // PRESETS on an empty slot (Off): all the presets
+  seti(s, "fx_sel", 1);
+  render(s, 512);
+  tap(s, "fx_presets");
+  CHECK(get(s, "fp_target") == "into A2:  Off" && atoi(get(s, "pb_pos").c_str()) > 200, "on A2 (Off): %s, %s presets",
+        get(s, "fp_target").c_str(), get(s, "pb_pos").c_str());
+  tap(s, "vp_close");
+  seti(s, "fx_sel", 0);
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   FX presets: opened on the slot's effect, a preset of it and of another effect loaded (and played), "
+         "the folder in the info, REVERT, CLOSE, an empty slot\n");
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2417,6 +2501,7 @@ int main(int argc, char **argv) {
   testPopover(s);
   testWavetableBrowser(s);
   testModPresets(s, init);
+  testFxPresets(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();
