@@ -4613,6 +4613,9 @@
     "macro_7",
     "macro_8",
     "scene",
+    "scene_pitch",
+    "vca_gain",
+    "vca_vel",
     "Rest",
     "Rest 2"
    ],
@@ -22504,6 +22507,126 @@
    "momentary": true,
    "type": "trigger",
    "default": 0.0
+  },
+  {
+   "key": "scene_octave",
+   "name": "Scene Octave",
+   "options": [
+    "-3",
+    "-2",
+    "-1",
+    "0",
+    "+1",
+    "+2",
+    "+3"
+   ],
+   "default": 3
+  },
+  {
+   "key": "scene_pitch",
+   "name": "Scene Pitch",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "dynamic_display": true
+  },
+  {
+   "key": "vca_gain",
+   "name": "VCA Gain",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "dynamic_display": true
+  },
+  {
+   "key": "vca_vel",
+   "name": "Velocity > VCA Gain",
+   "min": 0.0,
+   "max": 1.0,
+   "default": 0.0,
+   "dynamic_display": true
+  },
+  {
+   "key": "ktrk_root",
+   "name": "Keytrack Root Key",
+   "min": 0,
+   "max": 127,
+   "default": 60,
+   "display": "int",
+   "dynamic_display": true
+  },
+  {
+   "key": "character",
+   "name": "Character",
+   "options": [
+    "Warm",
+    "Neutral",
+    "Bright"
+   ],
+   "default": 1
+  },
+  {
+   "key": "mm_scene_pitch",
+   "name": "Mod Mark Scene Pitch",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_vca_gain",
+   "name": "Mod Mark VCA Gain",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mm_vca_vel",
+   "name": "Mod Mark Velocity > VCA Gain",
+   "options": [
+    "None",
+    "Mod",
+    "Source",
+    "Can't",
+    "Selected"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_scene_pitch",
+   "name": "CC Mark Scene Pitch",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_vca_gain",
+   "name": "CC Mark VCA Gain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mcc_vca_vel",
+   "name": "CC Mark Velocity > VCA Gain",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
   }
  ]
 }

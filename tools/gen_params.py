@@ -329,7 +329,19 @@ MACRO_TARGETS = ["macro_%d" % (i + 1) for i in range(8)]
 # a source can't modulate it (veiled, Can't). Its plate is on PATCH's SCENE (not the corner A / B of every page, nor
 # the pop-over's); its marks mm_scene and mcc_scene are appended at the end (params.lock).
 SCENE_TARGETS = ["scene"]
-PICK_TARGETS = MOD_TARGETS + MACRO_TARGETS + SCENE_TARGETS
+# The scene's and the patch's parameters on PATCH's SCENE row (2026-12-16, appended at the end of P: params.lock): the
+# scene's Octave and Pitch (Surge's scene transpose), VCA Gain and Velocity > VCA Gain (the Amp EG's output and how much
+# a soft note lowers it), Keytrack Root Key (the key where keytrack is 0: filter keytrack, the Keytrack source), and
+# Character (global: the Classic and other oscillators' tone, Warm / Neutral / Bright). Its continuous ones are
+# modulation targets after the scene (SCENE_ROW_TARGETS; their marks appended too).
+SCENE_ROW = [opt("scene_octave", "Scene Octave", "%s_octave", ["-3", "-2", "-1", "0", "+1", "+2", "+3"]),
+             cont("scene_pitch", "Scene Pitch", "%s_pitch"),
+             cont("vca_gain", "VCA Gain", "%s_vca_level"),
+             cont("vca_vel", "Velocity > VCA Gain", "%s_vca_velsense"),
+             intrange("ktrk_root", "Keytrack Root Key", "%s_ktrkroot", 0, 127, default=60),
+             opt("character", "Character", "character")]
+SCENE_ROW_TARGETS = [p["key"] for p in SCENE_ROW if p["bind"][0] == "cont"]
+PICK_TARGETS = MOD_TARGETS + MACRO_TARGETS + SCENE_TARGETS + SCENE_ROW_TARGETS
 # the source list's names: Surge's, short enough for its cells; its group headings in panel.py (MOD_LIST_GROUPS)
 MOD_PICK_NAMES = (["Velocity", "Keytrack", "Poly AT", "Channel AT", "Pitch Bend", "Mod Wheel"] +
                   ["Macro %d" % (i + 1) for i in range(8)] + ["Amp EG", "Filter EG"] +
@@ -357,7 +369,7 @@ P += [eng_opts("mod_ask", "Mod Pick Clear Ask", ["Off", "On"]),
 MOD_PAGE_PREFIX = [("osc_p", 0), ("mix_", 1), ("fm_", 1), ("noise_", 1), ("osc_drift", 1), ("sc_", 1), ("f1_", 2),
                    ("f2_", 2), ("feedback", 2), ("f_balance", 2), ("highpass", 2), ("ws_", 2), ("aeg_", 3), ("feg_", 3),
                    ("lfo_", 3), ("send_", 6), ("ret_", 6), ("fx_", 6), ("portamento", 7), ("volume", 7), ("macro_", 7),
-                   ("scene", 7)]
+                   ("scene", 7), ("vca_", 7)]
 MOD_TARGET_PAGE = [next(t for pre, t in MOD_PAGE_PREFIX if k.startswith(pre)) for k in PICK_TARGETS]
 # Every page with a target has the MOD triangle (panel.mod_corner) and its own source list: mod_pick_src on page 0 (OSC,
 # the first), mod_pick_src_<t> on page t (appended later), so the engine knows the page a source was picked on. The
@@ -667,6 +679,12 @@ P += [readout("fx_pname_%d" % (i + 1), "FX Param %d Name" % (i + 1)) for i in ra
 # SAVE (fp_save, 2026-12-16): the keyboard (vp_view Keys) names the slot's effect as a user preset; DONE writes it to the
 # user's FX Presets/<effect>/<name>.srgfx (Surge's own save) and selects it in the lists, DONE with no name doesn't
 P += [trigger("fp_save", "FX Preset Save")]
+# PATCH's SCENE row (SCENE_ROW above), its modulation targets' marks and CC marks
+P += SCENE_ROW
+P += [eng_opts("mm_%s" % k, "Mod Mark %s" % next(p["name"] for p in P if p["key"] == k), MARK_STATES)
+      for k in SCENE_ROW_TARGETS]
+P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"] == k), ["Off", "On"])
+      for k in SCENE_ROW_TARGETS]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]

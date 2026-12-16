@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **SCENE row and CHARACTER on PATCH**: Surge's scene Octave and Pitch, VCA Gain, Velocity > VCA Gain and Keytrack
+  Root Key, and the patch's Character (Warm / Neutral / Bright), which no page had (patches set them, as Harmonic
+  Sweep's Octave -1 and Gain +2.11 dB). On PATCH's second Q-Link page; Pitch and Gain are modulation and LEARN
+  targets in pick mode (Velocity > VCA Gain can't be modulated in Surge).
 - **FX presets**: PRESETS on the FX page opens Surge's effect presets (the 291 factory ones in `data/fx_presets`
   and the user's `FX Presets` folder) in the pop-over, as the wavetable and LFO preset browsers: SOURCE, TYPE (the
   effects), PRESETS, the search, OPTIONS. It opens on the selected slot's effect (all presets for an empty slot); a

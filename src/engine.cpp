@@ -320,7 +320,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   unsigned srcMarksRev = 0;
   int srcMarksPage = -2;
   int targetParam[kTargets];            // mod_pick option n's control: kKeys index of PICK_TARGETS[n - 1]
-  static constexpr int kMacroFirst = MOD_MACRO_FIRST;          // targets from here (0-based) are the macro knobs
+  static constexpr int kMacroFirst = MOD_MACRO_FIRST;          // targets from here (0-based) are the macro knobs (then
+                                                               // the scene, then PATCH's SCENE row: Surge's again)
   static constexpr int kSceneTgt = MOD_SCENE_TARGET + 1;       // target n of the scene selector (A / B): LEARN only
   static constexpr int kMarkParam[kTargets] = MOD_MARK_PARAMS;     // each target's mark mm_<key>
   static constexpr int kCcMarkParam[kTargets] = MOD_CC_MARK_PARAMS; // and its CC mark mcc_<key>
@@ -3286,7 +3287,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       ccRev = rev;
       for (auto &v : ccTargets) v.clear();
       for (int j = 0; j < kTargets; ++j)
-        if (j < kMacroFirst || j + 1 == kSceneTgt)
+        if (macroOf(j + 1) < 0)                 // (a macro's CC is Surge's macro learn, not the knob's)
           if (Parameter *p = resolve(kKeys[targetParam[j]]); p && p->midictrl >= 0 && p->midictrl < 128)
             ccTargets[p->midictrl].push_back(targetParam[j]);
     }
@@ -3444,7 +3445,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Parameter *tp = pickOn ? pickTgtParam() : nullptr;     // the selected control, with a routing or not
     long selTag = pickSelected(sel) ? sel.ptag : tp ? tp->id : -1;
     for (int j = 0; j < kTargets; ++j) {
-      if (j >= kMacroFirst) {                   // a macro: not a target (veiled while a source is active), or selected
+      if (learnOnly(j + 1)) {                   // a macro or the scene: not a target (veiled while a source is active), or selected
         marks[j] = !pickOn ? 0 : pickSrc ? 3 : pickTgt == j + 1 ? 4 : 0;
         continue;
       }

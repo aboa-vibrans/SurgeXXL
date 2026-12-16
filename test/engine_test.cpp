@@ -1311,12 +1311,20 @@ void testLearn(void *s, const char *dataDir) {
         get(s, "mm_macro_1").c_str(), get(s, "mm_scene").c_str());
   plate(scene);
   CHECK(bar() == "The scene can't be modulated", "the scene with LFO 2 active: %s", bar().c_str());
+  // PATCH's SCENE row: Gain (after the scene among the targets) takes LFO 2
+  const int vcaGain = MOD_SCENE_TARGET + 1 + 2;
+  plate(vcaGain);
+  CHECK(get(s, "mm_vca_gain") == "4" && bar().find("LFO 2") != std::string::npos && get(s, "mod_sel") == "1",
+        "LFO 2 > VCA Gain: mark %s, %s", get(s, "mm_vca_gain").c_str(), bar().c_str());
+  ptap(s, "mod_clear");
+  CHECK(get(s, "mm_vca_gain") != "1" && get(s, "mod_sel") == "0", "VCA Gain's routing cleared: mark %s",
+        get(s, "mm_vca_gain").c_str());
   ptap(s, "mod_done");
   CHECK(get(s, "mm_macro_1") == "0" && get(s, "mcc_macro_1") == "1", "Macro 1 after DONE: mark %s, CC mark %s",
         get(s, "mm_macro_1").c_str(), get(s, "mcc_macro_1").c_str());
   CHECK(modCount(s) == before, "left %s routings (before %s)", modCount(s).c_str(), before.c_str());
   printf("ok   LEARN: refused CC 74, CC 21 > Cutoff (channel, reported, in the state, kept by a patch load), entries "
-         "routing then CC, CLEAR on the bar and in MORE, CHANNEL to Omni, UNDO, disarm, Macro 1 (CC 41, learned, UNDO/REDO), the scene (learned, A / B, CLEAR)\n");
+         "routing then CC, CLEAR on the bar and in MORE, CHANNEL to Omni, UNDO, disarm, Macro 1 (CC 41, learned, UNDO/REDO), the scene (learned, A / B, CLEAR), LFO 2 > VCA Gain\n");
 }
 
 // The MOD list (the MOD page): NEW (the MOD page's source list) starts pick mode, whose plates make the routings; the
@@ -2161,6 +2169,65 @@ void testFxPresets(void *s, const std::string &init) {
          "SAVE (named, replaced, no name), the folder in the info, REVERT, CLOSE, an empty slot\n");
 }
 
+// zero crossings of the left channel over frames, each past a margin (a held note's pitch, relative)
+int crossings(void *s, int frames) {
+  int16_t buf[256];
+  int c = 0, prev = 0;
+  while (frames > 0) {
+    int n = frames > 128 ? 128 : frames;
+    E->render(s, buf, n);
+    for (int i = 0; i < n; ++i) {
+      int v = buf[2 * i], sg = v > 3000 ? 1 : v < -3000 ? -1 : 0;   // (past a margin: no wiggle near zero)
+      if (sg && prev && sg != prev) ++c;
+      if (sg) prev = sg;
+    }
+    frames -= n;
+  }
+  return c;
+}
+
+// PATCH's SCENE row and CHARACTER: Surge's scene Octave, Pitch, VCA Gain, Velocity > VCA Gain, Keytrack Root Key and
+// the global Character, heard and shown
+void testSceneRow(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  CHECK(get(s, "scene_octave_display") == "0" && get(s, "scene_pitch_display") == "0 st" &&
+        get(s, "vca_gain_display") == "0 dB" && get(s, "ktrk_root_display") == "C4" &&
+        get(s, "character_display") == "Neutral", "the SCENE row at Init: %s, %s, %s, %s, %s",
+        get(s, "scene_octave_display").c_str(), get(s, "scene_pitch_display").c_str(),
+        get(s, "vca_gain_display").c_str(), get(s, "ktrk_root_display").c_str(), get(s, "character_display").c_str());
+  auto held = [&]() {                            // a held C3's zero crossings and level
+    note(s, 48, 100);
+    render(s, 4410);
+    int c = crossings(s, 44100 / 2);
+    Audio a;
+    render(s, 4410, &a);
+    note(s, 48, 0);
+    render(s, 44100);
+    return std::make_pair(c, sqrt(a.sumsq / std::max(1L, a.n)));
+  };
+  auto base = held();
+  seti(s, "scene_octave", 4);                    // +1
+  auto up = held();
+  seti(s, "scene_octave", 3);
+  setf(s, "scene_pitch", 1.0);                   // +7 semitones
+  auto fifth = held();
+  setf(s, "scene_pitch", 0.5);
+  double r1 = (double)up.first / base.first, r2 = (double)fifth.first / base.first;
+  CHECK(fabs(r1 - 2.0) < 0.1 && fabs(r2 - 1.498) < 0.08, "Octave +1: %.3f x the crossings, Pitch +7: %.3f (%d, %d, %d)",
+        r1, r2, base.first, up.first, fifth.first);
+  setf(s, "vca_gain", 0.0);                      // -48 dB
+  auto quiet = held();
+  CHECK(get(s, "vca_gain_display") == "-48 dB" && quiet.second < base.second * 0.02, "VCA Gain %s: rms %.5f (was %.5f)",
+        get(s, "vca_gain_display").c_str(), quiet.second, base.second);
+  setf(s, "vca_gain", 0.5);
+  seti(s, "character", 0);
+  CHECK(get(s, "character_display") == "Warm", "Character: %s", get(s, "character_display").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   SCENE row: Octave +1 %.2f x, Pitch +7 %.3f x the pitch; VCA Gain -48 dB quiet; Character Warm\n", r1, r2);
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2561,6 +2628,7 @@ int main(int argc, char **argv) {
   testWavetableBrowser(s);
   testModPresets(s, init);
   testFxPresets(s, init);
+  testSceneRow(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();

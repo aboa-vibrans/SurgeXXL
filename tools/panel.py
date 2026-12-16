@@ -629,6 +629,13 @@ for i in range(8):
     cx = 74 + i * 90
     knob(T, "macro_%d" % (i + 1), cx, 346, 66, "", value=True, value_dy=34, value_size=34)
     readout(T, "macro_%d_name" % (i + 1), cx - 44, 381, 88, 30, size=26, colour="ffffff", align="center")
+# the edited scene's transpose and output, its keytrack root, and the patch's Character (Surge's global one)
+header(T, 30, 448, 560, "SCENE")
+for i, (k, lab) in enumerate((("scene_octave", "Octave"), ("scene_pitch", "Pitch"), ("vca_gain", "Gain"),
+                              ("vca_vel", "Vel > Gain"), ("ktrk_root", "Root Key"))):
+    knob(T, k, 84 + i * 112, 516, 56, lab, fs=24, value_size=32)
+header(T, 612, 448, 142, "CHARACTER")
+seg(T, "character", grid(612, 484, 142, 36, 1, 3), fs=24)
 header(T, 806, 50, 120, "SCENE")
 seg(T, "scene", [(806, 86, 60, 44), (872, 86, 60, 44)], fs=26)
 header(T, 960, 50, 290, "SCENE MODE")
@@ -1059,7 +1066,8 @@ DEFAULT_QLINKS = {
            "ret_1", "ret_2", "ret_3", "ret_4"],
     "patch": ["macro_%d" % (i + 1) for i in range(8)] +
              ["volume", "poly_limit", "portamento", "-", "bend_up", "bend_dn", "split_key", "-",
-              "scene", "scene_mode", "play_mode"],
+              "scene", "scene_mode", "play_mode", "-",
+              "scene_octave", "scene_pitch", "vca_gain", "vca_vel", "ktrk_root", "character"],     # PATCH 2: SCENE row
 }
 
 

@@ -1775,6 +1775,54 @@
      "knob": 3,
      "key": "play_mode",
      "name": "Play Mode"
+    },
+    {
+     "n": 21,
+     "qlinkPage": 2,
+     "bank": 1,
+     "knob": 5,
+     "key": "scene_octave",
+     "name": "Scene Octave"
+    },
+    {
+     "n": 22,
+     "qlinkPage": 2,
+     "bank": 1,
+     "knob": 6,
+     "key": "scene_pitch",
+     "name": "Scene Pitch"
+    },
+    {
+     "n": 23,
+     "qlinkPage": 2,
+     "bank": 1,
+     "knob": 7,
+     "key": "vca_gain",
+     "name": "VCA Gain"
+    },
+    {
+     "n": 24,
+     "qlinkPage": 2,
+     "bank": 1,
+     "knob": 8,
+     "key": "vca_vel",
+     "name": "Velocity > VCA Gain"
+    },
+    {
+     "n": 25,
+     "qlinkPage": 2,
+     "bank": 2,
+     "knob": 1,
+     "key": "ktrk_root",
+     "name": "Keytrack Root Key"
+    },
+    {
+     "n": 26,
+     "qlinkPage": 2,
+     "bank": 2,
+     "knob": 2,
+     "key": "character",
+     "name": "Character"
     }
    ]
   }

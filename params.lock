@@ -2183,3 +2183,15 @@ fx_pname_6
 fx_pname_7
 fx_pname_8
 fp_save
+scene_octave
+scene_pitch
+vca_gain
+vca_vel
+ktrk_root
+character
+mm_scene_pitch
+mm_vca_gain
+mm_vca_vel
+mcc_scene_pitch
+mcc_vca_gain
+mcc_vca_vel
