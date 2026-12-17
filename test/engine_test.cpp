@@ -2228,6 +2228,84 @@ void testSceneRow(void *s, const std::string &init) {
   printf("ok   SCENE row: Octave +1 %.2f x, Pitch +7 %.3f x the pitch; VCA Gain -48 dB quiet; Character Warm\n", r1, r2);
 }
 
+// TUNING: the tuning library's scales and mappings retune Surge (heard), the header and lines follow; a patch load keeps
+// the tuning, the state has it, REVERT and STANDARD put 12-TET back
+void testTuning(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  auto c3 = [&]() {                              // a held C3's zero crossings
+    note(s, 48, 100);
+    render(s, 4410);
+    int c = crossings(s, 44100 / 2);
+    note(s, 48, 0);
+    render(s, 44100);
+    return c;
+  };
+  int std12 = c3();
+  tap(s, "tuning");
+  int sel = atoi(get(s, "pbt_sel").c_str());
+  CHECK(get(s, "vp_view") == "7" && get(s, "tn_now") == "12-TET  /  Concert C" && sel > 0 &&
+        row(s, 't', sel) == "Scales" && atoi(get(s, "pb_pos").c_str()) > 100,
+        "TUNING: view %s, %s, TYPE %s, %s files", get(s, "vp_view").c_str(), get(s, "tn_now").c_str(),
+        sel > 0 ? row(s, 't', sel).c_str() : "-", get(s, "pb_pos").c_str());
+  const std::string gamma = "35.1 CET - Wendy Carlos - Gamma";
+  int r = rowOf(s, 'p', gamma);
+  CHECK(r > 0, "%s among the rows shown", gamma.c_str());
+  touchRow(s, 'p', r);
+  render(s, 44100 * 4 / 10);
+  CHECK(get(s, "tn_now") == gamma + "  /  Concert C" && get(s, "vp_back") == "1" &&
+        get(s, "tn_scale").find("(1 tone)") != std::string::npos, "Gamma loaded: %s | %s, back %s",
+        get(s, "tn_now").c_str(), get(s, "tn_scale").c_str(), get(s, "vp_back").c_str());
+  // C3 is 12 steps of 35.1 cents below C4 now: 2^(-421.2/1200) = 0.784 x C4, against 0.5 x
+  double ratio = (double)c3() / std12;
+  CHECK(fabs(ratio - 0.784 / 0.5) < 0.06, "C3 in Gamma: %.3f x its 12-TET pitch (want %.3f)", ratio, 0.784 / 0.5);
+  // a mapping: the scale stays
+  settle(s);
+  touchRow(s, 't', rowOf(s, 't', "Mappings"));
+  settle(s);
+  const std::string concD = "62-294-62 Concert D";
+  int m = rowOf(s, 'p', concD);
+  CHECK(m > 0, "Concert D among the mappings shown");
+  touchRow(s, 'p', m);
+  render(s, 44100 * 4 / 10);
+  CHECK(get(s, "tn_now") == gamma + "  /  " + concD && get(s, "tn_map").find("key 62 at 293.") != std::string::npos,
+        "Concert D: %s | %s", get(s, "tn_now").c_str(), get(s, "tn_map").c_str());
+  // the state has it; a patch load keeps it
+  std::string withTuning = get(s, "state");
+  tap(s, "vp_close");
+  seti(s, "patch", 3);
+  tap(s, "patch_load");
+  CHECK(waitLoaded(s), "a patch didn't load");
+  tap(s, "tuning");
+  CHECK(get(s, "tn_now") == gamma + "  /  " + concD, "after a patch load: %s", get(s, "tn_now").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  CHECK(get(s, "tn_now") == "12-TET  /  Concert C", "the first state: %s", get(s, "tn_now").c_str());
+  set(s, "state", withTuning.c_str());
+  render(s, 4410);
+  CHECK(get(s, "tn_now") == gamma + "  /  " + concD && get(s, "tn_scale").find("(1 tone)") != std::string::npos,
+        "the state with the tuning: %s | %s",
+        get(s, "tn_now").c_str(), get(s, "tn_scale").c_str());
+  // REVERT: the tuning before the browsing (12-TET); STANDARD
+  tap(s, "vp_close");
+  tap(s, "tuning");
+  touchRow(s, 'p', rowOf(s, 'p', "60-262-60 Concert C"));
+  render(s, 44100 * 4 / 10);
+  tap(s, "vp_revert");
+  render(s, 512);
+  CHECK(get(s, "tn_now") == gamma + "  /  " + concD, "REVERT: %s", get(s, "tn_now").c_str());
+  tap(s, "tn_standard");
+  CHECK(get(s, "tn_now") == "12-TET  /  Concert C" && get(s, "tn_scale").find("standard") != std::string::npos,
+        "STANDARD: %s | %s", get(s, "tn_now").c_str(), get(s, "tn_scale").c_str());
+  double back = (double)c3() / std12;
+  CHECK(fabs(back - 1.0) < 0.03, "C3 after STANDARD: %.3f x", back);
+  tap(s, "vp_close");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   TUNING: Gamma retunes (C3 %.3f x), a mapping, kept by a patch load, in the state, REVERT, STANDARD\n",
+         ratio);
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2629,6 +2707,7 @@ int main(int argc, char **argv) {
   testModPresets(s, init);
   testFxPresets(s, init);
   testSceneRow(s, init);
+  testTuning(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();

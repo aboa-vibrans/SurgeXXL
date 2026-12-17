@@ -72,6 +72,8 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <pthread.h>
 #include <condition_variable>
@@ -398,7 +400,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     std::string find;                     // the search text
     std::vector<std::string> words;       // ... lower case, its words
   };
-  Cat cats[4];
+  Cat cats[5];
   int pbFocus = 0, pbLastFocus = 3;     // the column the data wheel steps (PB_FOCUS: 0 none shown yet), the last one
   float navHost = 0.5f;                 // pb_nav as reported to MPC (its next move is from there, or ...)
   float navMpc = 0.5f;                  // ... from the value MPC set last, when it didn't take the one reported
@@ -455,6 +457,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int fpBrowse = -1;                    // the preset selected (fpList): waiting to load, or loaded
   int fpLoaded = -1;                    // the preset loaded last into the slot (-1: none since PRESETS)
   int fpPos = 0;                        // the slot they load into (a display position, as fxPos)
+  struct TuningFile {
+    std::string path, name, src, type, sub;   // the file, its name (the file's), source (Factory, User), type, folder
+    bool kbm = false;                         // a keyboard mapping (.kbm), else a scale (.scl)
+  };
+  std::vector<TuningFile> tnList;
+  int tnBrowse = -1;                    // the file selected (tnList): waiting to load, or loaded
+  int tnLoaded = -1;                    // the file loaded last (-1: none since TUNING)
+  std::string tnErr;                    // the last file Surge couldn't read, and why
+  std::string tnNameKey, tnNameVal;     // the scale now (its text) and its file's name, once looked up (tnScaleName)
   int mpLoaded = -1;                    // the preset loaded last into the LFO (-1: none since PRESET)
   int mpScene = 0, mpLfo = -1;          // the LFO the presets load into: its scene, Surge's LFO (0-5 voice, 6-11 scene)
   long mpPtag = -1;                     // the control PRESET was for (-1: none, the LFO becomes the active source)
@@ -1072,8 +1083,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (st.wt_list[id].category >= st.firstUserWTCategory) wtOrder.push_back(id);
     for (int id : st.wtOrdering)
       if (st.wt_list[id].category < st.firstUserWTCategory) wtOrder.push_back(id);
-    mpScan(), fpScan();
-    pbBuild(0), pbBuild(1), pbBuild(2), pbBuild(3);
+    mpScan(), fpScan(), tnScan();
+    pbBuild(0), pbBuild(1), pbBuild(2), pbBuild(3), pbBuild(4);
   }
   int numPatches() { return (int)patchOrder.size(); }
   int patchAt(int pos) {
@@ -1236,21 +1247,22 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   // modulator presets' while theirs is
   int catIdx() const {
     int v = vpView == 3 ? kbBack : vpView;
-    return v == 4 ? 1 : v == 5 ? 2 : v == 6 ? 3 : 0;
+    return v == 4 ? 1 : v == 5 ? 2 : v == 6 ? 3 : v == 7 ? 4 : 0;
   }
   Cat &cur() { return cats[catIdx()]; }
   int itemCount(int k) {
-    return k == 3 ? (int)fpList.size() : k == 2 ? (int)mpList.size() : k ? (int)wtOrder.size() : numPatches();
+    return k == 4 ? (int)tnList.size() : k == 3 ? (int)fpList.size() : k == 2 ? (int)mpList.size() : k ? (int)wtOrder.size() : numPatches();
   }
   std::string itemName(int k, int pos) {
     auto &st = synth->storage;
     if (pos < 0 || pos >= itemCount(k)) return "";
     if (k == 2) return mpList[pos].name;
     if (k == 3) return fpList[pos].p.name;
+    if (k == 4) return tnList[pos].name;
     return k ? st.wt_list[wtOrder[pos]].name : st.patch_list[patchAt(pos)].name;
   }
   // the item catalog k has selected (the browse position, the wavetable or preset waiting to load): pbItem() reads it
-  int &browseOf(int k) { return k == 3 ? fpBrowse : k == 2 ? mpBrowse : k ? wtBrowse : browse; }
+  int &browseOf(int k) { return k == 4 ? tnBrowse : k == 3 ? fpBrowse : k == 2 ? mpBrowse : k ? wtBrowse : browse; }
   // an item's source and type: a factory category is its type ("Basses"; "Tutorials/Formula Modulator": Tutorials;
   // a wavetable's "Basic"), a third-party one "<author>/<type>" (an author's files outside a folder: Unsorted), a user
   // one the folder under the user's Patches (Wavetables)
@@ -1262,6 +1274,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (k == 3) {
       src = fpList[pos].src, type = fpList[pos].type;
+      return;
+    }
+    if (k == 4) {
+      src = tnList[pos].src, type = tnList[pos].type;
       return;
     }
     int cat = k ? st.wt_list[wtOrder[pos]].category : st.patch_list[patchAt(pos)].category;
@@ -1387,6 +1403,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!k) return browse;
     if (k == 2) return auditionDue && auditionCat == 2 ? mpBrowse : mpLoaded;
     if (k == 3) return auditionDue && auditionCat == 3 ? fpBrowse : fpLoaded;
+    if (k == 4) return auditionDue && auditionCat == 4 ? tnBrowse : tnLoaded;
     return auditionDue && auditionCat == 1 ? wtBrowse : wtPosOrNone();
   }
   int pbSel(int k, int l) {
@@ -1398,7 +1415,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     auto it = std::find(c.list.begin(), c.list.end(), item);
     return it == c.list.end() ? -1 : (int)(it - c.list.begin());
   }
-  bool browsing() const { return vpView == 1 || vpView == 4 || vpView == 5 || vpView == 6; }
+  bool browsing() const { return vpView == 1 || (vpView >= 4 && vpView <= 7); }
   // the row lit for list l: the selection's (1..pbRows()), none (0) if it is not among the rows shown (or no list is)
   int pbRow(int l) {
     int k = catIdx(), sel = pbSel(k, l), top = cats[k].top[l];
@@ -1672,6 +1689,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         if (pbSel(2, 2) >= 0 && mpBrowse != mpLoaded) auditionDue = true, auditionCat = 2, auditionAt = frames;
       } else if (k == 3) {
         if (pbSel(3, 2) >= 0 && fpBrowse != fpLoaded) auditionDue = true, auditionCat = 3, auditionAt = frames;
+      } else if (k == 4) {
+        if (pbSel(4, 2) >= 0 && tnBrowse != tnLoaded) auditionDue = true, auditionCat = 4, auditionAt = frames;
       } else if (k) {
         int pos = pbItem(1);
         if (pbSel(1, 2) >= 0 && !wtIsLoaded(pos)) wtBrowse = pos, auditionDue = true, auditionCat = 1, auditionAt = frames;
@@ -1693,7 +1712,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     Cat &c = cats[k];
     int idx = c.top[l] + r;
     if (l == 2 && !pbCount(k, 2) && r == 0)
-      return c.words.empty() ? "" : std::string(k >= 2 ? "No preset has \"" : k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
+      return c.words.empty() ? "" : std::string(k == 4 ? "No tuning has \"" : k >= 2 ? "No preset has \"" : k ? "No wavetable has \"" : "No patch has \"") + c.find + "\"";
     if (idx < 0 || idx >= pbCount(k, l)) return "";
     if (l == 0) return c.sources[idx];
     if (l == 1) return pbTypeName(k, idx);
@@ -1729,6 +1748,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       if (c.src == 0 && !pbGrouped(k) && m.src != "Factory") s = m.src;
       if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + m.type;
       if (!m.sub.empty()) s += (s.empty() ? "" : ", ") + m.sub;
+      return s;
+    }
+    if (k == 4) {                              // a tuning file: its source, type, the folder under it
+      auto &f = tnList[c.list[idx]];
+      if (c.src == 0 && !pbGrouped(k) && f.src != "Factory") s = f.src;
+      if (c.types[c.type] < 0) s += (s.empty() ? "" : ", ") + f.type;
+      if (!f.sub.empty()) s += (s.empty() ? "" : ", ") + f.sub;
       return s;
     }
     if (k == 3) {                              // an FX preset: its source, the effect, the folder under it
@@ -1805,7 +1831,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return n >= 1 && n <= KB_KEY_COUNT ? keys[n - 1] : "";
   }
   void kbOpen() {
-    kbBack = vpView >= 4 && vpView <= 6 ? vpView : 1;   // (catIdx() stays the list's)
+    kbBack = vpView >= 4 && vpView <= 7 ? vpView : 1;   // (catIdx() stays the list's)
     kbText = cur().find, kbShift = 0, pbOpts = false, kbSave = false;
     vpView = 3;
     bump();
@@ -1840,8 +1866,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (kbSaving()) return fpSaveInfo();
     int k = catIdx();
     Cat &c = cats[k];
-    const char *one = k >= 2 ? "preset" : k ? "wavetable" : "patch";
-    const char *many = k >= 2 ? "presets" : k ? "wavetables" : "patches";
+    const char *one = k == 4 ? "tuning" : k >= 2 ? "preset" : k ? "wavetable" : "patch";
+    const char *many = k == 4 ? "tunings" : k >= 2 ? "presets" : k ? "wavetables" : "patches";
     if (c.words.empty()) return std::string("Type a part of a ") + one + " name";
     if (!c.items) return std::string("No ") + one + " found";
     return c.items == 1 ? std::string("1 ") + one + " found" : std::to_string(c.items) + " " + many + " found";
@@ -1870,6 +1896,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     }
     if (auditionCat == 3) {
       if (fpBrowse >= 0 && fpBrowse != fpLoaded) fpLoad(fpBrowse);
+      return;
+    }
+    if (auditionCat == 4) {
+      if (tnBrowse >= 0 && tnBrowse != tnLoaded) tnLoad(tnBrowse);
       return;
     }
     if (auditionCat == 1) {
@@ -1903,9 +1933,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (mpMade && mpPtag < 0 && pickOn) pickSrc = mpPrevSrc;   // (PRESET with no control: the source before)
     mpLoaded = -1, mpMade = false;               // (the LFO as before: a routing PRESET made is gone too)
     fpLoaded = -1;                               // (the slot as before)
+    tnLoaded = -1, tnErr.clear();                // (the tuning as before: it is in the state)
     browse = armBrowse = revertBrowse;  // the selection as before the browsing (lit if it's in the list shown);
                                         // SOURCE and TYPE stay where the browsing was
-    pbShow(0, 2), pbShow(1, 2), pbShow(2, 2), pbShow(3, 2);
+    pbShow(0, 2), pbShow(1, 2), pbShow(2, 2), pbShow(3, 2), pbShow(4, 2);
     sxxl::Diag::get().log("REVERT: %s", loadedName.c_str());
     bump();
   }
@@ -2564,6 +2595,152 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return p.ctrltype == ct_none ? "" : p.get_name();
   }
 
+  // ---- Tuning ----
+  // TUNING (PATCH's VOICE) shows the pop-over's view Tuning: the browser's lists on Surge's tuning library (the
+  // package's data/tuning_library: Scala scales, keyboard mappings) and the user's Tuning Library folder. A scale
+  // selected retunes, a mapping remaps (where the scale sits on the keys, the reference pitch), once the selection
+  // rests; STANDARD puts back 12-TET on Concert C. As in Surge, the tuning is the instrument's, not the patch's: a patch
+  // load keeps it, and it goes in the project's state (Surge's DAW extra state), so REVERT puts it back too.
+  void tnScan() {
+    tnList.clear();
+    auto &st = synth->storage;
+    std::error_code ec;
+    // the files (.scl, .kbm) under root, sorted by type and name: Factory's types by their folder, User's by kind
+    auto scan = [&](const fs::path &root, bool factory) {
+      std::vector<TuningFile> out;
+      if (!fs::is_directory(root, ec)) return out;
+      for (auto it = fs::recursive_directory_iterator(root, ec); !ec && it != fs::recursive_directory_iterator();
+           it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        std::string ext = lower(it->path().extension().generic_string());
+        if (ext != ".scl" && ext != ".kbm") continue;
+        TuningFile f;
+        f.path = it->path().generic_string(), f.name = it->path().stem().generic_string(), f.kbm = ext == ".kbm";
+        f.src = factory ? "Factory" : "User";
+        fs::path rel = it->path().parent_path().lexically_relative(root);
+        bool top = rel.empty() || rel == ".";
+        if (factory) {
+          std::string dir = top ? "" : rel.begin()->generic_string();
+          f.type = f.kbm ? "Mappings" : dir == "SCL" ? "Scales" : dir.rfind("Equal Linear", 0) == 0 ? "Linear Temperaments" : dir;
+        } else {
+          f.type = f.kbm ? "Mappings" : "Scales";
+          f.sub = top ? "" : rel.generic_string();
+        }
+        out.push_back(f);
+      }
+      std::sort(out.begin(), out.end(), [](const TuningFile &a, const TuningFile &b) {
+        return a.type != b.type ? a.type < b.type : lessNoCase(a.name, b.name);
+      });
+      return out;
+    };
+    tnList = scan(fs::path(userDir) / "Tuning Library", false);   // (the user's first, as in the other lists)
+    auto factory = scan(st.datapath / "tuning_library", true);
+    tnList.insert(tnList.end(), factory.begin(), factory.end());
+  }
+  void tnOpen() {
+    if (vpView == 7 || loading) return;
+    if (pickOn) pickEnd();                       // (pick mode and the other pop-overs exclude each other)
+    mlAsk = false, mlMsg.clear();
+    if (!vpView) revertArmed = true, armBrowse = browse;
+    tnLoaded = -1, tnErr.clear();
+    vpView = 7;
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    Cat &c = cats[4];
+    if (c.fresh) {                               // the first time: the scales
+      c.src = 0, c.wantType = "Scales";
+      pbFilter(4, c.wantType);
+      c.fresh = false;
+    }
+    pbShow(4, 2);
+    sxxl::Diag::get().log("TUNING: %s", tnNow().c_str());
+    bump();
+  }
+  void tnLoad(int pos) {
+    if (pos < 0 || pos >= (int)tnList.size()) return;
+    keepRevert();
+    auto &st = synth->storage;
+    auto &f = tnList[pos];
+    try {
+      if (f.kbm) {
+        auto k = Tunings::readKBMFile(f.path);
+        k.name = f.name;
+        st.remapToKeyboard(k);
+      } else {
+        st.retuneToScale(Tunings::readSCLFile(f.path));
+      }
+      tnErr.clear();
+    } catch (const std::exception &e) {           // (Tunings::TuningError: a file it can't read; the tuning stays)
+      tnErr = f.name + ": " + e.what();
+    }
+    tnLoaded = pos;
+    sxxl::Diag::get().log("TUNING %s: %s", f.path.c_str(), tnErr.empty() ? "loaded" : tnErr.c_str());
+    bump();
+  }
+  // STANDARD: 12-TET, middle C at 261.63 Hz (Surge's own)
+  void tnStandard() {
+    auto &st = synth->storage;
+    if (auditionDue && auditionCat == 4) auditionDue = false;
+    tnLoaded = tnBrowse = -1, tnErr.clear();
+    if (!(st.isStandardScale && st.isStandardMapping)) {
+      keepRevert();
+      st.retuneTo12TETScaleC261Mapping();
+      sxxl::Diag::get().log("TUNING: standard");
+    }
+    bump();
+  }
+  // the scale's name: the file it came from. Surge keeps only its text (from a state: "Scale from patch"), so a scale
+  // not loaded here is looked up among the library's files by its text, once; else its description
+  static std::string tnText(const std::string &t) {
+    std::string o;
+    for (char ch : t)
+      if (ch != '\r') o += ch;
+    while (!o.empty() && isspace((unsigned char)o.back())) o.pop_back();
+    return o;
+  }
+  std::string tnScaleName() {
+    auto &sc = synth->storage.currentScale;
+    if (tnLoaded >= 0 && !tnList[tnLoaded].kbm) return tnList[tnLoaded].name;
+    std::string key = tnText(sc.rawText);
+    if (key != tnNameKey) {
+      tnNameKey = key, tnNameVal.clear();
+      for (auto &f : tnList) {
+        if (f.kbm) continue;
+        std::ifstream in(f.path, std::ios::binary);
+        std::string t((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (tnText(t) == key) {
+          tnNameVal = f.name;
+          break;
+        }
+      }
+    }
+    return !tnNameVal.empty() ? tnNameVal : !sc.description.empty() ? sc.description : "Custom scale";
+  }
+  // the header: the scale and the mapping now
+  std::string tnNow() {
+    auto &st = synth->storage;
+    std::string sc = st.isStandardScale ? "12-TET" : tnScaleName();
+    std::string kb = st.isStandardMapping ? "Concert C" : st.currentMapping.name.empty() ? "Mapping" : st.currentMapping.name;
+    return sc + "  /  " + kb;
+  }
+  // the lines under the lists: what the scale is, where the mapping puts it (or the file that couldn't be read)
+  std::string tnScaleInfo() {
+    if (!tnErr.empty()) return "Couldn't read " + tnErr;
+    auto &st = synth->storage;
+    if (st.isStandardScale) return "Scale: 12-tone equal temperament (standard)";
+    auto &sc = st.currentScale;
+    std::string d = sc.description.empty() ? sc.name : sc.description;
+    return "Scale: " + d + " (" + std::to_string(sc.count) + (sc.count == 1 ? " tone)" : " tones)");
+  }
+  std::string tnMapInfo() {
+    auto &st = synth->storage;
+    if (st.isStandardMapping) return "Mapping: standard, middle C (60) at 261.63 Hz";
+    auto &k = st.currentMapping;
+    char b[200];
+    snprintf(b, sizeof b, "Mapping: the scale from key %d, key %d at %.2f Hz", k.middleNote, k.tuningConstantNote,
+             k.tuningFrequency);
+    return b;
+  }
+
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
   bool vpSet(int i, float v) {
     int n = (int)lroundf(v);
@@ -2606,6 +2783,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         return true;   // the engine's to report
       case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
       case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
+      case P_TUNING: if (fires(i, v)) tnOpen(); return true;
+      case P_TN_STANDARD: if (fires(i, v)) tnStandard(); return true;
+      case P_TN_NOW: case P_TN_SCALE: case P_TN_MAP: return true;   // the engine's to report
       case P_FP_TARGET: return true;             // the engine's to report
       default:
         if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return true;
@@ -2622,7 +2802,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         bool &opt = i == P_PB_GROUP ? pbGroup : i == P_PB_INFO ? pbInfo : pbMacros;
         if (opt != (n != 0)) {
           opt = n != 0;
-          for (int k = 0; k < 4; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
+          for (int k = 0; k < 5; ++k) pbFilter(k, pbTypeName(k, cats[k].type));
           pbSaveConf();
           bump();
         }
@@ -2694,7 +2874,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
         return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
       }
-      case P_FX_PRESETS: case P_FP_SAVE: return snprintf(buf, len, "0");
+      case P_FX_PRESETS: case P_FP_SAVE: case P_TUNING: case P_TN_STANDARD: return snprintf(buf, len, "0");
+      case P_TN_NOW: return put(buf, len, tnNow());
+      case P_TN_SCALE: return put(buf, len, tnScaleInfo());
+      case P_TN_MAP: return put(buf, len, tnMapInfo());
       case P_FP_TARGET: return put(buf, len, catIdx() == 3 ? fpTarget() : "");   // (only while the presets are up)
       default:
         if (i >= P_FX_PNAME_1 && i < P_FX_PNAME_1 + FP_KNOBS) return put(buf, len, fxParamName(i - P_FX_PNAME_1));
@@ -3848,7 +4031,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       finishLoad(true);
       sxxl::Diag::get().log("state: restoring %d bytes", (int)strlen(val));
       setState(val);
-      haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true, fpLoaded = -1;
+      haveRevert = auditionDue = false, cats[0].fresh = cats[1].fresh = true, fpLoaded = -1, tnLoaded = -1;
       sxxl::Diag::get().log("state: restored (%s)", loadedName.c_str());
       hostlog_note("state restored (a project or preset load; its name not logged)");
       return;

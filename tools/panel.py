@@ -647,6 +647,7 @@ for i, (k, lab) in enumerate((("volume", "Volume"), ("poly_limit", "Poly Limit")
     knob(T, k, 872 + i * 156, 336, 70, lab, fs=26, value_size=38)
 for i, (k, lab) in enumerate((("bend_up", "Bend Up"), ("bend_dn", "Bend Down"), ("split_key", "Split Point"))):
     knob(T, k, 872 + i * 156, 472, 70, lab, fs=26, value_size=38)
+button(T, "tuning", 806, 578, 190, 32, "TUNING", fs=24)
 button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
 
 # ---------------------------------------------------------------------------------------------------------- SCENE corner
@@ -701,9 +702,11 @@ VP_OPTS = (628, 62, 640, 236)                 # the OPTIONS panel
 VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source and type on each patch"),
                 ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
-VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": [], "effects": []}
+VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": [], "effects": [],
+          "tuning": []}
 VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", "tables": "vp_view:Tables",
-                "mods": "vp_view:Mods", "effects": "vp_view:Effects", None: "vp_shown:On"}
+                "mods": "vp_view:Mods", "effects": "vp_view:Effects", "tuning": "vp_view:Tuning",
+                None: "vp_shown:On"}
 
 
 def vp_rows(x, n=VP_ROWS_MAX, cols=None):
@@ -1032,6 +1035,57 @@ for _x, (_cx, _cw, _title) in VP_COLS.items():
     VP_ART["effects"].append(("text", _cx + 4, 72, 200, "PRESETS" if _x == "p" else _title, 24, (0xcf, 0xcf, 0xcf),
                               "left"))
 VP_ART["effects"] += [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x, VP_ROWS)]
+
+# ---------------------------------------------------------------------------------------------------------- TUNING
+# The tuning browser (src/engine.cpp, Tuning): the pop-over's view Tuning, on PATCH only (its TUNING). Its header:
+# TUNING, the scale and mapping now (tn_now), STANDARD (12-TET on Concert C), REVERT where the patch pop-over has it,
+# OPTIONS, CLOSE. BROWSE's lists in BROWSE's columns on the same parameters: SOURCE, TYPE (Scales, Linear
+# Temperaments, Mappings), the files (the search, the count), VP_ROWS rows each. Under them where BROWSE has the
+# macros: what the scale is (tn_scale) and where the mapping puts it (tn_map).
+TN_HEADER = (70, 30, "TUNING")
+TN_NOW = (250, 4, 470, VP_HEAD - 8)
+TN_STANDARD = (728, 8, 132, 44)
+
+
+def tn_view(tab):
+    """the tuning browser on page tab (PATCH)"""
+    def vp(c):
+        c.update(vp=True, view="tuning", when=VP_VIEW_WHEN["tuning"])
+        return c
+
+    vp(readout(tab, "tn_now", *TN_NOW, size=32, colour="ffffff"))
+    vp(button(tab, "tn_standard", *TN_STANDARD, "STANDARD", fs=22))
+    vp(button(tab, "pb_opts_tap", 1026, 8, 102, 44, "OPTIONS", fs=22))
+    vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
+    ty, th = VP_TITLE
+    for x, (cx0, cw, title) in VP_COLS.items():
+        vp(button(tab, "pb%s_up" % x, cx0 + cw - 132, ty, 64, th, "UP", fs=22))
+        vp(button(tab, "pb%s_dn" % x, cx0 + cw - 64, ty, 64, th, "DOWN", fs=22))
+        for r, (rx, ry, rw, rh) in enumerate(vp_rows(x, VP_ROWS)):
+            if x == "p":
+                vp(readout(tab, "pbp_%d" % (r + 1), rx + 12, ry, rw - 24 - VP_INFO_W, rh, size=36, colour="ffffff"))
+                vp(readout(tab, "pbp_info_%d" % (r + 1), rx + rw - 12 - VP_INFO_W, ry, VP_INFO_W, rh, size=26,
+                           colour="9a9a9a", align="right"))
+                vp(readout(tab, "pbp_head_%d" % (r + 1), rx + 12, ry, rw - 24, rh, size=32, colour="fb9013"))
+            else:
+                vp(readout(tab, "pb%s_%d" % (x, r + 1), rx + 12, ry, rw - 24, rh, size=34, colour="e8e8e8"))
+    fx, fy, fw, fh = VP_FIND
+    vp(readout(tab, "pb_find", fx + 40, fy, fw - 44, fh, size=30, colour="ffffff"))
+    vp(button(tab, "pb_find_open", fx, fy, fw, fh, "", style="clear"))
+    vp(button(tab, "pb_find_clear", fx + fw + 4, fy, 44, fh, "X", fs=24)).update(when="pb_find_state:Text",
+                                                                                also="vp_view:Tuning")
+    vp(readout(tab, "pb_pos", fx + fw + 50, ty, 1132 - (fx + fw + 50) - 4, th, size=30, colour="cfcfcf", align="right"))
+    vp(readout(tab, "tn_scale", 24, VP_MACRO_Y + 24, W - 48, 44, size=32, colour="ffffff"))
+    vp(readout(tab, "tn_map", 24, VP_MACRO_Y + 74, W - 48, 44, size=32, colour="cfcfcf"))
+
+
+tn_view(TABS.index("PATCH"))
+VP_ART["tuning"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("field",) + VP_FIND,
+                     ("text", TN_HEADER[0], 14, 170, TN_HEADER[2], TN_HEADER[1], (0xff, 0xff, 0xff), "left")]
+for _x, (_cx, _cw, _title) in VP_COLS.items():
+    VP_ART["tuning"].append(("text", _cx + 4, 72, 200, "FILES" if _x == "p" else _title, 24, (0xcf, 0xcf, 0xcf),
+                             "left"))
+VP_ART["tuning"] += [("band",) + _r for _x in VP_COLS for _r in vp_rows(_x, VP_ROWS)]
 
 # ---------------------------------------------------------------------------------------------------------- Q-Links
 # The first order of each page's knobs (16 per Q-Link page, two banks of 8); qlinks.json (the Q-Link Map) replaces it. "-": empty knob.

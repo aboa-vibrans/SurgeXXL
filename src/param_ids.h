@@ -2197,7 +2197,12 @@
 #define P_MCC_SCENE_PITCH 2194
 #define P_MCC_VCA_GAIN 2195
 #define P_MCC_VCA_VEL 2196
-#define P_COUNT 2197
+#define P_TUNING 2197
+#define P_TN_NOW 2198
+#define P_TN_STANDARD 2199
+#define P_TN_SCALE 2200
+#define P_TN_MAP 2201
+#define P_COUNT 2202
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 85

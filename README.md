@@ -51,7 +51,7 @@ MPC project.
   list the wheel and - / + in the same way, an option a click.
 - **Left out**: Spring Reverb (Surge's own build flags it as not working on 32-bit Linux). The 16 patches that use it
   load with that slot off. Airwindows (Surge's effect with 56 Airwindows algorithms inside) is in: 538 patches use it.
-  MTS-ESP microtuning is off (it needs a host-wide library); Scala tunings in patches work.
+  MTS-ESP microtuning is off (it needs a host-wide library); Scala tunings are in (see [Tuning](#tuning)).
 
 ## The pages
 
@@ -73,7 +73,7 @@ shows that one.
 | STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEP SEQ: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: the selected LFO's formula, read only (a drag or the data wheel scrolls it, UP / DOWN a page). The LFO buttons are on all four |
 | MOD | The scene's modulation routings as a list, seven rows at a time: number, SOURCE (change it in place), TARGET (a tap selects the row), DEPTH (a slider, value beside it); NEW, CLEAR, CLEAR ALL, UP / DOWN (see [The MOD page](#the-mod-page)) |
 | FX | FX SLOTS: the 16 slots (A and B inserts, sends, globals 1-4), FX CHAIN (bypass), the scene's four send levels and the four returns. EFFECT: the selected slot's type and On, PRESETS (Surge's effect presets, see [FX presets](#fx-presets)), its twelve parameters (named for the type, three rows of 4) |
-| PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; SCENE: the edited scene's Octave and Pitch (it transposes the whole scene), Gain and Vel > Gain (the Amp EG's output level and how much softer a soft note plays), Root Key (where keytrack is 0: the filters' keytrack and the Keytrack source); CHARACTER (the patch's: Warm, Neutral, Bright: the oscillators' tone); Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, PANIC |
+| PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; SCENE: the edited scene's Octave and Pitch (it transposes the whole scene), Gain and Vel > Gain (the Amp EG's output level and how much softer a soft note plays), Root Key (where keytrack is 0: the filters' keytrack and the Keytrack source); CHARACTER (the patch's: Warm, Neutral, Bright: the oscillators' tone); Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, TUNING (see [Tuning](#tuning)), PANIC |
 
 The other six voice LFOs and scene LFOs (Surge's 4-6) still run as the patches use them; the pages show 1-3 of each
 because the Force's own automation covers the rest. MSEGs are edited on STEP SEQ's MSEG sub-page; Formula LFOs play as the patch made them: FORMULA shows their code, but doesn't edit it.
@@ -320,6 +320,23 @@ browser does (the same touch, data wheel, drag, scroll bars, UP / DOWN, SEARCH, 
 Your own presets are in `FX Presets/` in the SurgeXXL folder (see [Folders](#folders)), a folder per effect, in
 Surge's `.srgfx` format: Surge XT on a computer saves the same files, so presets go both ways. SurgeXXL reads the
 folder when it starts and after each SAVE.
+
+## Tuning
+
+**TUNING** on the PATCH page (beside PANIC) opens Surge's tuning library over the page: the 182 Scala files that
+come with Surge (Wendy Carlos' Alpha, Beta and Gamma, Bohlen-Pierce, equal divisions of the octave, the 33 linear
+temperaments) and 14 keyboard mappings, plus your own. It works as the patch browser does, with:
+- **SOURCE** (All, Factory, User), **TYPE** (Scales, Linear Temperaments, Mappings) and the **FILES**.
+- A tap on a scale retunes the synth a moment later; a tap on a mapping (`.kbm`) sets where the scale sits on the
+  keys and the reference pitch (the Concert ones: A at 440 Hz on key 69, and so on), keeping the scale.
+- **STANDARD** goes back to 12-tone equal temperament with middle C at 261.63 Hz. **REVERT** puts back the tuning
+  (and the sound) from before TUNING opened.
+- The header shows the scale and mapping now; the two lines under the lists say what the scale is (its description,
+  its number of tones) and where the mapping puts it.
+
+As in Surge XT, the tuning belongs to the instrument, not to a patch: loading another patch keeps it, and the MPC
+project saves it with the plugin's state. Your own `.scl` and `.kbm` files go in a `Tuning Library/` folder you make in
+the SurgeXXL folder (subfolders are fine); SurgeXXL reads them when it starts.
 
 ## Folders
 

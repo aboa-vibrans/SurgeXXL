@@ -428,9 +428,9 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 PB_ROWS = 7
 PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
-VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods", "Effects"]   # Tables: the wavetable browser (WB_
-# below), the OSC page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET; Effects: the FX presets
-# (FP_ below), the FX page's
+VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods", "Effects", "Tuning"]   # Tables: the wavetable
+# browser (WB_ below), the OSC page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET; Effects: the FX
+# presets (FP_ below), the FX page's; Tuning: the tuning browser (tuning below), PATCH's
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
       eng_opts("vp_page", "Voice Patch Sub-page", VP_VIEWS[1:3]),
       eng_opts("vp_view", "Voice Patch View", VP_VIEWS),
@@ -685,6 +685,13 @@ P += [eng_opts("mm_%s" % k, "Mod Mark %s" % next(p["name"] for p in P if p["key"
       for k in SCENE_ROW_TARGETS]
 P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"] == k), ["Off", "On"])
       for k in SCENE_ROW_TARGETS]
+# Tuning (2026-12-17; src/engine.cpp, Tuning): PATCH's TUNING (tuning) shows the pop-over's view Tuning, the patch
+# browser's lists on the tuning library's Scala files (the package's data/tuning_library, the user's Tuning Library):
+# SOURCE, TYPE (Scales, Linear Temperaments, Mappings), the files. A scale selected retunes Surge, a keyboard mapping
+# remaps it, once the selection rests; STANDARD (tn_standard) is 12-TET on Concert C. tn_now: the header's "scale /
+# mapping"; tn_scale, tn_map: the two lines under the lists (what the scale is, where the mapping puts it).
+P += [trigger("tuning", "Tuning"), readout("tn_now", "Tuning Now"), trigger("tn_standard", "Tuning Standard"),
+      readout("tn_scale", "Tuning Scale"), readout("tn_map", "Tuning Mapping")]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]

@@ -2195,3 +2195,8 @@ mm_vca_vel
 mcc_scene_pitch
 mcc_vca_gain
 mcc_vca_vel
+tuning
+tn_now
+tn_standard
+tn_scale
+tn_map

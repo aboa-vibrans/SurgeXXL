@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Tuning**: TUNING on PATCH opens Surge's tuning library (182 Scala scales, 14 keyboard mappings, and your own in
+  `Tuning Library/`) in the pop-over, as the other browsers: SOURCE, TYPE (Scales, Linear Temperaments, Mappings),
+  the files, the search. A scale selected retunes, a mapping remaps, once the selection rests; STANDARD is 12-TET on
+  Concert C; REVERT puts the tuning back. As in Surge, the tuning is the instrument's: a patch load keeps it and the
+  project's state has it.
 - **SCENE row and CHARACTER on PATCH**: Surge's scene Octave and Pitch, VCA Gain, Velocity > VCA Gain and Keytrack
   Root Key, and the patch's Character (Warm / Neutral / Bright), which no page had (patches set them, as Harmonic
   Sweep's Octave -1 and Gain +2.11 dB). On PATCH's second Q-Link page; Pitch and Gain are modulation and LEARN
