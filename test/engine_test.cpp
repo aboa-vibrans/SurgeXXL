@@ -2306,8 +2306,8 @@ void testTuning(void *s, const std::string &init) {
          ratio);
 }
 
-// SAVE AS: the keyboard names the patch, then its category; DONE saves it there, loaded and browsed to; the same name
-// again (in other capitals) replaces it; no name saves nothing; an empty category is SurgeXXL
+// SAVE AS: the keyboard names the patch, then its category, author and comment; DONE saves it there, loaded and
+// browsed to; the author is remembered; the same name again (in other capitals) replaces it; no name saves nothing
 void testSaveAs(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2315,24 +2315,40 @@ void testSaveAs(void *s, const std::string &init) {
     seti(s, "kb_key", kbKey(k));
     reportedKeys(s, 1);
   };
-  std::string name = get(s, "patch_name");
+  auto text = [&]() { return get(s, "kb_text"); };
+  auto info = [&]() { return get(s, "kb_info"); };
+  std::string name = get(s, "patch_name"), wasBy = get(s, "test_author");
   int before = atoi(get(s, "test_num_patches").c_str());
   tap(s, "patch_save_as");
-  CHECK(get(s, "vp_view") == "3" && get(s, "kb_text") == "Name: " + name + "|" && get(s, "kb_info") == "DONE: then its category",
-        "SAVE AS: view %s, %s (the patch %s), %s", get(s, "vp_view").c_str(), get(s, "kb_text").c_str(), name.c_str(),
-        get(s, "kb_info").c_str());
+  CHECK(get(s, "vp_view") == "3" && text() == "Name: " + name + "|" && info() == "DONE: then its category",
+        "SAVE AS: view %s, %s (the patch %s), %s", get(s, "vp_view").c_str(), text().c_str(), name.c_str(),
+        info().c_str());
   key("CLEAR");
-  CHECK(get(s, "kb_info") == "Name the patch", "SAVE AS, no name: %s", get(s, "kb_info").c_str());
+  CHECK(info() == "Name the patch", "SAVE AS, no name: %s", info().c_str());
   std::string pos = get(s, "pb_pos");
   ::type(s, "my pad");
   CHECK(get(s, "pb_pos") == pos, "SAVE AS's typing searched: %s", get(s, "pb_pos").c_str());
   key("DONE");
-  CHECK(get(s, "vp_view") == "3" && get(s, "kb_info") != "Name the patch", "SAVE AS's category step: view %s, %s",
-        get(s, "vp_view").c_str(), get(s, "kb_info").c_str());
+  CHECK(get(s, "vp_view") == "3" && text().rfind("Category: ", 0) == 0, "SAVE AS's category step: view %s, %s",
+        get(s, "vp_view").c_str(), text().c_str());
   key("CLEAR");
-  CHECK(get(s, "kb_info") == "No category: SurgeXXL", "SAVE AS, no category: %s", get(s, "kb_info").c_str());
+  CHECK(info() == "No category: SurgeXXL", "SAVE AS, no category: %s", info().c_str());
   ::type(s, "sxxl test");
-  CHECK(get(s, "kb_info") == "DONE saves my pad", "SAVE AS's category: %s", get(s, "kb_info").c_str());
+  CHECK(info() == "DONE: then the author", "SAVE AS's category: %s", info().c_str());
+  key("DONE");
+  // the author: none typed before (the user folder is new), the patch's own not kept
+  std::string none = wasBy.empty() ? "No author: DONE" : "Before: " + wasBy;
+  CHECK(text() == "Author: |" && info() == none, "SAVE AS's author step: %s, %s (%s)", text().c_str(), info().c_str(),
+        none.c_str());
+  ::type(s, "jo test");                          // (an empty text starts with a capital)
+  std::string by = wasBy.empty() ? "DONE: then a comment" : "Before: " + wasBy;   // (the patch's author shown)
+  CHECK(text() == "Author: Jo test|" && info() == by, "SAVE AS's author: %s", info().c_str());
+  key("DONE");
+  CHECK(text().rfind("Comment: ", 0) == 0 && info() == "DONE saves my pad", "SAVE AS's comment step: %s, %s",
+        text().c_str(), info().c_str());
+  key("CLEAR");
+  std::string warm = get(s, "kb_shift") == "2" ? "A warm pad" : "a warm pad";   // (a capital first if it began empty)
+  ::type(s, "a warm pad");
   key("DONE");
   std::string dir = get(s, "test_user_dir") + "/Patches/sxxl test";
   CHECK(exists(dir + "/my pad.fxp") && get(s, "vp_view") == "0" && get(s, "patch_name") == "my pad" &&
@@ -2340,17 +2356,40 @@ void testSaveAs(void *s, const std::string &init) {
         "SAVE AS saved: file %d, view %s, loaded %s, browse %s, %s patches (%d before)", (int)exists(dir + "/my pad.fxp"),
         get(s, "vp_view").c_str(), get(s, "patch_name").c_str(), get(s, "patch_browse").c_str(),
         get(s, "test_num_patches").c_str(), before);
-  // again, in other capitals: it replaces it (the MPC's drive doesn't tell case apart)
+  CHECK(get(s, "test_author") == "Jo test" && get(s, "test_comment") == warm, "SAVE AS's author %s, comment %s",
+        get(s, "test_author").c_str(), get(s, "test_comment").c_str());
+  std::string conf;
+  if (FILE *f = fopen((get(s, "test_user_dir") + "/author.conf").c_str(), "r")) {
+    char b[256];
+    while (fgets(b, sizeof b, f)) conf += b;
+    fclose(f);
+  }
+  CHECK(conf.find("author = Jo test\n") != std::string::npos, "author.conf: %s", conf.c_str());
+  // load it back from the file: the author and comment are in it
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  CHECK(get(s, "test_author") == wasBy, "a patch load: author %s", get(s, "test_author").c_str());
+  // again, in other capitals: it replaces it (the MPC's drive doesn't tell case apart); the author remembered, the
+  // comment kept whole when left as it was
   tap(s, "patch_save_as");
-  CHECK(get(s, "kb_text") == "Name: my pad|", "SAVE AS starts from the saved name: %s", get(s, "kb_text").c_str());
   key("CLEAR");
+  key("SHIFT");
+  key("SHIFT");                                  // (every letter a capital)
   ::type(s, "MY PAD");
   key("DONE");
-  CHECK(get(s, "kb_text") == "Category: sxxl test|" && get(s, "kb_info") == "DONE replaces your my pad",
-        "SAVE AS over it: %s, %s", get(s, "kb_text").c_str(), get(s, "kb_info").c_str());
+  key("CLEAR");
+  ::type(s, "sxxl test");
+  CHECK(info() == "Your MY PAD there is replaced", "SAVE AS over it: %s, %s", text().c_str(), info().c_str());
   key("DONE");
-  CHECK(atoi(get(s, "test_num_patches").c_str()) == before + 1 && get(s, "patch_name") == "my pad",
-        "replaced: %s patches, loaded %s", get(s, "test_num_patches").c_str(), get(s, "patch_name").c_str());
+  CHECK(text() == "Author: Jo test|", "SAVE AS remembers the author: %s", text().c_str());
+  key("DONE");
+  CHECK(info() == "DONE replaces your MY PAD", "SAVE AS over it, last step: %s", info().c_str());
+  std::string comment = get(s, "test_comment");
+  key("DONE");
+  CHECK(atoi(get(s, "test_num_patches").c_str()) == before + 1 && get(s, "patch_name") == "my pad" &&
+        get(s, "test_author") == "Jo test" && get(s, "test_comment") == comment,
+        "replaced: %s patches, loaded %s, by %s, comment %s", get(s, "test_num_patches").c_str(),
+        get(s, "patch_name").c_str(), get(s, "test_author").c_str(), get(s, "test_comment").c_str());
   // no name: nothing saved, back to the page
   tap(s, "patch_save_as");
   key("CLEAR");
@@ -2358,10 +2397,35 @@ void testSaveAs(void *s, const std::string &init) {
   CHECK(get(s, "vp_view") == "0" && atoi(get(s, "test_num_patches").c_str()) == before + 1,
         "SAVE AS with no name: view %s, %s patches", get(s, "vp_view").c_str(), get(s, "test_num_patches").c_str());
   // (the patch stays: the user folder is emptied before each run, and a second instance lists the same patches)
+
+  // a macro's name: tapped, typed (19 characters at most), DONE; no name: its own back; in the state
   set(s, "state", init.c_str());
   render(s, 4410);
-  printf("ok   SAVE AS: named on the keyboard, then its category; saved, loaded, browsed to; replaced in other "
-         "capitals; no name saves nothing\n");
+  tap(s, "macro_1_rename");
+  CHECK(get(s, "vp_view") == "3" && text() == "Macro 1: |" && info() == "DONE: back to MACRO 1",
+        "a macro's name: view %s, %s, %s", get(s, "vp_view").c_str(), text().c_str(), info().c_str());
+  ::type(s, "cutoff sweep and more words");
+  CHECK(text() == "Macro 1: Cutoff sweep and mo|" && info() == "DONE names macro 1", "a macro's name typed: %s, %s",
+        text().c_str(), info().c_str());
+  key("DONE");
+  CHECK(get(s, "vp_view") == "0" && get(s, "macro_1_name") == "Cutoff sweep and mo", "a macro named: view %s, %s",
+        get(s, "vp_view").c_str(), get(s, "macro_1_name").c_str());
+  std::string named = get(s, "state");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  set(s, "state", named.c_str());
+  render(s, 4410);
+  CHECK(get(s, "macro_1_name") == "Cutoff sweep and mo", "a macro's name in the state: %s", get(s, "macro_1_name").c_str());
+  tap(s, "macro_1_rename");
+  CHECK(text() == "Macro 1: Cutoff sweep and mo|", "a macro's name to start from: %s", text().c_str());
+  key("CLEAR");
+  key("DONE");
+  CHECK(get(s, "macro_1_name") == "MACRO 1" && get(s, "test_macro_label") == "-", "a macro's name cleared: %s (%s)",
+        get(s, "macro_1_name").c_str(), get(s, "test_macro_label").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   SAVE AS: name, category, author (remembered), comment on the keyboard; saved, loaded, browsed to; "
+         "replaced in other capitals; no name saves nothing. A macro's name: tapped, typed, in the state\n");
 }
 
 void testModPresets(void *s, const std::string &init) {

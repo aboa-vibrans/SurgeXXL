@@ -437,10 +437,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int kbBack = 1;                       // the view the keyboard goes back to (BROWSE or the wavetable browser)
   std::string kbText;                   // the keyboard's text
   int kbShift = 0;                      // 0 off, 1 the next letter a capital, 2 every letter
-  int kbSave = 0;                       // what the keyboard names, not a search: 1 an FX preset (FX presets' SAVE),
-                                        // 2 a patch, 3 its category (SAVE AS)
-  int psView = 0;                       // SAVE AS: the view DONE goes back to (0: the page)
-  std::string psName;                   // ... the name the first step gave
+  enum { KB_FX = 1, KB_NAME, KB_CATEGORY, KB_AUTHOR, KB_COMMENT, KB_MACRO };
+  int kbSave = 0;                       // what the keyboard names, not a search: KB_FX an FX preset (FX presets' SAVE),
+                                        // KB_NAME... KB_COMMENT SAVE AS's steps, KB_MACRO a macro (its name tapped)
+  int psView = 0;                       // SAVE AS, a macro's name: the view DONE goes back to (0: the page)
+  std::string psName, psCat, psAuthor;  // ... the name, category and author the steps before gave
+  std::string psComment;                // ... the comment step's text to start from (kept whole if left so)
+  int psMacro = 0;                      // the macro named (0-7)
   bool auditionDue = false;             // an item was selected: load it at auditionAt (once the selection rests)
   uint64_t auditionAt = 0;
   int auditionCat = 0;                  // ... a patch (0) or a wavetable (1)
@@ -1869,13 +1872,16 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       kbShift = (kbShift + 1) % 3;
     } else if (k == "DONE") {
       if (kbSaving()) {
-        if (kbSave == 1) fpSaveDone();
-        else if (kbSave == 2) psNameDone();
-        else psCategoryDone();
+        if (kbSave == KB_FX) fpSaveDone();
+        else if (kbSave == KB_NAME) psNameDone();
+        else if (kbSave == KB_CATEGORY) psCategoryDone();
+        else if (kbSave == KB_AUTHOR) psAuthorDone();
+        else if (kbSave == KB_COMMENT) psCommentDone();
+        else macroNameDone();
         return;
       }
       vpView = kbBack;
-    } else if (kbText.size() < kKbMax && (k == "SPACE" || k.size() == 1)) {
+    } else if (kbText.size() < kbMax() && (k == "SPACE" || k.size() == 1)) {
       char c = k == "SPACE" ? ' ' : k[0];
       if (isalpha((unsigned char)c)) {
         c = (char)(kbShift ? toupper((unsigned char)c) : tolower((unsigned char)c));
@@ -1887,8 +1893,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     bump();
   }
   bool kbSaving() const { return vpView == 3 && kbSave; }
+  // the text's length at most: a macro's name as Surge keeps it, else the keyboard's
+  size_t kbMax() const { return kbSaving() && kbSave == KB_MACRO ? CUSTOM_CONTROLLER_LABEL_SIZE - 1 : kKbMax; }
   std::string kbInfo() {
-    if (kbSaving()) return kbSave == 1 ? fpSaveInfo() : psInfo();
+    if (kbSaving()) return kbSave == KB_FX ? fpSaveInfo() : kbSave == KB_MACRO ? macroNameInfo() : psInfo();
     int k = catIdx();
     Cat &c = cats[k];
     const char *one = k == 4 ? "tuning" : k >= 2 ? "preset" : k ? "wavetable" : "patch";
@@ -2572,7 +2580,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     kbText = item >= 0 && item < (int)fpList.size() ? trimmed(fpList[item].p.name) : "";
     if (kbText.size() > kKbMax) kbText.resize(kKbMax);
     kbShift = kbText.empty() ? 1 : 0, pbOpts = false;
-    kbBack = 6, kbSave = 1, vpView = 3;
+    kbBack = 6, kbSave = KB_FX, vpView = 3;
     bump();
   }
   std::string fpSaveInfo() {
@@ -2767,27 +2775,39 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
 
   // ---- SAVE AS ----
-  // PATCH's SAVE AS names the sound on the keyboard in two steps: its name (the loaded patch's to start from), DONE,
-  // then its category (the loaded patch's; none: SurgeXXL), DONE: saved to the user's Patches/<category>/<name>.fxp
-  // (savePatchAs: one of that name there is replaced, the line says so first). DONE with no name saves nothing; CLOSE
-  // neither. The patch's author and comment stay as they are.
+  // PATCH's SAVE AS names the sound on the keyboard in four steps, each ended with DONE: its name (the loaded patch's
+  // to start from), its category (the loaded patch's; none: SurgeXXL), its author (the one typed last time: author.conf
+  // in the user folder, the same for every instance; the loaded patch's author is not kept, as the sound is now the
+  // user's) and a comment of one line (the loaded patch's; left as it was, a longer one stays whole). The last DONE
+  // saves it to the user's Patches/<category>/<name>.fxp (savePatchAs: one of that name there is replaced, the lines
+  // say so first). DONE with no name saves nothing; CLOSE neither.
   void psOpen() {
     if (loading || vpView == 3) return;
+    psStart();
+    kbText = trimmed(patch().name);
+    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
+    kbShift = kbText.empty() ? 1 : 0;
+    kbSave = KB_NAME;
+    bump();
+  }
+  // the keyboard opened for naming: pick mode ended, the view to go back to kept
+  void psStart() {
     if (pickOn) pickEnd();                       // (pick mode and the pop-overs exclude each other)
     mlAsk = false, mlMsg.clear();
     psView = vpView == 1 || vpView == 2 ? vpView : 0;
-    kbText = trimmed(patch().name);
-    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
-    kbShift = kbText.empty() ? 1 : 0, pbOpts = false;
-    kbBack = 1, kbSave = 2, vpView = 3;          // (the patch catalog under the keyboard)
+    pbOpts = false;
+    kbBack = 1, vpView = 3;                      // (the patch catalog under the keyboard)
     pbFocus = 0, touch = Touch(), fling = Fling();
-    bump();
   }
   // a category as typed: no spaces or / at its ends (a / inside is a folder in it, as Surge's own)
   static std::string psCategory(std::string t) {
     for (char &ch : t)
       if (ch == '\\') ch = '/';
     size_t a = t.find_first_not_of(" /"), b = t.find_last_not_of(" /");
+    return a == std::string::npos ? "" : t.substr(a, b - a + 1);
+  }
+  static std::string spacesTrimmed(const std::string &t) {
+    size_t a = t.find_first_not_of(' '), b = t.find_last_not_of(' ');
     return a == std::string::npos ? "" : t.substr(a, b - a + 1);
   }
   void psNameDone() {
@@ -2801,28 +2821,112 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     psName = name;
     kbText = psCategory(patch().category);
     if (kbText.size() > kKbMax) kbText.resize(kKbMax);
-    kbShift = 0, kbSave = 3;
+    kbShift = 0, kbSave = KB_CATEGORY;
     bump();
   }
   void psCategoryDone() {
-    std::string cat = psCategory(kbText);
-    if (cat.empty()) cat = "SurgeXXL";
+    psCat = psCategory(kbText);
+    if (psCat.empty()) psCat = "SurgeXXL";
+    kbText = authorConf();
+    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
+    kbShift = kbText.empty() ? 1 : 0, kbSave = KB_AUTHOR;
+    bump();
+  }
+  void psAuthorDone() {
+    psAuthor = spacesTrimmed(kbText);
+    if (psAuthor != authorConf()) setAuthorConf(psAuthor);
+    // the comment: its first line, to start from
+    std::string c = patch().comment;
+    size_t nl = c.find_first_of("\r\n");
+    if (nl != std::string::npos) c.resize(nl);
+    for (char &ch : c)
+      if (ch == '\t') ch = ' ';
+    c = spacesTrimmed(c);
+    if (c.size() > kKbMax) c.resize(kKbMax);
+    psComment = kbText = c;
+    kbShift = kbText.empty() ? 1 : 0, kbSave = KB_COMMENT;
+    bump();
+  }
+  void psCommentDone() {
+    std::string comment = kbText == psComment ? patch().comment : spacesTrimmed(kbText);   // (as it was: whole)
     kbSave = 0, vpView = psView;
-    savePatchAs(psName, cat);
+    patch().author = psAuthor;
+    patch().comment = comment;
+    savePatchAs(psName, psCat);
     cats[0].fresh = true;                        // (BROWSE opens on it)
-    sxxl::Diag::get().log("SAVE AS: %s / %s", cat.c_str(), psName.c_str());
+    sxxl::Diag::get().log("SAVE AS: %s / %s by %s", psCat.c_str(), psName.c_str(), psAuthor.c_str());
   }
   std::string psInfo() {
-    if (kbSave == 2) {
+    if (kbSave == KB_NAME) {
       std::string name = trimmed(kbText);
       if (name.empty()) return "Name the patch";
       if (!Surge::Storage::isValidName(name)) return "A name needs a letter or digit";
       return "DONE: then its category";
     }
-    std::string cat = psCategory(kbText);
-    if (cat.empty()) return "No category: SurgeXXL";
-    if (!psExisting(psName, cat).empty()) return "DONE replaces your " + psName;
+    if (kbSave == KB_CATEGORY) {
+      std::string cat = psCategory(kbText);
+      if (!psExisting(psName, cat.empty() ? "SurgeXXL" : cat).empty()) return "Your " + psName + " there is replaced";
+      if (cat.empty()) return "No category: SurgeXXL";
+      return "DONE: then the author";
+    }
+    if (kbSave == KB_AUTHOR) {
+      std::string was = spacesTrimmed(patch().author);
+      if (!was.empty() && lower(was) != lower(spacesTrimmed(kbText))) return "Before: " + was;
+      return spacesTrimmed(kbText).empty() ? "No author: DONE" : "DONE: then a comment";
+    }
+    if (!psExisting(psName, psCat).empty()) return "DONE replaces your " + psName;
     return "DONE saves " + psName;
+  }
+  // author.conf (the user folder): SAVE AS's author, the one typed last
+  std::string authorConf() {
+    std::string a;
+    if (FILE *f = fopen((userDir + "/author.conf").c_str(), "r")) {
+      char line[256];
+      while (fgets(line, sizeof line, f))
+        if (!strncmp(line, "author =", 8)) {
+          a = line + 8;
+          while (!a.empty() && (a.back() == '\n' || a.back() == '\r')) a.pop_back();
+          a = spacesTrimmed(a);
+        }
+      fclose(f);
+    }
+    return a;
+  }
+  void setAuthorConf(const std::string &a) {
+    std::error_code ec;
+    fs::create_directories(userDir, ec);
+    if (FILE *f = fopen((userDir + "/author.conf").c_str(), "w")) {
+      fprintf(f, "# SurgeXXL: the author SAVE AS starts from (the one typed last), the same for every instance\n"
+                 "author = %s\n", a.c_str());
+      fclose(f);
+    }
+  }
+
+  // ---- A macro's name ----
+  // A tap on a macro's name (PATCH, the pop-over's macros) names it on the keyboard (Surge's label, up to 19
+  // characters); DONE with no name gives it back its own (MACRO 1...). Saved with the patch.
+  void macroNameOpen(int m) {
+    if (loading || vpView == 3) return;
+    psStart();
+    psMacro = m;
+    const char *l = patch().CustomControllerLabel[m];
+    kbText = !l[0] || !strcmp(l, "-") ? "" : l;
+    kbShift = kbText.empty() ? 1 : 0;
+    kbSave = KB_MACRO;
+    bump();
+  }
+  void macroNameDone() {
+    std::string n = spacesTrimmed(kbText);
+    strxcpy(patch().CustomControllerLabel[psMacro], n.empty() ? "-" : n.c_str(), CUSTOM_CONTROLLER_LABEL_SIZE);
+    patch().isDirty = true;
+    kbSave = 0, vpView = psView;
+    bump();
+  }
+  std::string macroNameInfo() {
+    char b[48];
+    if (spacesTrimmed(kbText).empty()) snprintf(b, sizeof b, "DONE: back to MACRO %d", psMacro + 1);
+    else snprintf(b, sizeof b, "DONE names macro %d", psMacro + 1);
+    return b;
   }
 
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
@@ -2868,6 +2972,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
       case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
       case P_PATCH_SAVE_AS: if (fires(i, v)) psOpen(); return true;
+      case P_MACRO_1_RENAME: case P_MACRO_2_RENAME: case P_MACRO_3_RENAME: case P_MACRO_4_RENAME:
+      case P_MACRO_5_RENAME: case P_MACRO_6_RENAME: case P_MACRO_7_RENAME: case P_MACRO_8_RENAME:
+        if (fires(i, v)) macroNameOpen(i - P_MACRO_1_RENAME);
+        return true;
       case P_TUNING: if (fires(i, v)) tnOpen(); return true;
       case P_TN_STANDARD: if (fires(i, v)) tnStandard(); return true;
       case P_TN_NOW: case P_TN_SCALE: case P_TN_MAP: return true;   // the engine's to report
@@ -2942,9 +3050,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PB_GROUP: return snprintf(buf, len, "%d", pbGroup ? 1 : 0);
       case P_PB_INFO: return snprintf(buf, len, "%d", pbInfo ? 1 : 0);
       case P_PB_MACROS: return snprintf(buf, len, "%d", pbMacros ? 1 : 0);
-      case P_KB_TEXT:                          // (SAVE AS's two steps say which they are)
-        return put(buf, len, std::string(kbSaving() && kbSave == 2 ? "Name: " : kbSaving() && kbSave == 3 ? "Category: " : "") +
-                                 kbText + "|");
+      case P_KB_TEXT: {                        // (SAVE AS's steps, a macro's name: which it is)
+        static const char *what[] = {"", "", "Name: ", "Category: ", "Author: ", "Comment: ", ""};
+        std::string head = kbSaving() ? what[kbSave] : "";
+        if (kbSaving() && kbSave == KB_MACRO) head = "Macro " + std::to_string(psMacro + 1) + ": ";
+        return put(buf, len, head + kbText + "|");
+      }
       case P_KB_INFO: return put(buf, len, kbInfo());
       case P_KB_SHIFT: return snprintf(buf, len, "%d", vpView == 3 ? kbShift + 1 : 0);
       case P_PBS_BAR_END: case P_PBT_BAR_END: case P_PBP_BAR_END:
@@ -2961,7 +3072,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
         return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
       }
-      case P_FX_PRESETS: case P_FP_SAVE: case P_PATCH_SAVE_AS: case P_TUNING: case P_TN_STANDARD: return snprintf(buf, len, "0");
+      case P_FX_PRESETS: case P_FP_SAVE: case P_PATCH_SAVE_AS: case P_TUNING: case P_TN_STANDARD:
+      case P_MACRO_1_RENAME: case P_MACRO_2_RENAME: case P_MACRO_3_RENAME: case P_MACRO_4_RENAME:
+      case P_MACRO_5_RENAME: case P_MACRO_6_RENAME: case P_MACRO_7_RENAME: case P_MACRO_8_RENAME:
+        return snprintf(buf, len, "0");
       case P_TN_NOW: return put(buf, len, tnNow());
       case P_TN_SCALE: return put(buf, len, tnScaleInfo());
       case P_TN_MAP: return put(buf, len, tnMapInfo());
@@ -4291,6 +4405,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (!strcmp(key, "state")) return getState(buf, len);
     if (!strcmp(key, "test_removed_fx")) return snprintf(buf, len, "%d", removedFx);
     if (!strcmp(key, "test_user_dir")) return put(buf, len, userDir);
+    if (!strcmp(key, "test_author")) return put(buf, len, patch().author);
+    if (!strcmp(key, "test_comment")) return put(buf, len, patch().comment);
+    if (!strcmp(key, "test_macro_label")) return put(buf, len, patch().CustomControllerLabel[0]);
     if (!strcmp(key, "test_num_patches")) return snprintf(buf, len, "%d", numPatches());
     if (!strcmp(key, "test_num_wt")) return snprintf(buf, len, "%d", (int)wtOrder.size());
     if (!strcmp(key, "test_voices"))   // test/cpu_bench.cpp: the voices playing, both scenes

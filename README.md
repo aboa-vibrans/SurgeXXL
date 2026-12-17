@@ -30,9 +30,12 @@ MPC project.
 - **All the patches and wavetables**: Surge's factory and third-party collections, each with a browser by source and
   type (folder), with a search.
 - **Your own**: SAVE writes the sound as `SurgeXXL 001`, `002`... into `/sdcard/SurgeXXL/Patches/SurgeXXL`;
-  SAVE AS names it on the on-screen keyboard: its name (the loaded patch's to start from), DONE, then its category
-  (the folder under `Patches`; none: SurgeXXL), DONE saves it there (one of that name there is replaced: the line
-  over the keys says so first; DONE with no name, or CLOSE, saves nothing; the author and comment stay the patch's);
+  SAVE AS names it on the on-screen keyboard in four steps, each ended with DONE: its name (the loaded patch's to
+  start from), its category (the folder under `Patches`; none: SurgeXXL), its author (the one you typed last time;
+  the loaded patch's author is shown beside it, not kept) and a one-line comment (the patch's; left as it is, a longer
+  one stays whole). The last DONE saves it there (one of that name there is replaced: the line over the keys says so
+  first; DONE with no name, or CLOSE, saves nothing). A tap on a macro's name (PATCH, the pop-over) renames it on the
+  keyboard (up to 19 characters; DONE with none gives back MACRO 1...), saved with the patch;
   wavetables (`.wt` or `.wav`) you copy into `/sdcard/SurgeXXL/Wavetables` appear in the list (RESCAN while the
   plugin is open: RESCAN in the wavetable browser). Your files come first in both lists.
 - **A live waveform**: the OSC page draws one cycle of the selected oscillator (any type, as its parameters and table

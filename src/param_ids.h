@@ -2203,7 +2203,15 @@
 #define P_TN_SCALE 2200
 #define P_TN_MAP 2201
 #define P_PATCH_SAVE_AS 2202
-#define P_COUNT 2203
+#define P_MACRO_1_RENAME 2203
+#define P_MACRO_2_RENAME 2204
+#define P_MACRO_3_RENAME 2205
+#define P_MACRO_4_RENAME 2206
+#define P_MACRO_5_RENAME 2207
+#define P_MACRO_6_RENAME 2208
+#define P_MACRO_7_RENAME 2209
+#define P_MACRO_8_RENAME 2210
+#define P_COUNT 2211
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 85

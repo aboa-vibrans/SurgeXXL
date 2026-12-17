@@ -630,6 +630,7 @@ for i in range(8):
     cx = 74 + i * 90
     knob(T, "macro_%d" % (i + 1), cx, 346, 66, "", value=True, value_dy=34, value_size=34)
     readout(T, "macro_%d_name" % (i + 1), cx - 44, 381, 88, 30, size=26, colour="ffffff", align="center")
+    button(T, "macro_%d_rename" % (i + 1), cx - 44, 381, 88, 30, "", style="clear")   # (a tap names it)
 # the edited scene's transpose and output, its keytrack root, and the patch's Character (Surge's global one)
 header(T, 30, 448, 560, "SCENE")
 for i, (k, lab) in enumerate((("scene_octave", "Octave"), ("scene_pitch", "Pitch"), ("vca_gain", "Gain"),
@@ -796,6 +797,8 @@ def vp_corner(tab):
             also = {"also": VP_MACROS_ON} if view == "browse" else {}
             vp(readout(tab, "macro_%d_name" % (i + 1), x0 + 4, VP_MACRO_Y + 8, 149, 32, size=30, colour="ffffff",
                        align="center"), view).update(also)
+            vp(button(tab, "macro_%d_rename" % (i + 1), x0 + 4, VP_MACRO_Y + 8, 149, 32, "", style="clear"),
+               view).update(also)
             vp(knob(tab, "macro_%d" % (i + 1), x0 + 40, VP_MACRO_Y + 74, 60, "", value=True, value_side="right", vw=86,
                     value_size=32, nofocus=view == "browse"), view).update(also)
     # VOICE: the scenes, play mode (as PATCH's VOICE frame)

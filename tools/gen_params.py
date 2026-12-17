@@ -693,8 +693,10 @@ P += [eng_opts("mcc_%s" % k, "CC Mark %s" % next(p["name"] for p in P if p["key"
 P += [trigger("tuning", "Tuning"), readout("tn_now", "Tuning Now"), trigger("tn_standard", "Tuning Standard"),
       readout("tn_scale", "Tuning Scale"), readout("tn_map", "Tuning Mapping")]
 # SAVE AS (2026-12-17; src/engine.cpp, SAVE AS): PATCH's SAVE AS names the sound on the keyboard (the patch's name,
-# then its category) and saves it to the user's Patches/<category>/<name>.fxp; SAVE keeps its SurgeXXL 001, 002...
+# its category, author and comment) and saves it to the user's Patches/<category>/<name>.fxp; SAVE keeps its
+# SurgeXXL 001, 002... A tap on a macro's name (macro_N_rename, a tap zone over it) names it on the keyboard.
 P += [trigger("patch_save_as", "Save Patch As")]
+P += [trigger("macro_%d_rename" % (i + 1), "Rename Macro %d" % (i + 1)) for i in range(8)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
