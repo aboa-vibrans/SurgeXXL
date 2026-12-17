@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **SAVE AS** on PATCH: the on-screen keyboard names the patch (the loaded one's name to start from), then its
+  category (none: SurgeXXL); DONE saves it to `Patches/<category>/<name>.fxp`, loads and browses to it. A name used
+  there before replaces that patch (the keyboard's line says so first); no name saves nothing. SAVE still writes
+  `SurgeXXL 001`, `002`...
 - **Tuning**: TUNING on PATCH opens Surge's tuning library (182 Scala scales, 14 keyboard mappings, and your own in
   `Tuning Library/`) in the pop-over, as the other browsers: SOURCE, TYPE (Scales, Linear Temperaments, Mappings),
   the files, the search. A scale selected retunes, a mapping remaps, once the selection rests; STANDARD is 12-TET on

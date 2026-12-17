@@ -437,7 +437,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   int kbBack = 1;                       // the view the keyboard goes back to (BROWSE or the wavetable browser)
   std::string kbText;                   // the keyboard's text
   int kbShift = 0;                      // 0 off, 1 the next letter a capital, 2 every letter
-  bool kbSave = false;                  // the keyboard names an FX preset to save (FX presets' SAVE), not a search
+  int kbSave = 0;                       // what the keyboard names, not a search: 1 an FX preset (FX presets' SAVE),
+                                        // 2 a patch, 3 its category (SAVE AS)
+  int psView = 0;                       // SAVE AS: the view DONE goes back to (0: the page)
+  std::string psName;                   // ... the name the first step gave
   bool auditionDue = false;             // an item was selected: load it at auditionAt (once the selection rests)
   uint64_t auditionAt = 0;
   int auditionCat = 0;                  // ... a patch (0) or a wavetable (1)
@@ -1167,19 +1170,39 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     browse = pos;
     bump();
   }
+  // SAVE: the sound as the next free SurgeXXL 001, 002... in the user's Patches/SurgeXXL
   void savePatch() {
     fs::path dir = fs::path(userDir) / "Patches" / "SurgeXXL";
     std::error_code ec;
-    fs::create_directories(dir, ec);
     int n = 1;
     char name[64];
     for (; n < 1000; ++n) {
       snprintf(name, sizeof name, "SurgeXXL %03d", n);
       if (!fs::exists(dir / (std::string(name) + ".fxp"), ec)) break;
     }
+    savePatchAs(name, "SurgeXXL");
+  }
+  // the user's patch file of this name in category cat (case not counted: the MPC's drive doesn't), "" if none
+  std::string psExisting(const std::string &name, const std::string &cat) {
+    std::error_code ec;
+    fs::path dir = fs::path(userDir) / "Patches" / cat;
+    if (!fs::is_directory(dir, ec)) return "";
+    for (auto &e : fs::directory_iterator(dir, ec))
+      if (e.is_regular_file(ec) && lower(e.path().extension().generic_string()) == ".fxp" &&
+          lower(e.path().stem().generic_string()) == lower(name))
+        return e.path().generic_string();
+    return "";
+  }
+  // the sound as name in the user's Patches/<cat> (a file there of that name replaced), loaded and browsed to
+  void savePatchAs(std::string name, const std::string &cat) {
+    fs::path dir = fs::path(userDir) / "Patches" / cat;
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    std::string old = psExisting(name, cat);
+    if (!old.empty()) name = fs::path(old).stem().generic_string();   // (the file there: its own spelling)
     patch().name = name;
-    patch().category = "SurgeXXL";
-    fs::path file = dir / (std::string(name) + ".fxp");
+    patch().category = cat;
+    fs::path file = old.empty() ? dir / (name + ".fxp") : fs::path(old);
     synth->savePatchToPath(file, false);   // no patch database (its rescan would parse every patch on the Force)
     synth->storage.refresh_patchlist();
     makeOrders();
@@ -1832,7 +1855,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   void kbOpen() {
     kbBack = vpView >= 4 && vpView <= 7 ? vpView : 1;   // (catIdx() stays the list's)
-    kbText = cur().find, kbShift = 0, pbOpts = false, kbSave = false;
+    kbText = cur().find, kbShift = 0, pbOpts = false, kbSave = 0;
     vpView = 3;
     bump();
   }
@@ -1846,7 +1869,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       kbShift = (kbShift + 1) % 3;
     } else if (k == "DONE") {
       if (kbSaving()) {
-        fpSaveDone();
+        if (kbSave == 1) fpSaveDone();
+        else if (kbSave == 2) psNameDone();
+        else psCategoryDone();
         return;
       }
       vpView = kbBack;
@@ -1863,7 +1888,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   bool kbSaving() const { return vpView == 3 && kbSave; }
   std::string kbInfo() {
-    if (kbSaving()) return fpSaveInfo();
+    if (kbSaving()) return kbSave == 1 ? fpSaveInfo() : psInfo();
     int k = catIdx();
     Cat &c = cats[k];
     const char *one = k == 4 ? "tuning" : k >= 2 ? "preset" : k ? "wavetable" : "patch";
@@ -2547,7 +2572,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     kbText = item >= 0 && item < (int)fpList.size() ? trimmed(fpList[item].p.name) : "";
     if (kbText.size() > kKbMax) kbText.resize(kKbMax);
     kbShift = kbText.empty() ? 1 : 0, pbOpts = false;
-    kbBack = 6, kbSave = true, vpView = 3;
+    kbBack = 6, kbSave = 1, vpView = 3;
     bump();
   }
   std::string fpSaveInfo() {
@@ -2562,7 +2587,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   void fpSaveDone() {
     std::string name = trimmed(kbText);
     FxStorage *fx = fpSaveSource();
-    kbSave = false, vpView = 6;
+    kbSave = 0, vpView = 6;
     auto &st = synth->storage;
     if (!name.empty() && fx && st.fxUserPreset && Surge::Storage::isValidName(name)) {
       int old = fpUserNamed(name);
@@ -2741,6 +2766,65 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     return b;
   }
 
+  // ---- SAVE AS ----
+  // PATCH's SAVE AS names the sound on the keyboard in two steps: its name (the loaded patch's to start from), DONE,
+  // then its category (the loaded patch's; none: SurgeXXL), DONE: saved to the user's Patches/<category>/<name>.fxp
+  // (savePatchAs: one of that name there is replaced, the line says so first). DONE with no name saves nothing; CLOSE
+  // neither. The patch's author and comment stay as they are.
+  void psOpen() {
+    if (loading || vpView == 3) return;
+    if (pickOn) pickEnd();                       // (pick mode and the pop-overs exclude each other)
+    mlAsk = false, mlMsg.clear();
+    psView = vpView == 1 || vpView == 2 ? vpView : 0;
+    kbText = trimmed(patch().name);
+    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
+    kbShift = kbText.empty() ? 1 : 0, pbOpts = false;
+    kbBack = 1, kbSave = 2, vpView = 3;          // (the patch catalog under the keyboard)
+    pbFocus = 0, touch = Touch(), fling = Fling();
+    bump();
+  }
+  // a category as typed: no spaces or / at its ends (a / inside is a folder in it, as Surge's own)
+  static std::string psCategory(std::string t) {
+    for (char &ch : t)
+      if (ch == '\\') ch = '/';
+    size_t a = t.find_first_not_of(" /"), b = t.find_last_not_of(" /");
+    return a == std::string::npos ? "" : t.substr(a, b - a + 1);
+  }
+  void psNameDone() {
+    std::string name = trimmed(kbText);
+    if (name.empty()) {                          // no name: nothing saved
+      kbSave = 0, vpView = psView;
+      bump();
+      return;
+    }
+    if (!Surge::Storage::isValidName(name)) return;   // (the line says why)
+    psName = name;
+    kbText = psCategory(patch().category);
+    if (kbText.size() > kKbMax) kbText.resize(kKbMax);
+    kbShift = 0, kbSave = 3;
+    bump();
+  }
+  void psCategoryDone() {
+    std::string cat = psCategory(kbText);
+    if (cat.empty()) cat = "SurgeXXL";
+    kbSave = 0, vpView = psView;
+    savePatchAs(psName, cat);
+    cats[0].fresh = true;                        // (BROWSE opens on it)
+    sxxl::Diag::get().log("SAVE AS: %s / %s", cat.c_str(), psName.c_str());
+  }
+  std::string psInfo() {
+    if (kbSave == 2) {
+      std::string name = trimmed(kbText);
+      if (name.empty()) return "Name the patch";
+      if (!Surge::Storage::isValidName(name)) return "A name needs a letter or digit";
+      return "DONE: then its category";
+    }
+    std::string cat = psCategory(kbText);
+    if (cat.empty()) return "No category: SurgeXXL";
+    if (!psExisting(psName, cat).empty()) return "DONE replaces your " + psName;
+    return "DONE saves " + psName;
+  }
+
   // a host set of the pop-over's parameters (also while a patch loads: they don't touch the synth, but REVERT waits)
   bool vpSet(int i, float v) {
     int n = (int)lroundf(v);
@@ -2783,6 +2867,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         return true;   // the engine's to report
       case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
       case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
+      case P_PATCH_SAVE_AS: if (fires(i, v)) psOpen(); return true;
       case P_TUNING: if (fires(i, v)) tnOpen(); return true;
       case P_TN_STANDARD: if (fires(i, v)) tnStandard(); return true;
       case P_TN_NOW: case P_TN_SCALE: case P_TN_MAP: return true;   // the engine's to report
@@ -2857,7 +2942,9 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PB_GROUP: return snprintf(buf, len, "%d", pbGroup ? 1 : 0);
       case P_PB_INFO: return snprintf(buf, len, "%d", pbInfo ? 1 : 0);
       case P_PB_MACROS: return snprintf(buf, len, "%d", pbMacros ? 1 : 0);
-      case P_KB_TEXT: return put(buf, len, kbText + "|");
+      case P_KB_TEXT:                          // (SAVE AS's two steps say which they are)
+        return put(buf, len, std::string(kbSaving() && kbSave == 2 ? "Name: " : kbSaving() && kbSave == 3 ? "Category: " : "") +
+                                 kbText + "|");
       case P_KB_INFO: return put(buf, len, kbInfo());
       case P_KB_SHIFT: return snprintf(buf, len, "%d", vpView == 3 ? kbShift + 1 : 0);
       case P_PBS_BAR_END: case P_PBT_BAR_END: case P_PBP_BAR_END:
@@ -2874,7 +2961,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
         Parameter &p = oscData().p[i - P_OSC_PNAME_1];
         return put(buf, len, p.ctrltype == ct_none ? "" : p.get_name());
       }
-      case P_FX_PRESETS: case P_FP_SAVE: case P_TUNING: case P_TN_STANDARD: return snprintf(buf, len, "0");
+      case P_FX_PRESETS: case P_FP_SAVE: case P_PATCH_SAVE_AS: case P_TUNING: case P_TN_STANDARD: return snprintf(buf, len, "0");
       case P_TN_NOW: return put(buf, len, tnNow());
       case P_TN_SCALE: return put(buf, len, tnScaleInfo());
       case P_TN_MAP: return put(buf, len, tnMapInfo());

@@ -22673,6 +22673,15 @@
    "default": 0.0,
    "display": "string",
    "type": "readout"
+  },
+  {
+   "key": "patch_save_as",
+   "name": "Save Patch As",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
   }
  ]
 }

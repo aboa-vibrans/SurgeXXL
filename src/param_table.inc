@@ -2202,3 +2202,4 @@
 {"tn_standard", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
 {"tn_scale", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
 {"tn_map", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
+{"patch_save_as", B_ENGINE, "", 0, {}, 0.0f, 1.0f},

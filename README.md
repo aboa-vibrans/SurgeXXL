@@ -30,6 +30,9 @@ MPC project.
 - **All the patches and wavetables**: Surge's factory and third-party collections, each with a browser by source and
   type (folder), with a search.
 - **Your own**: SAVE writes the sound as `SurgeXXL 001`, `002`... into `/sdcard/SurgeXXL/Patches/SurgeXXL`;
+  SAVE AS names it on the on-screen keyboard: its name (the loaded patch's to start from), DONE, then its category
+  (the folder under `Patches`; none: SurgeXXL), DONE saves it there (one of that name there is replaced: the line
+  over the keys says so first; DONE with no name, or CLOSE, saves nothing; the author and comment stay the patch's);
   wavetables (`.wt` or `.wav`) you copy into `/sdcard/SurgeXXL/Wavetables` appear in the list (RESCAN while the
   plugin is open: RESCAN in the wavetable browser). Your files come first in both lists.
 - **A live waveform**: the OSC page draws one cycle of the selected oscillator (any type, as its parameters and table
@@ -73,7 +76,7 @@ shows that one.
 | STEP SEQ | Four sub-pages (a tap on the page's tab steps through them, each with its own Q-Links). STEP SEQ: the selected LFO's 16 steps (bipolar), which it plays when its shape is Step Seq; LOOP: the same screen, with loop start, loop end and the LFO on the Q-Links; MSEG: the selected LFO's MSEG, its curve and points (a tap selects a point, a drag moves it, the data wheel steps through them), Point, Value, Time, Bend, Curve, ADD, DELETE, Loop and Mode; FORMULA: the selected LFO's formula, read only (a drag or the data wheel scrolls it, UP / DOWN a page). The LFO buttons are on all four |
 | MOD | The scene's modulation routings as a list, seven rows at a time: number, SOURCE (change it in place), TARGET (a tap selects the row), DEPTH (a slider, value beside it); NEW, CLEAR, CLEAR ALL, UP / DOWN (see [The MOD page](#the-mod-page)) |
 | FX | FX SLOTS: the 16 slots (A and B inserts, sends, globals 1-4), FX CHAIN (bypass), the scene's four send levels and the four returns. EFFECT: the selected slot's type and On, PRESETS (Surge's effect presets, see [FX presets](#fx-presets)), its twelve parameters (named for the type, three rows of 4) |
-| PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, the loaded patch's name; the 8 macros with the patch's own names; SCENE: the edited scene's Octave and Pitch (it transposes the whole scene), Gain and Vel > Gain (the Amp EG's output level and how much softer a soft note plays), Root Key (where keytrack is 0: the filters' keytrack and the Keytrack source); CHARACTER (the patch's: Warm, Neutral, Bright: the oscillators' tone); Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, TUNING (see [Tuning](#tuning)), PANIC |
+| PATCH | The patch browser (`<` `>`, `CAT`, PATCH on a Q-Link; the pop-over's BROWSE is the bigger one), LOAD, SAVE, SAVE AS, the loaded patch's name; the 8 macros with the patch's own names; SCENE: the edited scene's Octave and Pitch (it transposes the whole scene), Gain and Vel > Gain (the Amp EG's output level and how much softer a soft note plays), Root Key (where keytrack is 0: the filters' keytrack and the Keytrack source); CHARACTER (the patch's: Warm, Neutral, Bright: the oscillators' tone); Scene A/B, Scene Mode, Play Mode, Poly Limit, Portamento, Bend Up / Down, Split Point, Volume, TUNING (see [Tuning](#tuning)), PANIC |
 
 The other six voice LFOs and scene LFOs (Surge's 4-6) still run as the patches use them; the pages show 1-3 of each
 because the Force's own automation covers the rest. MSEGs are edited on STEP SEQ's MSEG sub-page; Formula LFOs play as the patch made them: FORMULA shows their code, but doesn't edit it.

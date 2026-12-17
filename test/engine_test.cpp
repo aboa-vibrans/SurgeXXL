@@ -2306,6 +2306,64 @@ void testTuning(void *s, const std::string &init) {
          ratio);
 }
 
+// SAVE AS: the keyboard names the patch, then its category; DONE saves it there, loaded and browsed to; the same name
+// again (in other capitals) replaces it; no name saves nothing; an empty category is SurgeXXL
+void testSaveAs(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  auto key = [&](const char *k) {
+    seti(s, "kb_key", kbKey(k));
+    reportedKeys(s, 1);
+  };
+  std::string name = get(s, "patch_name");
+  int before = atoi(get(s, "test_num_patches").c_str());
+  tap(s, "patch_save_as");
+  CHECK(get(s, "vp_view") == "3" && get(s, "kb_text") == "Name: " + name + "|" && get(s, "kb_info") == "DONE: then its category",
+        "SAVE AS: view %s, %s (the patch %s), %s", get(s, "vp_view").c_str(), get(s, "kb_text").c_str(), name.c_str(),
+        get(s, "kb_info").c_str());
+  key("CLEAR");
+  CHECK(get(s, "kb_info") == "Name the patch", "SAVE AS, no name: %s", get(s, "kb_info").c_str());
+  std::string pos = get(s, "pb_pos");
+  ::type(s, "my pad");
+  CHECK(get(s, "pb_pos") == pos, "SAVE AS's typing searched: %s", get(s, "pb_pos").c_str());
+  key("DONE");
+  CHECK(get(s, "vp_view") == "3" && get(s, "kb_info") != "Name the patch", "SAVE AS's category step: view %s, %s",
+        get(s, "vp_view").c_str(), get(s, "kb_info").c_str());
+  key("CLEAR");
+  CHECK(get(s, "kb_info") == "No category: SurgeXXL", "SAVE AS, no category: %s", get(s, "kb_info").c_str());
+  ::type(s, "sxxl test");
+  CHECK(get(s, "kb_info") == "DONE saves my pad", "SAVE AS's category: %s", get(s, "kb_info").c_str());
+  key("DONE");
+  std::string dir = get(s, "test_user_dir") + "/Patches/sxxl test";
+  CHECK(exists(dir + "/my pad.fxp") && get(s, "vp_view") == "0" && get(s, "patch_name") == "my pad" &&
+        get(s, "patch_browse") == "my pad" && atoi(get(s, "test_num_patches").c_str()) == before + 1,
+        "SAVE AS saved: file %d, view %s, loaded %s, browse %s, %s patches (%d before)", (int)exists(dir + "/my pad.fxp"),
+        get(s, "vp_view").c_str(), get(s, "patch_name").c_str(), get(s, "patch_browse").c_str(),
+        get(s, "test_num_patches").c_str(), before);
+  // again, in other capitals: it replaces it (the MPC's drive doesn't tell case apart)
+  tap(s, "patch_save_as");
+  CHECK(get(s, "kb_text") == "Name: my pad|", "SAVE AS starts from the saved name: %s", get(s, "kb_text").c_str());
+  key("CLEAR");
+  ::type(s, "MY PAD");
+  key("DONE");
+  CHECK(get(s, "kb_text") == "Category: sxxl test|" && get(s, "kb_info") == "DONE replaces your my pad",
+        "SAVE AS over it: %s, %s", get(s, "kb_text").c_str(), get(s, "kb_info").c_str());
+  key("DONE");
+  CHECK(atoi(get(s, "test_num_patches").c_str()) == before + 1 && get(s, "patch_name") == "my pad",
+        "replaced: %s patches, loaded %s", get(s, "test_num_patches").c_str(), get(s, "patch_name").c_str());
+  // no name: nothing saved, back to the page
+  tap(s, "patch_save_as");
+  key("CLEAR");
+  key("DONE");
+  CHECK(get(s, "vp_view") == "0" && atoi(get(s, "test_num_patches").c_str()) == before + 1,
+        "SAVE AS with no name: view %s, %s patches", get(s, "vp_view").c_str(), get(s, "test_num_patches").c_str());
+  // (the patch stays: the user folder is emptied before each run, and a second instance lists the same patches)
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   SAVE AS: named on the keyboard, then its category; saved, loaded, browsed to; replaced in other "
+         "capitals; no name saves nothing\n");
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2708,6 +2766,7 @@ int main(int argc, char **argv) {
   testFxPresets(s, init);
   testSceneRow(s, init);
   testTuning(s, init);
+  testSaveAs(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();
