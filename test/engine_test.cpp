@@ -2701,6 +2701,72 @@ void testSettings(void *s, const std::string &init, const char *dataDir) {
          "range; per scene, in the state, UNDO\n", hi, lo);
 }
 
+// STEP SEQ's envelope retriggers (F, A under each step: Surge's trigmask). With the Amp EG's sustain at 0 a held note
+// dies away; LFO 2 as a step sequencer retriggering the Amp EG on every step keeps it sounding, the Filter EG doesn't
+void testSeqTriggers(void *s, const std::string &init, const char *dataDir) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  setf(s, "aeg_a", 0.0);
+  setf(s, "aeg_d", 0.3);
+  setf(s, "aeg_s", 0.0);
+  seti(s, "lfo_sel", 1);                         // LFO 2
+  seti(s, "lfo_shape", 7);                       // Step Seq
+  setf(s, "lfo_rate", 0.7);                      // a step each 25 ms or so (a step a cycle)
+  auto tail = [&]() {                            // a held C4's level after its decay
+    note(s, 60, 100);
+    render(s, 44100);
+    Audio a;
+    render(s, 22050, &a);
+    note(s, 60, 0);
+    render(s, 44100);
+    return sqrt(a.sumsq / std::max(1L, a.n));
+  };
+  double none = tail();
+  for (int i = 1; i <= 16; ++i) seti(s, ("seq_feg_" + std::to_string(i)).c_str(), 1);
+  double feg = tail();
+  for (int i = 1; i <= 16; ++i) seti(s, ("seq_aeg_" + std::to_string(i)).c_str(), 1);
+  double both = tail();
+  for (int i = 1; i <= 16; ++i) seti(s, ("seq_feg_" + std::to_string(i)).c_str(), 0);
+  double aeg = tail();
+  CHECK(none < 0.0005 && feg < 0.0005 && both > 0.003 && aeg > 0.003,
+        "retriggers: none %.4f, Filter EG %.4f, both %.4f, Amp EG %.4f (rms after the decay)", none, feg, both, aeg);
+  // the toggles as Surge's bits: both on is the desktop's "both" bit; another LFO has its own
+  for (int i = 1; i <= 16; ++i) seti(s, ("seq_aeg_" + std::to_string(i)).c_str(), 0);
+  seti(s, "seq_feg_3", 1);
+  seti(s, "seq_aeg_3", 1);
+  seti(s, "seq_aeg_7", 1);
+  CHECK(get(s, "seq_feg_3") == "1" && get(s, "seq_aeg_3") == "1" && get(s, "seq_feg_7") == "0" &&
+        get(s, "seq_aeg_7") == "1", "step 3 F %s A %s, step 7 F %s A %s", get(s, "seq_feg_3").c_str(),
+        get(s, "seq_aeg_3").c_str(), get(s, "seq_feg_7").c_str(), get(s, "seq_aeg_7").c_str());
+  seti(s, "seq_feg_3", 0);
+  CHECK(get(s, "seq_feg_3") == "0" && get(s, "seq_aeg_3") == "1", "step 3, F off: F %s A %s",
+        get(s, "seq_feg_3").c_str(), get(s, "seq_aeg_3").c_str());
+  seti(s, "seq_feg_3", 1);
+  seti(s, "lfo_sel", 0);
+  CHECK(get(s, "seq_aeg_3") == "0" && get(s, "seq_aeg_7") == "0", "LFO 1 has its own: %s %s",
+        get(s, "seq_aeg_3").c_str(), get(s, "seq_aeg_7").c_str());
+  seti(s, "lfo_sel", 1);
+  std::string st = get(s, "state");
+  void *t = E->create(dataDir);
+  if (t) {
+    set(t, "state", st.c_str());
+    render(t, 1024);
+    seti(t, "lfo_sel", 1);
+    CHECK(get(t, "seq_feg_3") == "1" && get(t, "seq_aeg_3") == "1" && get(t, "seq_aeg_7") == "1" &&
+          get(t, "seq_feg_7") == "0", "the retriggers in the state: %s %s %s %s", get(t, "seq_feg_3").c_str(),
+          get(t, "seq_aeg_3").c_str(), get(t, "seq_aeg_7").c_str(), get(t, "seq_feg_7").c_str());
+    E->destroy(t);
+  }
+  mpcUndo.clear(), mpcRedo.clear();
+  mpcSeti(s, "seq_aeg_7", 0);
+  CHECK(get(s, "seq_aeg_7") == "0" && mpcUndoPress(s) && get(s, "seq_aeg_7") == "1", "UNDO of a retrigger: %s",
+        get(s, "seq_aeg_7").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   STEP SEQ retriggers: a held note after its decay %.4f, Filter EG on each step %.4f, Amp EG %.4f, both "
+         "%.4f; F / A as Surge's bits, per LFO, in the state, UNDO\n", none, feg, aeg, both);
+}
+
 // MUTE on the MOD page: a routing muted and unmuted (its light), in the state, an MPC UNDO step
 void testMute(void *s, const std::string &init) {
   set(s, "state", init.c_str());
@@ -3150,6 +3216,7 @@ int main(int argc, char **argv) {
   testCopyPaste(s, init);
   testSettings(s, init, data.c_str());
   testMute(s, init);
+  testSeqTriggers(s, init, data.c_str());
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();

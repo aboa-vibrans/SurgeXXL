@@ -23076,6 +23076,294 @@
     "On"
    ],
    "default": 0
+  },
+  {
+   "key": "seq_feg_1",
+   "name": "Step 1 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_2",
+   "name": "Step 2 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_3",
+   "name": "Step 3 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_4",
+   "name": "Step 4 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_5",
+   "name": "Step 5 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_6",
+   "name": "Step 6 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_7",
+   "name": "Step 7 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_8",
+   "name": "Step 8 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_9",
+   "name": "Step 9 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_10",
+   "name": "Step 10 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_11",
+   "name": "Step 11 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_12",
+   "name": "Step 12 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_13",
+   "name": "Step 13 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_14",
+   "name": "Step 14 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_15",
+   "name": "Step 15 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_feg_16",
+   "name": "Step 16 Filter EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_1",
+   "name": "Step 1 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_2",
+   "name": "Step 2 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_3",
+   "name": "Step 3 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_4",
+   "name": "Step 4 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_5",
+   "name": "Step 5 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_6",
+   "name": "Step 6 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_7",
+   "name": "Step 7 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_8",
+   "name": "Step 8 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_9",
+   "name": "Step 9 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_10",
+   "name": "Step 10 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_11",
+   "name": "Step 11 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_12",
+   "name": "Step 12 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_13",
+   "name": "Step 13 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_14",
+   "name": "Step 14 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_15",
+   "name": "Step 15 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "seq_aeg_16",
+   "name": "Step 16 Amp EG Retrigger",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
   }
  ]
 }

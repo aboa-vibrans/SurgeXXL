@@ -725,6 +725,10 @@ P += [trigger("settings", "Voice Settings"),
 # or unmutes the row's routing; ml_muted_r: its light
 P += [pick_trigger("ml_mute_%d" % r, "Mod List Mute %d" % r) for r in range(1, ML_ROWS + 1)]
 P += [eng_opts("ml_muted_%d" % r, "Mod List Muted %d" % r, ["Off", "On"]) for r in range(1, ML_ROWS + 1)]
+# STEP SEQ's envelope retriggers (2026-12-18; src/engine.cpp P_SEQ_FEG_1): per step, Surge's trigmask as two toggles, the
+# Filter EG's and the Amp EG's (both on: Surge's "both" bit). Only a voice LFO (LFO 1-6) retriggers the envelopes
+P += [eng_opts("seq_feg_%d" % i, "Step %d Filter EG Retrigger" % i, ["Off", "On"]) for i in range(1, 17)]
+P += [eng_opts("seq_aeg_%d" % i, "Step %d Amp EG Retrigger" % i, ["Off", "On"]) for i in range(1, 17)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]

@@ -597,6 +597,20 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   SurgePatch &patch() { return synth->storage.getPatch(); }
   int scene() { return clampi(patch().scene_active.val.i, 0, n_scenes - 1); }
   int lfoIndex() { return lfo; }          // LFO 1-6 = Surge's lfo0-5, S-LFO 1-6 = lfo6-11
+  // A step's envelope retriggers (STEP SEQ's F and A): Surge's trigmask has, per step, a bit for both envelopes (the
+  // desktop's plain click), one for the Filter EG only (16 + step) and one for the Amp EG only (32 + step)
+  bool seqTrig(int step, bool feg) {
+    uint64_t m = patch().stepsequences[scene()][lfoIndex()].trigmask;
+    return (m >> step & 1) || (m >> ((feg ? 16 : 32) + step) & 1);
+  }
+  void seqTrigSet(int step, bool feg, bool on) {
+    bool f = feg ? on : seqTrig(step, true), a = feg ? seqTrig(step, false) : on;
+    uint64_t &m = patch().stepsequences[scene()][lfoIndex()].trigmask;
+    m &= ~((UINT64_C(1) << step) | (UINT64_C(1) << (16 + step)) | (UINT64_C(1) << (32 + step)));
+    if (f && a) m |= UINT64_C(1) << step;
+    else if (f) m |= UINT64_C(1) << (16 + step);
+    else if (a) m |= UINT64_C(1) << (32 + step);
+  }
   std::string lfoName() {
     char t[16];
     snprintf(t, sizeof t, lfo < n_lfos_voice ? "LFO %d" : "S-LFO %d", lfo % n_lfos_voice + 1);
@@ -4752,6 +4766,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       default:
         if (i >= P_SEQ_1 && i <= P_SEQ_16) {
           patch().stepsequences[scene()][lfoIndex()].steps[i - P_SEQ_1] = clampf(v, -1.f, 1.f);
+        } else if (i >= P_SEQ_FEG_1 && i <= P_SEQ_FEG_16) {
+          seqTrigSet(i - P_SEQ_FEG_1, true, v >= 0.5f);
+        } else if (i >= P_SEQ_AEG_1 && i <= P_SEQ_AEG_16) {
+          seqTrigSet(i - P_SEQ_AEG_1, false, v >= 0.5f);
         } else if (i >= P_MACRO_1 && i <= P_MACRO_8) {
           synth->setMacroParameter01(i - P_MACRO_1, clampf(v, 0.f, 1.f));
           noteMoved(i);
@@ -4982,6 +5000,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           if (disp) return snprintf(buf, len, "%+.2f", s);
           return snprintf(buf, len, "%.6f", s);
         }
+        if (i >= P_SEQ_FEG_1 && i <= P_SEQ_FEG_16) return put(buf, len, seqTrig(i - P_SEQ_FEG_1, true) ? "1" : "0");
+        if (i >= P_SEQ_AEG_1 && i <= P_SEQ_AEG_16) return put(buf, len, seqTrig(i - P_SEQ_AEG_1, false) ? "1" : "0");
         if (i >= P_MACRO_1 && i <= P_MACRO_8) {
           float m = synth->getMacroParameterTarget01(i - P_MACRO_1);   // where it is going (Surge smooths macros)
           if (disp) return snprintf(buf, len, "%d %%", (int)lroundf(m * 100.f));

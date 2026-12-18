@@ -494,6 +494,13 @@ text(T, 30, 78, 600, "when its shape is Step Seq.", 22, DIM, align="left")
 for i in range(16):
     slider(T, "seq_%d" % (i + 1), 34 + i * 74, 116, 2.5, str(i + 1), colour="orange", fs=26, bipolar=True,
            value_size=38)
+# each step's envelope retriggers (Surge's trigmask): F the Filter EG, A the Amp EG, under the step's value
+for i in range(16):
+    for j, (k, lab) in enumerate((("seq_feg", "F"), ("seq_aeg", "A"))):
+        add(T, "lit", "%s_%d" % (k, i + 1), x=31 + i * 74 + j * 34, y=416, size=30)
+        text(T, 31 + i * 74 + j * 34, 450, 30, lab, 22, DIM)
+text(T, 520, 500, 240, "RETRIGGER (LFO 1-6)", 22, DIM)
+text(T, 520, 528, 240, "F: Filter EG   A: Amp EG", 22, DIM)
 knob(T, "seq_start", 480, 524, 50, "", value=True, value_size=32)
 knob(T, "seq_end", 800, 524, 50, "", value=True, value_size=32)
 text(T, 280, 512, 160, "LOOP START", 24, align="right")

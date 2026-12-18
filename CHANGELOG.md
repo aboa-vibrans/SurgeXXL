@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **Step sequencer retriggers**: F and A under each step on STEP SEQ restart the Filter EG and the Amp EG as the step
+  begins (Surge's trigger row, kept in patches before but not editable); for LFO 1-6, per LFO, MPC's UNDO takes a tap
+  back.
 - **Voice settings**: SETTINGS on PATCH opens the settings Surge has in its menus: the edited scene's mono note
   priority (Latest, Highest, Lowest, Legacy), mono envelopes (From Zero, Continue) and hard clip (+18 dBFS, 0 dBFS,
   Off), the output's hard clip, and MPE with its bend range (2 to 96 semitones; the instrument's, as in Surge).
