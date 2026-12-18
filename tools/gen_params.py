@@ -729,6 +729,8 @@ P += [eng_opts("ml_muted_%d" % r, "Mod List Muted %d" % r, ["Off", "On"]) for r 
 # Filter EG's and the Amp EG's (both on: Surge's "both" bit). Only a voice LFO (LFO 1-6) retriggers the envelopes
 P += [eng_opts("seq_feg_%d" % i, "Step %d Filter EG Retrigger" % i, ["Off", "On"]) for i in range(1, 17)]
 P += [eng_opts("seq_aeg_%d" % i, "Step %d Amp EG Retrigger" % i, ["Off", "On"]) for i in range(1, 17)]
+# SETTINGS: the scene's repeated key mode (Surge's polyVoiceRepeatedKeyMode, in the patch): Poly's key played again
+P += [eng_opts("poly_repeat", "Poly Repeated Key", ["New Voice", "Same Voice"])]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]

@@ -2278,7 +2278,8 @@
 #define P_SEQ_AEG_14 2275
 #define P_SEQ_AEG_15 2276
 #define P_SEQ_AEG_16 2277
-#define P_COUNT 2278
+#define P_POLY_REPEAT 2278
+#define P_COUNT 2279
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 85

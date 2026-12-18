@@ -2662,13 +2662,31 @@ void testSettings(void *s, const std::string &init, const char *dataDir) {
   double r = (double)hi / std::max(1, lo);
   CHECK(fabs(r - 2.0) < 0.15 && get(s, "mono_priority") == "2",
         "mono note priority: Highest %d, Lowest %d crossings (%.2f x), %s", hi, lo, r, get(s, "mono_priority").c_str());
+  // POLY REPEATED KEY: a key struck twice, held: two voices, or with Same Voice the one (Surge's piano mode)
+  seti(s, "play_mode", 0);
+  auto twice = [&]() {
+    note(s, 60, 100);
+    render(s, 2205);
+    note(s, 60, 100);
+    render(s, 2205);
+    int v = atoi(get(s, "test_voices").c_str());
+    note(s, 60, 0);
+    render(s, 44100 * 2);
+    return v;
+  };
+  int nv = twice();
+  seti(s, "poly_repeat", 1);
+  int sv = twice();
+  CHECK(nv == 2 && sv == 1, "a key struck twice: %d voices (New Voice), %d (Same Voice)", nv, sv);
+  seti(s, "play_mode", 1);
   seti(s, "mono_env", 1);
   seti(s, "scene_clip", 2);
   seti(s, "out_clip", 1);
   seti(s, "scene", 1);
-  CHECK(get(s, "mono_priority") != "2" && get(s, "mono_env") == "0" && get(s, "scene_clip") == "0",
-        "scene B has its own: priority %s, envelopes %s, clip %s", get(s, "mono_priority").c_str(),
-        get(s, "mono_env").c_str(), get(s, "scene_clip").c_str());
+  CHECK(get(s, "mono_priority") != "2" && get(s, "mono_env") == "0" && get(s, "scene_clip") == "0" &&
+        get(s, "poly_repeat") == "0", "scene B has its own: priority %s, envelopes %s, clip %s, repeated key %s",
+        get(s, "mono_priority").c_str(), get(s, "mono_env").c_str(), get(s, "scene_clip").c_str(),
+        get(s, "poly_repeat").c_str());
   seti(s, "scene", 0);
   seti(s, "mpe", 1);
   seti(s, "mpe_bend", 2);
@@ -2680,7 +2698,7 @@ void testSettings(void *s, const std::string &init, const char *dataDir) {
   if (t) {
     set(t, "state", st.c_str());
     render(t, 1024);
-    CHECK(get(t, "mono_priority") == "2" && get(t, "mono_env") == "1" && get(t, "scene_clip") == "2" &&
+    CHECK(get(t, "mono_priority") == "2" && get(t, "mono_env") == "1" && get(t, "poly_repeat") == "1" && get(t, "scene_clip") == "2" &&
           get(t, "out_clip") == "1" && get(t, "mpe") == "1" && get(t, "mpe_bend") == "2",
           "the settings in the state: priority %s, envelopes %s, clip %s, output %s, MPE %s, bend %s",
           get(t, "mono_priority").c_str(), get(t, "mono_env").c_str(), get(t, "scene_clip").c_str(),
@@ -2698,7 +2716,7 @@ void testSettings(void *s, const std::string &init, const char *dataDir) {
   CHECK(get(s, "mpe") == "0" && get(s, "out_clip") == "0", "the Init state: MPE %s, output clip %s",
         get(s, "mpe").c_str(), get(s, "out_clip").c_str());
   printf("ok   SETTINGS: mono note priority (Highest %d, Lowest %d crossings), envelopes, hard clips, MPE and its "
-         "range; per scene, in the state, UNDO\n", hi, lo);
+         "range, the repeated key (%d voices, %d); per scene, in the state, UNDO\n", hi, lo, nv, sv);
 }
 
 // STEP SEQ's envelope retriggers (F, A under each step: Surge's trigmask). With the Amp EG's sustain at 0 a held note

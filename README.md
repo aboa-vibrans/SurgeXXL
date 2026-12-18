@@ -376,6 +376,8 @@ the SurgeXXL folder (subfolders are fine); SurgeXXL reads them when it starts.
     **Lowest**. **Legacy** is Surge's old behaviour (the latest, but a released note goes back to the highest held).
   - **MONO ENVELOPES**: **From Zero** restarts the envelopes from zero on a new note; **Continue** carries on from
     where they are (smoother legato).
+  - **POLY REPEATED KEY**: in Poly, a key played again while its note still sounds gets a **New Voice** (Surge's
+    default: the notes overlap) or the **Same Voice** (Surge's piano mode: the note restarts in its own voice).
   - **HARD CLIP**: the scene's output clipped at **+18 dBFS** (Surge's default), at **0 dBFS**, or **Off**.
 - **OUTPUT HARD CLIP**: the synth's output, at **+18 dBFS** or **0 dBFS** (saved with the patch).
 - **MPE** **ON** reads each note on its own MIDI channel, from an MPE controller (per-note bend, pressure and slide);

@@ -1258,6 +1258,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     switch (i) {
       case P_MONO_PRIORITY: sc.monoVoicePriorityMode = (MonoVoicePriorityMode)kMonoPri[clampi(n, 0, 3)]; break;
       case P_MONO_ENV: sc.monoVoiceEnvelopeMode = n ? RESTART_FROM_LATEST : RESTART_FROM_ZERO; break;
+      case P_POLY_REPEAT: sc.polyVoiceRepeatedKeyMode = n ? ONE_VOICE_PER_KEY : NEW_VOICE_EVERY_NOTEON; break;
       case P_SCENE_CLIP: st.sceneHardclipMode[scene()] = (SurgeStorage::HardClipMode)(clampi(n, 0, 2) + 1); break;
       case P_OUT_CLIP: st.hardclipMode = (SurgeStorage::HardClipMode)(clampi(n, 0, 1) + 1); break;
       case P_MPE:
@@ -1281,6 +1282,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
           if (kMonoPri[k] == sc.monoVoicePriorityMode) return k;
         return 0;
       case P_MONO_ENV: return sc.monoVoiceEnvelopeMode == RESTART_FROM_LATEST ? 1 : 0;
+      case P_POLY_REPEAT: return sc.polyVoiceRepeatedKeyMode == ONE_VOICE_PER_KEY ? 1 : 0;
       case P_SCENE_CLIP: return clampi((int)st.sceneHardclipMode[scene()] - 1, 0, 2);
       case P_OUT_CLIP: return clampi((int)st.hardclipMode - 1, 0, 1);
       case P_MPE: return synth->mpeEnabled ? 1 : 0;
@@ -3330,7 +3332,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_PATCH_SAVE_AS: if (fires(i, v)) psOpen(); return true;
       case P_OSC_COPY: if (fires(i, v)) oscCopy(); return true;
       case P_SETTINGS: if (fires(i, v)) stOpen(); return true;
-      case P_MONO_PRIORITY: case P_MONO_ENV: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
+      case P_MONO_PRIORITY: case P_MONO_ENV: case P_POLY_REPEAT: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
         return stSet(i, n);
       case P_ML_MUTED_1: case P_ML_MUTED_2: case P_ML_MUTED_3: case P_ML_MUTED_4: case P_ML_MUTED_5: case P_ML_MUTED_6:
       case P_ML_MUTED_7:
@@ -3407,7 +3409,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_VP_BACK: return snprintf(buf, len, "%d", vpView && haveRevert ? 1 : 0);
       case P_OSC_COPY: case P_LFO_COPY: case P_SCENE_COPY: case P_FX_COPY: case P_SETTINGS:
         return snprintf(buf, len, "0");
-      case P_MONO_PRIORITY: case P_MONO_ENV: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
+      case P_MONO_PRIORITY: case P_MONO_ENV: case P_POLY_REPEAT: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
         return snprintf(buf, len, "%d", stGet(i));
       case P_ML_MUTED_1: case P_ML_MUTED_2: case P_ML_MUTED_3: case P_ML_MUTED_4: case P_ML_MUTED_5: case P_ML_MUTED_6:
       case P_ML_MUTED_7:

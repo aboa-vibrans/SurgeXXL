@@ -23364,6 +23364,15 @@
     "On"
    ],
    "default": 0
+  },
+  {
+   "key": "poly_repeat",
+   "name": "Poly Repeated Key",
+   "options": [
+    "New Voice",
+    "Same Voice"
+   ],
+   "default": 0
   }
  ]
 }

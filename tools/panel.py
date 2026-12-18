@@ -1137,9 +1137,10 @@ def st_view(tab):
     vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
     lx = ST_L[0] + 18
     vp(seg(tab, "scene", [(lx + 168, 104, 100, 48), (lx + 276, 104, 100, 48)], ["A", "B"], fs=30))
-    vp(seg(tab, "mono_priority", grid(lx, 222, 136, 50, 4, 4, gx=8), fs=26))
-    vp(seg(tab, "mono_env", grid(lx, 336, 280, 50, 2, 2, gx=8), ["From Zero", "Continue"], fs=26))
-    vp(seg(tab, "scene_clip", grid(lx, 450, 184, 50, 3, 3, gx=8), fs=26))
+    vp(seg(tab, "mono_priority", grid(lx, 202, 136, 50, 4, 4, gx=8), fs=26))
+    vp(seg(tab, "mono_env", grid(lx, 298, 280, 50, 2, 2, gx=8), ["From Zero", "Continue"], fs=26))
+    vp(seg(tab, "poly_repeat", grid(lx, 394, 280, 50, 2, 2, gx=8), fs=26))
+    vp(seg(tab, "scene_clip", grid(lx, 490, 184, 50, 3, 3, gx=8), fs=26))
     rx = ST_R[0] + 18
     vp(seg(tab, "out_clip", grid(rx, 138, 184, 50, 2, 2, gx=8), fs=26))
     vp(seg(tab, "mpe", grid(rx, 252, 120, 50, 2, 2, gx=8), ["OFF", "ON"], fs=26))
@@ -1152,16 +1153,18 @@ VP_ART["settings"] += [
     ("text", 70, 14, 400, "VOICE SETTINGS", 30, (0xff, 0xff, 0xff), "left"),
     ("frame", ST_L[0], ST_Y, ST_L[1], ST_H, "SCENE"), ("frame", ST_R[0], ST_Y, ST_R[1], ST_H, "OUTPUT AND MPE"),
     ("text", _lx, 116, 160, "EDIT SCENE", 26, (0xcf, 0xcf, 0xcf), "left"),
-    ("header", _lx, 186, 568, "MONO NOTE PRIORITY"), ("header", _lx, 300, 568, "MONO ENVELOPES"),
-    ("header", _lx, 414, 568, "HARD CLIP"),
-    ("text", _lx, 530, 568, "Mono: for the Mono play modes and Latch.", 22, (0x9a, 0x9a, 0x9a), "left"),
-    ("text", _lx, 558, 568, "Continue: a legato note doesn't restart the envelopes.", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("header", _lx, 166, 568, "MONO NOTE PRIORITY"), ("header", _lx, 262, 568, "MONO ENVELOPES"),
+    ("header", _lx, 358, 568, "POLY REPEATED KEY"), ("header", _lx, 454, 568, "HARD CLIP"),
+    ("text", _lx, 552, 568, "Mono: Mono modes and Latch. Continue: legato doesn't restart them.", 22,
+     (0x9a, 0x9a, 0x9a), "left"),
+    ("text", _lx, 580, 568, "Same Voice: a key played again reuses its voice (Poly).", 22, (0x9a, 0x9a, 0x9a),
+     "left"),
     ("header", _rx, 102, 590, "OUTPUT HARD CLIP"), ("header", _rx, 216, 590, "MPE"),
     ("header", _rx, 330, 590, "MPE BEND RANGE"),
     ("text", _rx, 446, 590, "MPE: each note on its own MIDI channel, from an", 22, (0x9a, 0x9a, 0x9a), "left"),
     ("text", _rx, 474, 590, "MPE controller. MPE and its range are kept with the", 22, (0x9a, 0x9a, 0x9a), "left"),
     ("text", _rx, 502, 590, "project, the same for every patch.", 22, (0x9a, 0x9a, 0x9a), "left"),
-    ("text", _rx, 558, 590, "Hard clip and mono settings are saved with the patch.", 22, (0x9a, 0x9a, 0x9a), "left")]
+    ("text", _rx, 558, 590, "The scene settings and hard clip are saved with the patch.", 22, (0x9a, 0x9a, 0x9a), "left")]
 VP_ART["tuning"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("field",) + VP_FIND,
                      ("text", TN_HEADER[0], 14, 170, TN_HEADER[2], TN_HEADER[1], (0xff, 0xff, 0xff), "left")]
 for _x, (_cx, _cw, _title) in VP_COLS.items():

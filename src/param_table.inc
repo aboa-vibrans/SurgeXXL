@@ -2278,3 +2278,4 @@
 {"seq_aeg_14", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
 {"seq_aeg_15", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
 {"seq_aeg_16", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
+{"poly_repeat", B_ENGINE, "", 0, {}, 0.0f, 1.0f},
