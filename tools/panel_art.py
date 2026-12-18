@@ -1133,7 +1133,7 @@ def vp_pictures(sk):
         return sk.vp
     sk.vp = {}
     page0 = PAGE[0]
-    for view in ("browse", "rows", "voice", "keys", "tables", "mods", "modsbare", "effects", "tuning"):
+    for view in ("browse", "rows", "voice", "keys", "tables", "mods", "modsbare", "effects", "tuning", "settings"):
         PAGE[0] = "pop-over " + view
         img = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
         d = ImageDraw.Draw(img)
@@ -1920,6 +1920,7 @@ def build_page(sk, t, sub=None):
     if has_fp:                                         # the FX presets (the FX page's)
         fp_under, fp_over = fp_pads(sk)
         vp_under, vp_over = vp_under + fp_under, vp_over + fp_over
+    has_st = any(c.get("view") == "settings" for c in cs)   # the voice settings (PATCH's)
     has_tn = any(c.get("view") == "tuning" for c in cs)
     if has_tn:                                         # the tuning browser (PATCH's)
         tn_under, tn_over = tn_pads(sk)
@@ -1942,7 +1943,7 @@ def build_page(sk, t, sub=None):
                              else []))
                 for v in ("browse", "rows", "voice", "keys") + (("tables",) if any(c.get("view") == "tables" for c in cs)
                                                                 else ()) + (("mods", "modsbare") if has_mp else ())
-                + (("effects",) if has_fp else ()) + (("tuning",) if has_tn else ())]
+                + (("effects",) if has_fp else ()) + (("tuning",) if has_tn else ()) + (("settings",) if has_st else ())]
 
     def placement(key, child, occ):
         """the placement of key this child of the framework's is: a key on the page and in the pop-over has a child (a

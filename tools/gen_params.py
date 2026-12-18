@@ -428,7 +428,7 @@ GRID_LIST_KEYS = MOD_LIST_KEYS + ML_SRC_KEYS
 PB_ROWS = 7
 PB_ROWS_MAX = 9            # without the macro knobs (OPTIONS: pb_macros Off), two rows more (their params at the end)
 PB_LISTS = ("s", "t", "p")
-VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods", "Effects", "Tuning"]   # Tables: the wavetable
+VP_VIEWS = ["Closed", "Browse", "Voice", "Keys", "Tables", "Mods", "Effects", "Tuning", "Settings"]   # Tables: the wavetable
 # browser (WB_ below), the OSC page's; Mods: the modulator presets (MP_ below), from pick mode's PRESET; Effects: the FX
 # presets (FP_ below), the FX page's; Tuning: the tuning browser (tuning below), PATCH's
 P += [trigger("vp_open", "Voice Patch Pop-over"), trigger("vp_close", "Voice Patch Close"),
@@ -710,6 +710,21 @@ P += [trigger("osc_copy", "Copy Oscillator"), pick_trigger("osc_paste", "Paste O
       eng_opts("scene_paste_ok", "Scene Paste Ready", ["Off", "On"]),
       eng_opts("fx_paste_ok", "FX Paste Ready", ["Off", "On"]),
       eng_opts("fx_swap_ok", "FX Swap Ready", ["Off", "On"])]
+
+# Voice and MIDI settings (2026-12-18; src/engine.cpp, Voice and MIDI settings): PATCH's SETTINGS opens the pop-over's
+# Settings view: the edited scene's mono note priority, mono envelopes and hard clip; the output's hard clip; MPE and
+# its bend range
+P += [trigger("settings", "Voice Settings"),
+      eng_opts("mono_priority", "Mono Note Priority", ["Latest", "Highest", "Lowest", "Legacy"]),
+      eng_opts("mono_env", "Mono Envelopes", ["From Zero", "Continue"]),
+      eng_opts("scene_clip", "Scene Hard Clip", ["+18 dBFS", "0 dBFS", "Off"]),
+      eng_opts("out_clip", "Output Hard Clip", ["+18 dBFS", "0 dBFS"]),
+      eng_opts("mpe", "MPE", ["Off", "On"]),
+      eng_opts("mpe_bend", "MPE Bend Range", ["2 st", "12 st", "24 st", "48 st", "96 st"])]
+# the MOD list's MUTE (2026-12-18): per row, a tap on it (ml_mute_r, an MPC UNDO step as the row's source list) mutes
+# or unmutes the row's routing; ml_muted_r: its light
+P += [pick_trigger("ml_mute_%d" % r, "Mod List Mute %d" % r) for r in range(1, ML_ROWS + 1)]
+P += [eng_opts("ml_muted_%d" % r, "Mod List Muted %d" % r, ["Off", "On"]) for r in range(1, ML_ROWS + 1)]
 
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]

@@ -557,7 +557,8 @@ lfo_buttons(T, 650, 50, 598, 44, [str(i + 1) for i in range(6)] + ["S%d" % (i + 
 # shown while it has a routing (ml_row_r). The rows' depths are the page's Q-Links.
 T = 5
 ML = {"x": 24, "y": 84, "rh": 58, "pitch": 64}
-ML_COLS = {"num": (24, 56), "src": (88, 250), "tgt": (350, 452), "depth": (814, 300), "value": (1120, 140)}
+ML_COLS = {"num": (24, 56), "src": (88, 250), "tgt": (350, 362), "mute": (718, 88), "depth": (814, 300),
+           "value": (1120, 140)}
 ML_BAR_Y, ML_BAR_H = 546, 54
 
 
@@ -567,8 +568,9 @@ def ml_row_y(r):
 
 frame(T, 12, 26, 1256, 590, "MODULATION")
 for name, (x, w) in (("#", ML_COLS["num"]), ("SOURCE", ML_COLS["src"]), ("TARGET", ML_COLS["tgt"]),
-                     ("DEPTH", ML_COLS["depth"])):
-    text(T, x + (8 if name != "#" else 0), 46, w, name, 22, DIM, align="center" if name == "#" else "left")
+                     ("MUTE", ML_COLS["mute"]), ("DEPTH", ML_COLS["depth"])):
+    text(T, x + (8 if name not in ("#", "MUTE") else 0), 46, w, name, 22, DIM,
+         align="center" if name in ("#", "MUTE") else "left")
 line(T, 24, 78, 1232, 2, (0x4a, 0x4a, 0x4a))
 for r in range(gen_params.ML_ROWS):
     y = ml_row_y(r)
@@ -580,6 +582,11 @@ for r in range(gen_params.ML_ROWS):
           field="row")
     readout(T, "ml_tgt_%d" % n, ML_COLS["tgt"][0] + 6, y, ML_COLS["tgt"][1] - 12, ML["rh"], size=38,
             colour="ffffff").update(when="ml_row_%d:On" % n)
+    # MUTE: its light, and a tap zone over the cell (an UNDO step: ml_mute)
+    mx, mw = ML_COLS["mute"]
+    add(T, "lit", "ml_muted_%d" % n, x=mx + (mw - 36) // 2, y=y + (ML["rh"] - 36) // 2, size=36,
+        when="ml_row_%d:On" % n)
+    button(T, "ml_mute_%d" % n, mx, y, mw, ML["rh"], "", style="clear").update(when="ml_row_%d:On" % n)
     add(T, "hslider", "ml_depth_%d" % n, x=ML_COLS["depth"][0], y=y, w=ML_COLS["depth"][1], h=ML["rh"],
         value_rect=(ML_COLS["value"][0], y, ML_COLS["value"][1], ML["rh"]), value_size=36,
         when="ml_row_%d:On" % n, qlink=True, **({"also": "ml_pending:Off"} if n == 1 else {}))
@@ -673,8 +680,9 @@ for i, (k, lab) in enumerate((("volume", "Volume"), ("poly_limit", "Poly Limit")
     knob(T, k, 872 + i * 156, 336, 70, lab, fs=26, value_size=38)
 for i, (k, lab) in enumerate((("bend_up", "Bend Up"), ("bend_dn", "Bend Down"), ("split_key", "Split Point"))):
     knob(T, k, 872 + i * 156, 472, 70, lab, fs=26, value_size=38)
-button(T, "tuning", 806, 578, 190, 32, "TUNING", fs=24)
-button(T, "panic", 1010, 578, 220, 32, "PANIC", style="red", fs=24)
+button(T, "tuning", 806, 578, 134, 32, "TUNING", fs=24)
+button(T, "settings", 946, 578, 140, 32, "SETTINGS", fs=24)     # (voice and MIDI: the pop-over's Settings view)
+button(T, "panic", 1092, 578, 138, 32, "PANIC", style="red", fs=24)
 
 # ---------------------------------------------------------------------------------------------------------- SCENE corner
 # A / B on every page, right of the pop-over's triangle: the scene the pages edit, one tap from anywhere (as PATCH's
@@ -729,9 +737,9 @@ VP_OPTS_ROWS = [("pb_group", "Group the patches by source"), ("pb_info", "Source
                 ("pb_macros", "Macro knobs under the lists")]
 VP_KEYS_Y, VP_KEY_P, VP_KEY_H = 150, 94, 86   # the keyboard's rows
 VP_ART = {"head": [], "browse": [], "voice": [], "keys": [], "tables": [], "mods": [], "modsbare": [], "effects": [],
-          "tuning": []}
+          "tuning": [], "settings": []}
 VP_VIEW_WHEN = {"browse": "vp_view:Browse", "voice": "vp_view:Voice", "keys": "vp_view:Keys", "tables": "vp_view:Tables",
-                "mods": "vp_view:Mods", "effects": "vp_view:Effects", "tuning": "vp_view:Tuning",
+                "mods": "vp_view:Mods", "effects": "vp_view:Effects", "tuning": "vp_view:Tuning", "settings": "vp_view:Settings",
                 None: "vp_shown:On"}
 
 
@@ -1108,6 +1116,45 @@ def tn_view(tab):
 
 
 tn_view(TABS.index("PATCH"))
+
+# The Settings view (2026-12-18; the engine's Voice and MIDI settings), PATCH's SETTINGS: left the edited scene's
+# (Scene A / B to choose it), right the output's and MPE (the instrument's, kept with the project)
+ST_L, ST_R, ST_Y, ST_H = (16, 604), (636, 628), 84, 528
+
+
+def st_view(tab):
+    def vp(c):
+        c.update(vp=True, view="settings", when=VP_VIEW_WHEN["settings"])
+        return c
+
+    vp(button(tab, "vp_close", 1136, 6, 132, 48, "CLOSE", style="orange", fs=28))
+    lx = ST_L[0] + 18
+    vp(seg(tab, "scene", [(lx + 168, 104, 100, 48), (lx + 276, 104, 100, 48)], ["A", "B"], fs=30))
+    vp(seg(tab, "mono_priority", grid(lx, 222, 136, 50, 4, 4, gx=8), fs=26))
+    vp(seg(tab, "mono_env", grid(lx, 336, 280, 50, 2, 2, gx=8), ["From Zero", "Continue"], fs=26))
+    vp(seg(tab, "scene_clip", grid(lx, 450, 184, 50, 3, 3, gx=8), fs=26))
+    rx = ST_R[0] + 18
+    vp(seg(tab, "out_clip", grid(rx, 138, 184, 50, 2, 2, gx=8), fs=26))
+    vp(seg(tab, "mpe", grid(rx, 252, 120, 50, 2, 2, gx=8), ["OFF", "ON"], fs=26))
+    vp(seg(tab, "mpe_bend", grid(rx, 366, 110, 50, 5, 5, gx=8), fs=26))
+
+
+st_view(TABS.index("PATCH"))
+_lx, _rx = ST_L[0] + 18, ST_R[0] + 18
+VP_ART["settings"] += [
+    ("text", 70, 14, 400, "VOICE SETTINGS", 30, (0xff, 0xff, 0xff), "left"),
+    ("frame", ST_L[0], ST_Y, ST_L[1], ST_H, "SCENE"), ("frame", ST_R[0], ST_Y, ST_R[1], ST_H, "OUTPUT AND MPE"),
+    ("text", _lx, 116, 160, "EDIT SCENE", 26, (0xcf, 0xcf, 0xcf), "left"),
+    ("header", _lx, 186, 568, "MONO NOTE PRIORITY"), ("header", _lx, 300, 568, "MONO ENVELOPES"),
+    ("header", _lx, 414, 568, "HARD CLIP"),
+    ("text", _lx, 530, 568, "Mono: for the Mono play modes and Latch.", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("text", _lx, 558, 568, "Continue: a legato note doesn't restart the envelopes.", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("header", _rx, 102, 590, "OUTPUT HARD CLIP"), ("header", _rx, 216, 590, "MPE"),
+    ("header", _rx, 330, 590, "MPE BEND RANGE"),
+    ("text", _rx, 446, 590, "MPE: each note on its own MIDI channel, from an", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("text", _rx, 474, 590, "MPE controller. MPE and its range are kept with the", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("text", _rx, 502, 590, "project, the same for every patch.", 22, (0x9a, 0x9a, 0x9a), "left"),
+    ("text", _rx, 558, 590, "Hard clip and mono settings are saved with the patch.", 22, (0x9a, 0x9a, 0x9a), "left")]
 VP_ART["tuning"] += [("line", 0, VP_MACRO_Y - 2, W, 2, (0x4a, 0x4a, 0x4a)), ("field",) + VP_FIND,
                      ("text", TN_HEADER[0], 14, 170, TN_HEADER[2], TN_HEADER[1], (0xff, 0xff, 0xff), "left")]
 for _x, (_cx, _cw, _title) in VP_COLS.items():

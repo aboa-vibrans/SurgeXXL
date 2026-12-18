@@ -336,6 +336,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   struct Route {
     ModSlot m;
     float depth;
+    bool muted = false;
   };
   struct PickState {
     bool on, picked, asking, mlAsk;
@@ -1221,6 +1222,64 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
 
   int removedFx = 0;                    // FX slots the last load turned off (removed types; the offline test counts them)
+
+  // ---- Voice and MIDI settings ----
+  // PATCH's SETTINGS opens them in the pop-over (its Settings view, vp_view 8), as Surge's menus have them: the edited
+  // scene's mono note priority and envelopes (for the Mono play modes and Latch) and hard clip, the output's hard clip
+  // (all saved with the patch), MPE and its pitch bend range (as on the desktop, the instrument's, kept with the
+  // project in the DAW state: a patch load leaves them). Each a plain parameter: MPC's UNDO sets it back.
+  static constexpr int kMonoPri[4] = {ALWAYS_LATEST, ALWAYS_HIGHEST, ALWAYS_LOWEST, NOTE_ON_LATEST_RETRIGGER_HIGHEST};
+  static constexpr int kMpeBends[5] = {2, 12, 24, 48, 96};
+  void stOpen() {
+    if (vpView == 8 || loading) return;
+    if (pickOn) pickEnd();                       // (pick mode and the other pop-overs exclude each other)
+    mlAsk = false, mlMsg.clear();
+    vpView = 8;
+    pbFocus = 0, pbOpts = false, touch = Touch(), fling = Fling();
+    bump();
+  }
+  bool stSet(int i, int n) {
+    auto &st = synth->storage;
+    auto &sc = patch().scene[scene()];
+    switch (i) {
+      case P_MONO_PRIORITY: sc.monoVoicePriorityMode = (MonoVoicePriorityMode)kMonoPri[clampi(n, 0, 3)]; break;
+      case P_MONO_ENV: sc.monoVoiceEnvelopeMode = n ? RESTART_FROM_LATEST : RESTART_FROM_ZERO; break;
+      case P_SCENE_CLIP: st.sceneHardclipMode[scene()] = (SurgeStorage::HardClipMode)(clampi(n, 0, 2) + 1); break;
+      case P_OUT_CLIP: st.hardclipMode = (SurgeStorage::HardClipMode)(clampi(n, 0, 1) + 1); break;
+      case P_MPE:
+        if ((n != 0) != synth->mpeEnabled) synth->allNotesOff();   // (notes held under the other way of reading MIDI)
+        synth->mpeEnabled = n != 0;
+        if (st.mpePitchBendRange <= 0) st.mpePitchBendRange = 48;
+        break;
+      case P_MPE_BEND: st.mpePitchBendRange = (float)kMpeBends[clampi(n, 0, 4)]; break;
+      default: return false;
+    }
+    if (i != P_MPE && i != P_MPE_BEND) patch().isDirty = true;
+    bump();
+    return true;
+  }
+  int stGet(int i) {
+    auto &st = synth->storage;
+    auto &sc = patch().scene[scene()];
+    switch (i) {
+      case P_MONO_PRIORITY:
+        for (int k = 0; k < 4; ++k)
+          if (kMonoPri[k] == sc.monoVoicePriorityMode) return k;
+        return 0;
+      case P_MONO_ENV: return sc.monoVoiceEnvelopeMode == RESTART_FROM_LATEST ? 1 : 0;
+      case P_SCENE_CLIP: return clampi((int)st.sceneHardclipMode[scene()] - 1, 0, 2);
+      case P_OUT_CLIP: return clampi((int)st.hardclipMode - 1, 0, 1);
+      case P_MPE: return synth->mpeEnabled ? 1 : 0;
+      case P_MPE_BEND: {                         // (the nearest: an MPE controller may set another)
+        int best = 3;
+        float r = st.mpePitchBendRange > 0 ? st.mpePitchBendRange : 48;
+        for (int k = 0; k < 5; ++k)
+          if (fabsf(kMpeBends[k] - r) < fabsf(kMpeBends[best] - r)) best = k;
+        return best;
+      }
+      default: return -1;
+    }
+  }
 
   // ---- Copy / paste ----
   // As Surge's menus: COPY / PASTE on OSC (the oscillator shown, with the modulation of its controls: Surge's Copy With
@@ -3256,6 +3315,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
       case P_PATCH_SAVE_AS: if (fires(i, v)) psOpen(); return true;
       case P_OSC_COPY: if (fires(i, v)) oscCopy(); return true;
+      case P_SETTINGS: if (fires(i, v)) stOpen(); return true;
+      case P_MONO_PRIORITY: case P_MONO_ENV: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
+        return stSet(i, n);
+      case P_ML_MUTED_1: case P_ML_MUTED_2: case P_ML_MUTED_3: case P_ML_MUTED_4: case P_ML_MUTED_5: case P_ML_MUTED_6:
+      case P_ML_MUTED_7:
+        return true;                             // the engine's to report
       case P_LFO_COPY: if (fires(i, v)) lfoCopy(); return true;
       case P_SCENE_COPY: if (fires(i, v)) sceneCopy(); return true;
       case P_FX_COPY: if (fires(i, v)) fxCopy(); return true;
@@ -3326,8 +3391,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_VP_VIEW: return snprintf(buf, len, "%d", vpView);
       case P_VP_SHOWN: return snprintf(buf, len, "%d", vpView >= 1 && vpView <= 3 ? 1 : 0);
       case P_VP_BACK: return snprintf(buf, len, "%d", vpView && haveRevert ? 1 : 0);
-      case P_OSC_COPY: case P_LFO_COPY: case P_SCENE_COPY: case P_FX_COPY:
+      case P_OSC_COPY: case P_LFO_COPY: case P_SCENE_COPY: case P_FX_COPY: case P_SETTINGS:
         return snprintf(buf, len, "0");
+      case P_MONO_PRIORITY: case P_MONO_ENV: case P_SCENE_CLIP: case P_OUT_CLIP: case P_MPE: case P_MPE_BEND:
+        return snprintf(buf, len, "%d", stGet(i));
+      case P_ML_MUTED_1: case P_ML_MUTED_2: case P_ML_MUTED_3: case P_ML_MUTED_4: case P_ML_MUTED_5: case P_ML_MUTED_6:
+      case P_ML_MUTED_7:
+        return snprintf(buf, len, "%d", mlMuted(i - P_ML_MUTED_1) ? 1 : 0);
       case P_OSC_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_osc) ? 1 : 0);
       case P_LFO_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_lfo) ? 1 : 0);
       case P_SCENE_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_scene) ? 1 : 0);
@@ -4214,6 +4284,23 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
   }
   static int mlRowOf(int i) { return i >= P_ML_ROW_1 && i < P_ML_ROW_1 + kRows * kRowStride ? (i - P_ML_ROW_1) / kRowStride : -1; }
   static bool mlSrcParam(int i) { return mlRowOf(i) >= 0 && (i - P_ML_ROW_1) % kRowStride == P_ML_SRC_1 - P_ML_ROW_1; }
+  static int mlMuteRow(int i) { return i >= P_ML_MUTE_1 && i < P_ML_MUTE_1 + kRows ? i - P_ML_MUTE_1 : -1; }
+  bool mlMuted(int r) {
+    ModSlot m;
+    return mlRow(r, m) && m.ptag >= 0 && synth->isModulationMuted(m.ptag, (modsources)m.src, m.srcScene, m.index);
+  }
+  // MUTE in row r: its routing muted (Surge's: it stays, with its depth, and does nothing) or unmuted
+  void mlMute(int r) {
+    mlAsk = false;
+    ModSlot m;
+    if (!mlRow(r, m) || m.ptag < 0) return bump();
+    bool mute = !synth->isModulationMuted(m.ptag, (modsources)m.src, m.srcScene, m.index);
+    synth->muteModulation(m.ptag, (modsources)m.src, m.srcScene, m.index, mute);
+    patch().isDirty = true;
+    mlSelM = m, mlHasSel = true;
+    mlMsg = std::string(mute ? "Muted " : "Unmuted ") + srcNameOf(m.src) + " > " + paramName(m.ptag);
+    bump();
+  }
   std::string srcNameOf(int src) {
     if (src >= 1 && src <= kSources) return kSourceNames[src - 1];
     return src >= 0 && src < n_modsources ? modsource_names[src] : "-";
@@ -4283,7 +4370,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_OSC_PASTE: case P_LFO_PASTE: case P_SCENE_PASTE: case P_FX_PASTE: case P_FX_SWAP:
         return true;
       default:
-        return startPageOf(i) >= 0;
+        return startPageOf(i) >= 0 || mlMuteRow(i) >= 0;
     }
   }
 
@@ -4380,13 +4467,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_OSC_PASTE: case P_LFO_PASTE: case P_SCENE_PASTE: case P_FX_PASTE: case P_FX_SWAP:   // (Copy / paste)
         return true;
       default:
-        return listPageOf(i) >= 0 || startPageOf(i) >= 0 || mlSrcParam(i);
+        return listPageOf(i) >= 0 || startPageOf(i) >= 0 || mlSrcParam(i) || mlMuteRow(i) >= 0;
     }
   }
 
   std::vector<Route> routes() {
     std::vector<Route> out;
-    for (auto &m : modSlots()) out.push_back({m, synth->getModDepth01(m.ptag, (modsources)m.src, m.srcScene, m.index)});
+    for (auto &m : modSlots())
+      out.push_back({m, synth->getModDepth01(m.ptag, (modsources)m.src, m.srcScene, m.index),
+                     synth->isModulationMuted(m.ptag, (modsources)m.src, m.srcScene, m.index)});
     return out;
   }
   static bool sameSlot(const ModSlot &a, const ModSlot &b) {
@@ -4396,7 +4485,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (a.size() != b.size()) return false;
     for (auto &r : a) {
       auto it = std::find_if(b.begin(), b.end(), [&](const Route &q) { return sameSlot(q.m, r.m); });
-      if (it == b.end() || fabsf(it->depth - r.depth) > 1e-4f) return false;
+      if (it == b.end() || fabsf(it->depth - r.depth) > 1e-4f || it->muted != r.muted) return false;
     }
     return true;
   }
@@ -4405,7 +4494,10 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     for (auto &r : from)
       if (std::none_of(to.begin(), to.end(), [&](const Route &q) { return sameSlot(q.m, r.m); }))
         synth->clearModulation(r.m.ptag, (modsources)r.m.src, r.m.srcScene, r.m.index, true);
-    for (auto &r : to) synth->setModDepth01(r.m.ptag, (modsources)r.m.src, r.m.srcScene, r.m.index, r.depth);
+    for (auto &r : to) {
+      synth->setModDepth01(r.m.ptag, (modsources)r.m.src, r.m.srcScene, r.m.index, r.depth);
+      synth->muteModulation(r.m.ptag, (modsources)r.m.src, r.m.srcScene, r.m.index, r.muted);
+    }
   }
   PickState pickState() {
     PickState st{pickOn, false, asking, mlAsk, pickSrc, pickPage, pickTgt, {-1, 0, 0, 0}, pickMsg, learnTag, learnMacro,
@@ -4498,6 +4590,8 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       pickStart(n, i, t);
     } else if (mlSrcParam(i)) {
       mlReroute(mlRowOf(i), n);
+    } else if (mlMuteRow(i) >= 0) {
+      mlMute(mlMuteRow(i));
     } else {
       action(i);
     }

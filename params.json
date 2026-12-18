@@ -7133,7 +7133,8 @@
     "Tables",
     "Mods",
     "Effects",
-    "Tuning"
+    "Tuning",
+    "Settings"
    ],
    "default": 0
   },
@@ -22875,6 +22876,201 @@
   {
    "key": "fx_swap_ok",
    "name": "FX Swap Ready",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "settings",
+   "name": "Voice Settings",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": true,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "mono_priority",
+   "name": "Mono Note Priority",
+   "options": [
+    "Latest",
+    "Highest",
+    "Lowest",
+    "Legacy"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mono_env",
+   "name": "Mono Envelopes",
+   "options": [
+    "From Zero",
+    "Continue"
+   ],
+   "default": 0
+  },
+  {
+   "key": "scene_clip",
+   "name": "Scene Hard Clip",
+   "options": [
+    "+18 dBFS",
+    "0 dBFS",
+    "Off"
+   ],
+   "default": 0
+  },
+  {
+   "key": "out_clip",
+   "name": "Output Hard Clip",
+   "options": [
+    "+18 dBFS",
+    "0 dBFS"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mpe",
+   "name": "MPE",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "mpe_bend",
+   "name": "MPE Bend Range",
+   "options": [
+    "2 st",
+    "12 st",
+    "24 st",
+    "48 st",
+    "96 st"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_mute_1",
+   "name": "Mod List Mute 1",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_2",
+   "name": "Mod List Mute 2",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_3",
+   "name": "Mod List Mute 3",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_4",
+   "name": "Mod List Mute 4",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_5",
+   "name": "Mod List Mute 5",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_6",
+   "name": "Mod List Mute 6",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_mute_7",
+   "name": "Mod List Mute 7",
+   "min": 0.0,
+   "max": 1.0,
+   "momentary": false,
+   "type": "trigger",
+   "default": 0.0
+  },
+  {
+   "key": "ml_muted_1",
+   "name": "Mod List Muted 1",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_2",
+   "name": "Mod List Muted 2",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_3",
+   "name": "Mod List Muted 3",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_4",
+   "name": "Mod List Muted 4",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_5",
+   "name": "Mod List Muted 5",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_6",
+   "name": "Mod List Muted 6",
+   "options": [
+    "Off",
+    "On"
+   ],
+   "default": 0
+  },
+  {
+   "key": "ml_muted_7",
+   "name": "Mod List Muted 7",
    "options": [
     "Off",
     "On"

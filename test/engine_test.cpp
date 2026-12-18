@@ -769,7 +769,7 @@ void testState(void *s, const char *dataDir) {
     // what the instance's clipboard holds (PASTE lit), not part of the sound
     if (strstr(k.key, "_paste_ok") || !strcmp(k.key, "fx_swap_ok")) continue;
     // PASTE and SWAP rest where the instance's last tap left them (MPC's UNDO needs it), as pick mode's taps
-    if (strstr(k.key, "_paste") || !strcmp(k.key, "fx_swap")) continue;
+    if (strstr(k.key, "_paste") || !strcmp(k.key, "fx_swap") || !strncmp(k.key, "ml_mute_", 8)) continue;
     std::string a = get(s, k.key), b = get(t, k.key);
     if (a != b && !(k.bind == B_CONT && fabs(atof(a.c_str()) - atof(b.c_str())) < 1e-4)) {
       ++diff;
@@ -2636,6 +2636,114 @@ void testCopyPaste(void *s, const std::string &init) {
          "after it, and none of one changed since\n");
 }
 
+// Voice and MIDI settings (PATCH's SETTINGS): the edited scene's mono note priority (Lowest / Highest heard), its
+// envelopes and hard clip, the output's hard clip, MPE and its bend range; the patch's in the patch, MPE in the project
+void testSettings(void *s, const std::string &init, const char *dataDir) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  tap(s, "settings");
+  CHECK(get(s, "vp_view") == "8", "SETTINGS opens the view: %s", get(s, "vp_view").c_str());
+  seti(s, "play_mode", 1);                       // Mono
+  auto two = [&]() {                             // C3 held, then C4 held over it: the crossings heard
+    note(s, 48, 100);
+    render(s, 2205);
+    note(s, 60, 100);
+    render(s, 4410);
+    int c = crossings(s, 44100 / 2);
+    note(s, 60, 0);
+    note(s, 48, 0);
+    render(s, 44100);
+    return c;
+  };
+  seti(s, "mono_priority", 1);                   // Highest
+  int hi = two();
+  seti(s, "mono_priority", 2);                   // Lowest
+  int lo = two();
+  double r = (double)hi / std::max(1, lo);
+  CHECK(fabs(r - 2.0) < 0.15 && get(s, "mono_priority") == "2",
+        "mono note priority: Highest %d, Lowest %d crossings (%.2f x), %s", hi, lo, r, get(s, "mono_priority").c_str());
+  seti(s, "mono_env", 1);
+  seti(s, "scene_clip", 2);
+  seti(s, "out_clip", 1);
+  seti(s, "scene", 1);
+  CHECK(get(s, "mono_priority") != "2" && get(s, "mono_env") == "0" && get(s, "scene_clip") == "0",
+        "scene B has its own: priority %s, envelopes %s, clip %s", get(s, "mono_priority").c_str(),
+        get(s, "mono_env").c_str(), get(s, "scene_clip").c_str());
+  seti(s, "scene", 0);
+  seti(s, "mpe", 1);
+  seti(s, "mpe_bend", 2);
+  CHECK(get(s, "mpe") == "1" && get(s, "mpe_bend") == "2", "MPE %s, bend %s", get(s, "mpe").c_str(),
+        get(s, "mpe_bend").c_str());
+  // all of it in the project's state (a second instance), MPE as the instrument's
+  std::string st = get(s, "state");
+  void *t = E->create(dataDir);
+  if (t) {
+    set(t, "state", st.c_str());
+    render(t, 1024);
+    CHECK(get(t, "mono_priority") == "2" && get(t, "mono_env") == "1" && get(t, "scene_clip") == "2" &&
+          get(t, "out_clip") == "1" && get(t, "mpe") == "1" && get(t, "mpe_bend") == "2",
+          "the settings in the state: priority %s, envelopes %s, clip %s, output %s, MPE %s, bend %s",
+          get(t, "mono_priority").c_str(), get(t, "mono_env").c_str(), get(t, "scene_clip").c_str(),
+          get(t, "out_clip").c_str(), get(t, "mpe").c_str(), get(t, "mpe_bend").c_str());
+    E->destroy(t);
+  }
+  // MPC's UNDO sets one back (a plain parameter)
+  mpcUndo.clear(), mpcRedo.clear();
+  mpcSeti(s, "out_clip", 0);
+  CHECK(get(s, "out_clip") == "0" && mpcUndoPress(s) && get(s, "out_clip") == "1", "UNDO of OUTPUT HARD CLIP: %s",
+        get(s, "out_clip").c_str());
+  tap(s, "vp_close");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  CHECK(get(s, "mpe") == "0" && get(s, "out_clip") == "0", "the Init state: MPE %s, output clip %s",
+        get(s, "mpe").c_str(), get(s, "out_clip").c_str());
+  printf("ok   SETTINGS: mono note priority (Highest %d, Lowest %d crossings), envelopes, hard clips, MPE and its "
+         "range; per scene, in the state, UNDO\n", hi, lo);
+}
+
+// MUTE on the MOD page: a routing muted and unmuted (its light), in the state, an MPC UNDO step
+void testMute(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  mpcUndo.clear(), mpcRedo.clear();
+  restartPick(s, "mod_start_2");
+  mpc_engine_popup(s, "mod_pick_src_2", 1);
+  mpcSeti(s, "mod_pick_src_2", 18);              // LFO 2
+  mpc_engine_popup(s, "mod_pick_src_2", 0);
+  reportedKeys(s, 2);
+  mpcSeti(s, "mod_pick", P_MM_F1_CUTOFF - P_MM_FIRST + 1);
+  reportedKeys(s, 130);
+  ptap(s, "mod_done");
+  CHECK(get(s, "ml_row_1") == "1" && get(s, "ml_muted_1") == "0", "a routing, not muted: row %s, muted %s",
+        get(s, "ml_row_1").c_str(), get(s, "ml_muted_1").c_str());
+  mpcUndo.clear(), mpcRedo.clear();
+  ptap(s, "ml_mute_1");
+  CHECK(get(s, "ml_muted_1") == "1" && get(s, "ml_info") == "Muted LFO 2 > Filter 1 Cutoff",
+        "MUTE: %s, %s", get(s, "ml_muted_1").c_str(), get(s, "ml_info").c_str());
+  std::string st = get(s, "state");
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  set(s, "state", st.c_str());
+  render(s, 4410);
+  CHECK(get(s, "ml_muted_1") == "1", "muted in the state: %s", get(s, "ml_muted_1").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  set(s, "state", st.c_str());
+  render(s, 4410);
+  mpcUndo.clear(), mpcRedo.clear();
+  ptap(s, "ml_mute_1");
+  CHECK(get(s, "ml_muted_1") == "0", "MUTE again unmutes: %s", get(s, "ml_muted_1").c_str());
+  CHECK(mpcUndoPress(s), "UNDO of MUTE sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "ml_muted_1") == "1", "UNDO of the unmute: %s", get(s, "ml_muted_1").c_str());
+  CHECK(mpcRedoPress(s), "REDO of MUTE sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "ml_muted_1") == "0", "REDO of the unmute: %s", get(s, "ml_muted_1").c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   MUTE: a routing muted and unmuted on the MOD page, in the state, MPC's UNDO / REDO\n");
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -3040,6 +3148,8 @@ int main(int argc, char **argv) {
   testTuning(s, init);
   testSaveAs(s, init);
   testCopyPaste(s, init);
+  testSettings(s, init, data.c_str());
+  testMute(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();

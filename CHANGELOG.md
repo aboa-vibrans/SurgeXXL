@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- **Voice settings**: SETTINGS on PATCH opens the settings Surge has in its menus: the edited scene's mono note
+  priority (Latest, Highest, Lowest, Legacy), mono envelopes (From Zero, Continue) and hard clip (+18 dBFS, 0 dBFS,
+  Off), the output's hard clip, and MPE with its bend range (2 to 96 semitones; the instrument's, as in Surge).
+- **MUTE** on the MOD page: a routing silenced without removing it (in the patch, as Surge's mute), undoable.
 - **Copy / paste**: COPY / PASTE on OSC (the oscillator, with its modulation), ENV / LFO (the LFO), PATCH (the edited
   scene, all of it with its insert FX: A onto B for a layer) and FX (the slot, plus SWAP with the slot copied), as
   Surge's menus. PASTE is lit only for what was copied; the clipboard stays through a patch load. MPC's UNDO / REDO

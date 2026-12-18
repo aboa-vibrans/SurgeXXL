@@ -2225,7 +2225,28 @@
 #define P_SCENE_PASTE_OK 2222
 #define P_FX_PASTE_OK 2223
 #define P_FX_SWAP_OK 2224
-#define P_COUNT 2225
+#define P_SETTINGS 2225
+#define P_MONO_PRIORITY 2226
+#define P_MONO_ENV 2227
+#define P_SCENE_CLIP 2228
+#define P_OUT_CLIP 2229
+#define P_MPE 2230
+#define P_MPE_BEND 2231
+#define P_ML_MUTE_1 2232
+#define P_ML_MUTE_2 2233
+#define P_ML_MUTE_3 2234
+#define P_ML_MUTE_4 2235
+#define P_ML_MUTE_5 2236
+#define P_ML_MUTE_6 2237
+#define P_ML_MUTE_7 2238
+#define P_ML_MUTED_1 2239
+#define P_ML_MUTED_2 2240
+#define P_ML_MUTED_3 2241
+#define P_ML_MUTED_4 2242
+#define P_ML_MUTED_5 2243
+#define P_ML_MUTED_6 2244
+#define P_ML_MUTED_7 2245
+#define P_COUNT 2246
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 85
