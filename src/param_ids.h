@@ -2211,7 +2211,21 @@
 #define P_MACRO_6_RENAME 2208
 #define P_MACRO_7_RENAME 2209
 #define P_MACRO_8_RENAME 2210
-#define P_COUNT 2211
+#define P_OSC_COPY 2211
+#define P_OSC_PASTE 2212
+#define P_LFO_COPY 2213
+#define P_LFO_PASTE 2214
+#define P_SCENE_COPY 2215
+#define P_SCENE_PASTE 2216
+#define P_FX_COPY 2217
+#define P_FX_PASTE 2218
+#define P_FX_SWAP 2219
+#define P_OSC_PASTE_OK 2220
+#define P_LFO_PASTE_OK 2221
+#define P_SCENE_PASTE_OK 2222
+#define P_FX_PASTE_OK 2223
+#define P_FX_SWAP_OK 2224
+#define P_COUNT 2225
 // pick mode's plates (PICK_TARGETS, mod_pick's options 1..): the modulation targets, then the macros from
 // MOD_MACRO_FIRST; each one's mark mm_<key> and CC mark mcc_<key>
 #define MOD_TARGET_COUNT 85

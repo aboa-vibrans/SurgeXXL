@@ -2209,3 +2209,17 @@ macro_5_rename
 macro_6_rename
 macro_7_rename
 macro_8_rename
+osc_copy
+osc_paste
+lfo_copy
+lfo_paste
+scene_copy
+scene_paste
+fx_copy
+fx_paste
+fx_swap
+osc_paste_ok
+lfo_paste_ok
+scene_paste_ok
+fx_paste_ok
+fx_swap_ok

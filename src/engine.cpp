@@ -351,12 +351,14 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     std::array<int, n_customcontrollers> ctl{}, chan{};
     bool operator==(const MidiMap &o) const { return p == o.p && ctl == o.ctl && chan == o.chan; }
   };
+  struct PasteSnap;                     // (Copy / paste)
   struct Step {
     int param, value;
     unsigned char kBefore, kAfter;      // the rest MPC read before the tap (its UNDO sets it), and after (its REDO)
     std::vector<Route> before, after;
     PickState pb, pa;
     MidiMap mb, ma;
+    std::shared_ptr<PasteSnap> paste;   // a PASTE's or SWAP's (Copy / paste): what it changed, before and after
   };
   std::vector<Step> undoSteps, redoSteps;
   static constexpr size_t kMaxSteps = 64;
@@ -1220,11 +1222,292 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
 
   int removedFx = 0;                    // FX slots the last load turned off (removed types; the offline test counts them)
 
+  // ---- Copy / paste ----
+  // As Surge's menus: COPY / PASTE on OSC (the oscillator shown, with the modulation of its controls: Surge's Copy With
+  // Modulation, so the copy sounds the same), ENV / LFO (the LFO shown, without its targets: Surge's Copy, as a second
+  // LFO on the same targets would change the sound), PATCH's VOICE (the edited scene: all of it, its modulation and
+  // its insert FX: Surge's Copy Scene), FX (the selected slot: Surge's FX clipboard; SWAP trades it with the slot
+  // copied, their modulation with them, as a drag in Surge does). Surge's clipboard holds one oscillator, LFO or
+  // scene, the FX one an effect; both stay through patch loads, so a part of one patch pastes into another. PASTE is
+  // lit only where what was copied fits. A paste is not undone by MPC's UNDO (its history has the taps only).
+  int clipKind = cp_off;                // what Surge's clipboard holds: cp_osc, cp_lfo, cp_scene (ours: Surge doesn't
+                                        // set its own until a copy)
+  Surge::FxClipboard::Clipboard fxClip; // the FX copied (Surge's paste empties a clipboard: a copy of it is pasted)
+  int fxCopied = -1;                    // the slot COPY took, for SWAP (-1: none, or another patch's)
+
+  bool pasteOk(int kind) { return clipKind == kind; }
+  bool fxSwapOk() { return fxCopied >= 0 && fxCopied != fxSlot(); }
+  void oscCopy() {
+    synth->storage.clipboard_copy(cp_oscmod, scene(), osc);
+    clipKind = cp_osc;
+    bump();
+  }
+  void lfoCopy() {
+    synth->storage.clipboard_copy(cp_lfo, scene(), lfo);
+    clipKind = cp_lfo;
+    bump();
+  }
+  void sceneCopy() {
+    synth->storage.clipboard_copy(cp_scene, scene(), -1);
+    clipKind = cp_scene;
+    bump();
+  }
+  FxStorage &fxNow(int slot) { return synth->fx_reload[slot] ? synth->fxsync[slot] : patch().fx[slot]; }
+  void fxCopy() {
+    Surge::FxClipboard::copyFx(&synth->storage, &fxNow(fxSlot()), fxClip);
+    fxCopied = fxSlot();
+    bump();
+  }
+
+  // A paste and SWAP are MPC UNDO steps (undoableSet: PASTE and SWAP rest at 0, UNDO_REST, UNDO_REST2 in turn). The
+  // step keeps what the paste changed, before and after: the parameters whose values it changed, the pasted part's
+  // own contents (an oscillator's wavetable, an LFO's step sequence, MSEG, formula and names, a scene's all of them),
+  // the effects it replaced and the routings to them (Surge clears an effect's routings when its slot reloads: they
+  // come back through its fxmodsync, as for its own SWAP). UNDO puts back only what the paste changed, so a change
+  // made since to anything else stays; if something the paste changed was changed again since (a MIDI controller's
+  // knob: MPC's history doesn't have it), its UNDO does nothing. SWAP's UNDO and REDO swap again. The last
+  // kPasteSteps are kept (each holds a scene's tables at most); the steps before them go.
+  static constexpr int kPasteSteps = 8;
+  struct PVal {
+    int bits, ts, ext, deact, abs, pc, pg, pr, pcv, deform;
+    bool operator==(const PVal &o) const { return !memcmp(this, &o, sizeof o); }
+    bool operator!=(const PVal &o) const { return !(*this == o); }
+  };
+  static PVal pval(const Parameter *p) {
+    PVal v{};
+    memcpy(&v.bits, &p->val, sizeof v.bits);
+    v.ts = p->temposync, v.ext = p->extend_range, v.deact = p->deactivated, v.abs = p->absolute;
+    v.pc = p->porta_constrate, v.pg = p->porta_gliss, v.pr = p->porta_retrigger, v.pcv = p->porta_curve;
+    v.deform = p->deform_type;
+    return v;
+  }
+  struct FxPart {
+    int slot;
+    Surge::FxClipboard::Clipboard fx;
+    std::vector<SurgeSynthesizer::FXModSyncItem> mods;   // the routings to it
+  };
+  struct PartState {
+    std::shared_ptr<Wavetable> wt[n_oscs];
+    std::string wtName[n_oscs];
+    OscillatorStorage::ExtraConfigurationData xc[n_oscs];
+    std::vector<std::pair<int, StepSequencerStorage>> ss;
+    std::vector<std::pair<int, MSEGStorage>> ms;
+    std::vector<std::pair<int, FormulaModulatorStorage>> fm;
+    std::vector<std::pair<int, std::vector<std::string>>> labels;
+    MonoVoicePriorityMode pri = ALWAYS_LATEST;
+    MonoVoiceEnvelopeMode env = RESTART_FROM_ZERO;
+    std::vector<FxPart> fx;
+  };
+  struct PasteSnap {
+    int kind = 0, sc = 0, entry = -1;    // cp_osc / cp_lfo (entry: which), cp_scene; 0: effects only
+    int swapA = -1, swapB = -1;          // a SWAP: its slots
+    std::vector<Parameter *> ps;         // the parameters the paste changed
+    std::vector<PVal> before, after;
+    PartState b, a;
+  };
+  std::shared_ptr<PasteSnap> lastPaste;   // the tap's, for undoableSet to keep with its step
+
+  bool covers(int kind, int entry, int i, bool lfoPart) const {
+    return kind == cp_scene || (kind == (lfoPart ? cp_lfo : cp_osc) && i == entry);
+  }
+  std::vector<SurgeSynthesizer::FXModSyncItem> fxRoutes(int slot) {
+    std::vector<SurgeSynthesizer::FXModSyncItem> out;
+    auto &fx = patch().fx[slot];
+    for (auto &m : patch().modulation_global)
+      for (int q = 0; q < n_fx_params; ++q)
+        if (m.destination_id == fx.p[q].id)
+          out.push_back({m.source_id, m.source_scene, m.source_index, q,
+                         synth->getModDepth01(fx.p[q].id, (modsources)m.source_id, m.source_scene, m.source_index),
+                         synth->isModulationMuted(fx.p[q].id, (modsources)m.source_id, m.source_scene,
+                                                  m.source_index)});
+    return out;
+  }
+  void partCapture(PartState &st, const PasteSnap &ps, const std::vector<int> &slots, bool withRoutes) {
+    auto &P = patch();
+    int sc = ps.sc;
+    for (int o = 0; o < n_oscs; ++o) {
+      if (!covers(ps.kind, ps.entry, o, false)) continue;
+      auto &os = P.scene[sc].osc[o];
+      st.wt[o] = std::make_shared<Wavetable>();
+      st.wt[o]->Copy(&os.wt);
+      st.wtName[o] = os.wavetable_display_name, st.xc[o] = os.extraConfig;
+    }
+    for (int l = 0; l < n_lfos; ++l) {
+      if (!covers(ps.kind, ps.entry, l, true)) continue;
+      st.ss.push_back({l, P.stepsequences[sc][l]});
+      st.ms.push_back({l, P.msegs[sc][l]});
+      st.fm.push_back({l, P.formulamods[sc][l]});
+      std::vector<std::string> n;
+      for (int q = 0; q < max_lfo_indices; ++q) n.push_back(P.LFOBankLabel[sc][l][q]);
+      st.labels.push_back({l, n});
+    }
+    st.pri = P.scene[sc].monoVoicePriorityMode, st.env = P.scene[sc].monoVoiceEnvelopeMode;
+    for (int slot : slots) {
+      FxPart f{slot, {}, {}};
+      Surge::FxClipboard::copyFx(&synth->storage, &fxNow(slot), f.fx);
+      if (withRoutes) f.mods = fxRoutes(slot);
+      st.fx.push_back(std::move(f));
+    }
+  }
+  void partRestore(const PartState &st, const PasteSnap &ps) {
+    auto &P = patch();
+    int sc = ps.sc;
+    wtForget();
+    for (int o = 0; o < n_oscs; ++o)
+      if (st.wt[o]) {
+        auto &os = P.scene[sc].osc[o];
+        os.wt.Copy(st.wt[o].get());
+        os.wavetable_display_name = st.wtName[o], os.extraConfig = st.xc[o];
+      }
+    for (auto &x : st.ss) P.stepsequences[sc][x.first] = x.second;
+    for (auto &x : st.ms) P.msegs[sc][x.first] = x.second;
+    for (auto &x : st.fm) P.formulamods[sc][x.first] = x.second;
+    for (auto &x : st.labels)
+      for (int q = 0; q < max_lfo_indices; ++q)
+        strxcpy(P.LFOBankLabel[sc][x.first][q], x.second[q].c_str(), CUSTOM_CONTROLLER_LABEL_SIZE);
+    if (ps.kind == cp_scene) P.scene[sc].monoVoicePriorityMode = st.pri, P.scene[sc].monoVoiceEnvelopeMode = st.env;
+    for (auto &f : st.fx) {
+      pasteFxInto(f.slot, f.fx);
+      synth->fxmodsync[f.slot] = f.mods;         // (Surge's reload clears the slot's routings, then sets these)
+      synth->fx_reload_mod[f.slot] = true;
+    }
+  }
+  // the parameters as vals (the oscillators' types first: their other controls' kinds follow them, as Surge's paste)
+  void paramsRestore(const PasteSnap &ps, const std::vector<PVal> &vals) {
+    auto &P = patch();
+    auto put = [&](Parameter *p, const PVal &v) {
+      memcpy(&p->val, &v.bits, sizeof v.bits);
+      p->temposync = v.ts, p->deactivated = v.deact, p->absolute = v.abs;
+      p->set_extend_range(v.ext);
+      p->porta_constrate = v.pc, p->porta_gliss = v.pg, p->porta_retrigger = v.pr, p->porta_curve = v.pcv;
+      p->deform_type = v.deform;
+    };
+    for (size_t k = 0; k < ps.ps.size(); ++k)
+      for (int o = 0; o < n_oscs; ++o)
+        if (ps.ps[k] == &P.scene[ps.sc].osc[o].type) {
+          put(ps.ps[k], vals[k]);
+          P.update_controls(false, &P.scene[ps.sc].osc[o]);
+        }
+    for (size_t k = 0; k < ps.ps.size(); ++k) {
+      put(ps.ps[k], vals[k]);
+      if (ps.ps[k] == &P.scene[ps.sc].f2_cutoff_is_offset) {   // (Surge's paste: it changes Filter 2's cutoff's kind)
+        auto &c = P.scene[ps.sc].filterunit[1].cutoff;
+        c.set_type(vals[k].bits ? ct_freq_mod : ct_freq_audible_with_tunability);
+        c.set_name(vals[k].bits ? "Offset" : "Cutoff");
+      }
+    }
+  }
+  std::vector<Parameter *> sceneParams(int sc) {
+    std::vector<Parameter *> v;
+    for (auto *p : patch().param_ptr)
+      if (p->scene == sc + 1) v.push_back(p);
+    return v;
+  }
+  // a paste done: what Surge's next block rebuilds (oscillators, filters, LFOs), the patch changed
+  void pasted(const char *what) {
+    synth->switch_toggled_queued = true;
+    patch().isDirty = true;
+    wtForget();                                  // (a table on its way was for the oscillator before)
+    sxxl::Diag::get().log("PASTE %s", what);
+    bump();
+  }
+  // a slot's FX from a clipboard (a copy of it: Surge's paste empties one), for Surge's next block (as an FX preset)
+  void pasteFxInto(int slot, const Surge::FxClipboard::Clipboard &cb) {
+    auto c = cb;
+    Surge::FxClipboard::pasteFx(&synth->storage, &synth->fxsync[slot], c);
+    synth->fx_reload[slot] = true;
+    synth->load_fx_needed = true;
+  }
+  std::vector<int> sceneFxSlots(int sc) {
+    std::vector<int> v;
+    for (int i = 0; i < n_fx_per_chain; ++i) v.push_back(fxslot_order[i + sc * n_fx_per_chain]);
+    return v;
+  }
+  // PASTE of an oscillator, an LFO or a scene: Surge's, with the step's snapshot around it
+  void partPaste(int kind) {
+    if (loading || !pasteOk(kind)) return;
+    auto snap = std::make_shared<PasteSnap>();
+    snap->kind = kind, snap->sc = scene(), snap->entry = kind == cp_osc ? osc : kind == cp_lfo ? lfo : -1;
+    std::vector<int> slots = kind == cp_scene ? sceneFxSlots(snap->sc) : std::vector<int>();
+    auto all = sceneParams(snap->sc);
+    std::vector<PVal> before;
+    for (auto *p : all) before.push_back(pval(p));
+    partCapture(snap->b, *snap, slots, true);
+    int sc = snap->sc;
+    if (kind == cp_scene)
+      synth->storage.clipboard_paste(
+          cp_scene, sc, -1, ms_original, [this](int p, modsources m) { return synth->isValidModulation(p, m); },
+          [this](std::unique_ptr<Surge::FxClipboard::Clipboard> &cb, int slot) { pasteFxInto(slot, *cb); });
+    else
+      synth->storage.clipboard_paste(kind, sc, snap->entry);
+    for (size_t k = 0; k < all.size(); ++k) {
+      PVal now = pval(all[k]);
+      if (now != before[k]) snap->ps.push_back(all[k]), snap->before.push_back(before[k]), snap->after.push_back(now);
+    }
+    partCapture(snap->a, *snap, slots, false);   // (the pasted effects' routings: none, Surge's reload clears them)
+    lastPaste = snap;
+    pasted(kind == cp_osc ? "oscillator" : kind == cp_lfo ? "LFO" : "scene");
+  }
+  void fxPaste() {
+    if (loading || !Surge::FxClipboard::isPasteAvailable(fxClip)) return;
+    auto snap = std::make_shared<PasteSnap>();
+    partCapture(snap->b, *snap, {fxSlot()}, true);
+    pasteFxInto(fxSlot(), fxClip);
+    snap->a.fx.push_back({fxSlot(), fxClip, {}});
+    lastPaste = snap;
+    fpLoaded = -1;                               // (no FX preset is the one loaded there now)
+    patch().isDirty = true;
+    sxxl::Diag::get().log("PASTE FX into slot %d", fxSlot());
+    bump();
+  }
+  void fxSwap() {
+    if (loading || !fxSwapOk()) return;
+    auto snap = std::make_shared<PasteSnap>();
+    snap->swapA = fxCopied, snap->swapB = fxSlot();
+    synth->reorderFx(fxCopied, fxSlot(), SurgeSynthesizer::FXReorderMode::SWAP);
+    synth->load_fx_needed = true;
+    fxCopied = fxSlot();                         // (what was copied is here now)
+    lastPaste = snap;
+    fpLoaded = -1;
+    patch().isDirty = true;
+    sxxl::Diag::get().log("SWAP FX slots");
+    bump();
+  }
+  // a paste step's UNDO (back: true) or REDO; false: something it changed was changed since (nothing done)
+  bool pasteStep(const PasteSnap &ps, bool back) {
+    if (ps.swapA >= 0) {
+      synth->reorderFx(ps.swapA, ps.swapB, SurgeSynthesizer::FXReorderMode::SWAP);
+      synth->load_fx_needed = true;
+    } else {
+      const auto &from = back ? ps.after : ps.before;
+      for (size_t k = 0; k < ps.ps.size(); ++k)
+        if (pval(ps.ps[k]) != from[k]) return false;
+      paramsRestore(ps, back ? ps.before : ps.after);
+      if (ps.kind) synth->switch_toggled_queued = true;
+      // the part's contents (the scene's or the oscillator's or LFO's); an FX paste's slot (for REDO: no routings)
+      partRestore(back ? ps.b : ps.a, ps);
+    }
+    fpLoaded = -1;
+    patch().isDirty = true;
+    return true;
+  }
+  // a new paste step: the oldest beyond kPasteSteps go, and every step before it
+  void prunePasteSteps() {
+    int n = 0;
+    for (auto &st : undoSteps) n += st.paste ? 1 : 0;
+    while (n > kPasteSteps) {
+      size_t k = 0;
+      while (!undoSteps[k].paste) ++k;
+      undoSteps.erase(undoSteps.begin(), undoSteps.begin() + k + 1);
+      --n;
+    }
+  }
   void afterPatchLoad() {
     loading = false;
     wtForget();                                 // a table still on its way was for the patch before
     // removed FX types: their slots off
     removedFx = 0;
+    fxCopied = -1;                              // (SWAP is within a patch)
     for (int s = 0; s < n_fx_slots; ++s) {
       int t = patch().fx[s].type.val.i;
       for (int r : kRemovedFx)
@@ -2972,6 +3255,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_FX_PRESETS: if (fires(i, v)) fpOpen(); return true;
       case P_FP_SAVE: if (fires(i, v)) fpSaveOpen(); return true;
       case P_PATCH_SAVE_AS: if (fires(i, v)) psOpen(); return true;
+      case P_OSC_COPY: if (fires(i, v)) oscCopy(); return true;
+      case P_LFO_COPY: if (fires(i, v)) lfoCopy(); return true;
+      case P_SCENE_COPY: if (fires(i, v)) sceneCopy(); return true;
+      case P_FX_COPY: if (fires(i, v)) fxCopy(); return true;
+      case P_OSC_PASTE_OK: case P_LFO_PASTE_OK: case P_SCENE_PASTE_OK: case P_FX_PASTE_OK: case P_FX_SWAP_OK:
+        return true;                             // the engine's to report
       case P_MACRO_1_RENAME: case P_MACRO_2_RENAME: case P_MACRO_3_RENAME: case P_MACRO_4_RENAME:
       case P_MACRO_5_RENAME: case P_MACRO_6_RENAME: case P_MACRO_7_RENAME: case P_MACRO_8_RENAME:
         if (fires(i, v)) macroNameOpen(i - P_MACRO_1_RENAME);
@@ -3037,6 +3326,13 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_VP_VIEW: return snprintf(buf, len, "%d", vpView);
       case P_VP_SHOWN: return snprintf(buf, len, "%d", vpView >= 1 && vpView <= 3 ? 1 : 0);
       case P_VP_BACK: return snprintf(buf, len, "%d", vpView && haveRevert ? 1 : 0);
+      case P_OSC_COPY: case P_LFO_COPY: case P_SCENE_COPY: case P_FX_COPY:
+        return snprintf(buf, len, "0");
+      case P_OSC_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_osc) ? 1 : 0);
+      case P_LFO_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_lfo) ? 1 : 0);
+      case P_SCENE_PASTE_OK: return snprintf(buf, len, "%d", pasteOk(cp_scene) ? 1 : 0);
+      case P_FX_PASTE_OK: return snprintf(buf, len, "%d", Surge::FxClipboard::isPasteAvailable(fxClip) ? 1 : 0);
+      case P_FX_SWAP_OK: return snprintf(buf, len, "%d", fxSwapOk() ? 1 : 0);
       case P_PB_POS: return put(buf, len, pbPos());
       case P_VP_OPEN: case P_VP_CLOSE: case P_VP_REVERT: case P_PB_PUSH: case P_PB_FIND_OPEN: case P_PB_FIND_CLEAR:
       case P_PB_OPTS_TAP: case P_KB_KEY: case P_WT_BROWSE: case P_WT_PUSH: case P_WT_TAP: case P_WT_CAT_TAP:
@@ -3984,6 +4280,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_CLEAR_HERE: case P_MOD_CLEAR_EVERY: case P_MOD_ASK_CANCEL: case P_WAVE_TAP:
       case P_ML_UP: case P_ML_DOWN: case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
       case P_MOD_CLEAR_CTL: case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN: case P_MOD_LEARN_MORE:
+      case P_OSC_PASTE: case P_LFO_PASTE: case P_SCENE_PASTE: case P_FX_PASTE: case P_FX_SWAP:
         return true;
       default:
         return startPageOf(i) >= 0;
@@ -4044,6 +4341,11 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_ML_CLEAR_ALL: mlClearAll(false); break;
       case P_ML_YES: mlClearAll(true); break;
       case P_ML_NO: mlAsk = false, mlMsg.clear(); bump(); break;
+      case P_OSC_PASTE: partPaste(cp_osc); break;
+      case P_LFO_PASTE: partPaste(cp_lfo); break;
+      case P_SCENE_PASTE: partPaste(cp_scene); break;
+      case P_FX_PASTE: fxPaste(); break;
+      case P_FX_SWAP: fxSwap(); break;
       default:
         if (int t = startPageOf(i); t < 0) {
         } else if (pickOn) {
@@ -4075,6 +4377,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
       case P_MOD_ASK_CANCEL: case P_MOD_DONE: case P_MOD_CLEAR_CTL:
       case P_MOD_LEARN_CC: case P_MOD_FORGET_CC: case P_MOD_CC_CHAN: case P_MOD_LEARN_MORE:
       case P_ML_CLEAR: case P_ML_CLEAR_ALL: case P_ML_YES: case P_ML_NO:
+      case P_OSC_PASTE: case P_LFO_PASTE: case P_SCENE_PASTE: case P_FX_PASTE: case P_FX_SWAP:   // (Copy / paste)
         return true;
       default:
         return listPageOf(i) >= 0 || startPageOf(i) >= 0 || mlSrcParam(i);
@@ -4172,11 +4475,15 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     undoTrace(i, v, !redoSteps.empty() && redoSteps.back().param == i ? "tap or REDO" : "tap");
     unsigned char k0 = restK[i], k1 = (unsigned char)((k0 + 1) % 3);
     if (!redoStep(i, n)) {
-      Step s{i, n, k0, k1, routes(), {}, pickState(), {}, midiMap(), {}};
+      Step s{i, n, k0, k1, routes(), {}, pickState(), {}, midiMap(), {}, {}};
+      lastPaste.reset();
       tap(i, n);
       s.after = routes(), s.pa = pickState(), s.ma = midiMap();
+      s.paste = std::move(lastPaste);
+      bool paste = (bool)s.paste;
       undoSteps.push_back(std::move(s));
       if (undoSteps.size() > kMaxSteps) undoSteps.erase(undoSteps.begin());
+      if (paste) prunePasteSteps();
       redoSteps.clear();
     }
     else
@@ -4199,6 +4506,12 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (undoSteps.empty() || undoSteps.back().param != i) return;
     Step s = std::move(undoSteps.back());
     undoSteps.pop_back();
+    if (s.paste && !pasteStep(*s.paste, true)) {   // (changed since: left as it is)
+      sxxl::Diag::get().log("UNDO of a paste: changed since, not undone");
+      redoSteps.push_back(std::move(s));
+      bump();
+      return;
+    }
     applyRoutes(s.after, s.before);
     applyMidi(s.mb);
     setPickState(s.pb);
@@ -4209,6 +4522,7 @@ struct Inst : public SurgeSynthesizer::PluginLayer {
     if (redoSteps.empty()) return false;
     Step &s = redoSteps.back();
     if (s.param != i || s.value != n || !sameRoutes(routes(), s.before) || !(midiMap() == s.mb)) return false;
+    if (s.paste && !pasteStep(*s.paste, false)) return false;
     applyRoutes(s.before, s.after);
     applyMidi(s.ma);
     setPickState(s.pa);

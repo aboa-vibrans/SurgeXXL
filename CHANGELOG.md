@@ -1,6 +1,11 @@
 # Changelog
 
 ## Unreleased
+- **Copy / paste**: COPY / PASTE on OSC (the oscillator, with its modulation), ENV / LFO (the LFO), PATCH (the edited
+  scene, all of it with its insert FX: A onto B for a layer) and FX (the slot, plus SWAP with the slot copied), as
+  Surge's menus. PASTE is lit only for what was copied; the clipboard stays through a patch load. MPC's UNDO / REDO
+  take a paste and SWAP back and forth (only what the paste changed; an effect's routings too).
+- Fixed in Surge's engine: copying a wavetable (a scene or oscillator paste) read past a smaller table's end.
 - **SAVE AS** on PATCH: the on-screen keyboard names the patch (the loaded one's name to start from), then its
   category (none: SurgeXXL), author (the one typed last time, kept in `author.conf`; the loaded patch's author is
   shown, not kept) and a one-line comment; the last DONE saves it to `Patches/<category>/<name>.fxp`, loads and

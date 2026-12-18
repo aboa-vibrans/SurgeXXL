@@ -766,6 +766,10 @@ void testState(void *s, const char *dataDir) {
       continue;
     // the pop-over and what its browser lists show are the instance's view, not part of the sound
     if (!strncmp(k.key, "vp_", 3) || !strncmp(k.key, "pb", 2) || !strncmp(k.key, "kb_", 3)) continue;
+    // what the instance's clipboard holds (PASTE lit), not part of the sound
+    if (strstr(k.key, "_paste_ok") || !strcmp(k.key, "fx_swap_ok")) continue;
+    // PASTE and SWAP rest where the instance's last tap left them (MPC's UNDO needs it), as pick mode's taps
+    if (strstr(k.key, "_paste") || !strcmp(k.key, "fx_swap")) continue;
     std::string a = get(s, k.key), b = get(t, k.key);
     if (a != b && !(k.bind == B_CONT && fabs(atof(a.c_str()) - atof(b.c_str())) < 1e-4)) {
       ++diff;
@@ -2428,6 +2432,210 @@ void testSaveAs(void *s, const std::string &init) {
          "replaced in other capitals; no name saves nothing. A macro's name: tapped, typed, in the state\n");
 }
 
+// Copy / paste: an oscillator (with its modulation), an LFO, a scene, an FX slot (and SWAP); PASTE lit only for what
+// was copied; the clipboard stays through a patch load
+void testCopyPaste(void *s, const std::string &init) {
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  auto ok = [&](const char *k) { return get(s, k) == "1"; };
+  CHECK(!ok("osc_paste_ok") && !ok("lfo_paste_ok") && !ok("scene_paste_ok") && !ok("fx_paste_ok") && !ok("fx_swap_ok"),
+        "nothing copied: PASTE lit (osc %s lfo %s scene %s fx %s swap %s)", get(s, "osc_paste_ok").c_str(),
+        get(s, "lfo_paste_ok").c_str(), get(s, "scene_paste_ok").c_str(), get(s, "fx_paste_ok").c_str(),
+        get(s, "fx_swap_ok").c_str());
+  // OSC: oscillator 1 (Twist, Shape 0.25) onto oscillator 2
+  seti(s, "osc_sel", 0);
+  seti(s, "osc_type", 10);
+  render(s, 256);
+  setf(s, "osc_p1", 0.25);
+  render(s, 256);
+  std::string shape = get(s, "osc_p1");
+  tap(s, "osc_copy");
+  CHECK(ok("osc_paste_ok") && !ok("lfo_paste_ok") && !ok("scene_paste_ok"), "an oscillator copied: osc %s lfo %s scene %s",
+        get(s, "osc_paste_ok").c_str(), get(s, "lfo_paste_ok").c_str(), get(s, "scene_paste_ok").c_str());
+  seti(s, "osc_sel", 1);
+  CHECK(get(s, "osc_type") != "10", "oscillator 2 is Twist before the paste");
+  ptap(s, "osc_paste");
+  render(s, 256);
+  CHECK(get(s, "osc_type") == "10" && get(s, "osc_p1") == shape, "PASTE: oscillator 2 type %s, Shape %s (%s)",
+        get(s, "osc_type").c_str(), get(s, "osc_p1").c_str(), shape.c_str());
+  // the clipboard stays through a patch load: into the loaded patch's oscillator 3
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  seti(s, "osc_sel", 2);
+  ptap(s, "osc_paste");
+  render(s, 256);
+  CHECK(get(s, "osc_type") == "10", "PASTE after a patch load: %s", get(s, "osc_type").c_str());
+  // ENV / LFO: LFO 1 (Square, a rate) onto LFO 3
+  seti(s, "lfo_sel", 0);
+  set(s, "lfo_shape", "2");
+  setf(s, "lfo_rate", 0.7);
+  render(s, 256);
+  std::string rate = get(s, "lfo_rate");
+  tap(s, "lfo_copy");
+  CHECK(ok("lfo_paste_ok") && !ok("osc_paste_ok"), "an LFO copied: lfo %s osc %s", get(s, "lfo_paste_ok").c_str(),
+        get(s, "osc_paste_ok").c_str());
+  seti(s, "lfo_sel", 2);
+  ptap(s, "lfo_paste");
+  render(s, 256);
+  CHECK(get(s, "lfo_shape") == "2" && get(s, "lfo_rate") == rate, "PASTE: LFO 3 shape %s, rate %s (%s)",
+        get(s, "lfo_shape").c_str(), get(s, "lfo_rate").c_str(), rate.c_str());
+  // PATCH: scene A (its oscillator 1 String, its filter) onto scene B
+  seti(s, "scene", 0);
+  seti(s, "osc_sel", 0);
+  seti(s, "osc_type", 9);
+  render(s, 256);
+  std::string f1 = get(s, "f1_type"), cutoff = get(s, "f1_cutoff");
+  tap(s, "scene_copy");
+  CHECK(ok("scene_paste_ok") && !ok("lfo_paste_ok"), "a scene copied: scene %s lfo %s", get(s, "scene_paste_ok").c_str(),
+        get(s, "lfo_paste_ok").c_str());
+  seti(s, "scene", 1);
+  render(s, 256);
+  CHECK(get(s, "osc_type") != "9", "scene B's oscillator 1 is String before the paste");
+  ptap(s, "scene_paste");
+  render(s, 256);
+  CHECK(get(s, "osc_type") == "9" && get(s, "f1_type") == f1 && get(s, "f1_cutoff") == cutoff,
+        "PASTE scene: B's oscillator 1 %s, filter %s (%s), cutoff %s (%s)", get(s, "osc_type").c_str(),
+        get(s, "f1_type").c_str(), f1.c_str(), get(s, "f1_cutoff").c_str(), cutoff.c_str());
+  Audio a;
+  note(s, 60, 100);
+  render(s, 4410, &a);
+  note(s, 60, 0);
+  render(s, 4410);
+  CHECK(a.finite && a.peak > 0.001, "after the scene paste it plays: peak %.4f", a.peak);
+  seti(s, "scene", 0);
+  // FX: slot A1 onto A2 and A3 (pasted twice: Surge's own paste empties its clipboard), then SWAP A4 with A1
+  seti(s, "fx_sel", 0);
+  seti(s, "fx_type", 3);
+  render(s, 256);
+  setf(s, "fx_p1", 0.3);
+  render(s, 256);
+  std::string ftype = get(s, "fx_type"), p1 = get(s, "fx_p1");
+  tap(s, "fx_copy");
+  CHECK(ok("fx_paste_ok") && !ok("fx_swap_ok"), "an FX copied: paste %s, swap %s (the same slot)",
+        get(s, "fx_paste_ok").c_str(), get(s, "fx_swap_ok").c_str());
+  for (int slot = 1; slot <= 2; ++slot) {
+    seti(s, "fx_sel", slot);
+    ptap(s, "fx_paste");
+    render(s, 256);
+    CHECK(get(s, "fx_type") == ftype && get(s, "fx_p1") == p1, "PASTE FX into slot %d: type %s (%s), %s (%s)", slot,
+          get(s, "fx_type").c_str(), ftype.c_str(), get(s, "fx_p1").c_str(), p1.c_str());
+  }
+  seti(s, "fx_sel", 3);
+  seti(s, "fx_type", 5);
+  render(s, 256);
+  std::string other = get(s, "fx_type");
+  CHECK(other != ftype && ok("fx_swap_ok"), "A4 another FX (%s), SWAP lit %s", other.c_str(), get(s, "fx_swap_ok").c_str());
+  ptap(s, "fx_swap");
+  render(s, 256);
+  CHECK(get(s, "fx_type") == ftype && get(s, "fx_p1") == p1, "SWAP: A4 now %s (%s)", get(s, "fx_type").c_str(),
+        ftype.c_str());
+  seti(s, "fx_sel", 0);
+  CHECK(get(s, "fx_type") == other, "SWAP: A1 now %s (%s)", get(s, "fx_type").c_str(), other.c_str());
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  CHECK(!ok("fx_swap_ok") && ok("fx_paste_ok"), "after a patch load: SWAP %s, PASTE %s", get(s, "fx_swap_ok").c_str(),
+        get(s, "fx_paste_ok").c_str());
+
+  // MPC's UNDO and REDO of a paste (its history as a Force keeps it: the pastes and Volume below are in it)
+  mpcUndo.clear(), mpcRedo.clear();
+  seti(s, "scene", 0);
+  seti(s, "osc_sel", 0);
+  seti(s, "osc_type", 9);
+  render(s, 256);
+  tap(s, "scene_copy");
+  seti(s, "scene", 1);
+  render(s, 256);
+  std::string bType = get(s, "osc_type"), vol0 = get(s, "volume");
+  ptap(s, "scene_paste");
+  render(s, 256);
+  CHECK(get(s, "osc_type") == "9" && bType != "9", "scene pasted for UNDO: %s (was %s)", get(s, "osc_type").c_str(),
+        bType.c_str());
+  mpcSet(s, "volume", "0.3");                    // a change after it, in MPC's history
+  render(s, 256);
+  std::string vol = get(s, "volume");
+  CHECK(mpcUndoPress(s) && get(s, "volume") == vol0 && get(s, "osc_type") == "9", "UNDO of Volume: %s, osc %s",
+        get(s, "volume").c_str(), get(s, "osc_type").c_str());
+  reportedKeys(s, 130);
+  CHECK(mpcUndoPress(s), "UNDO of the scene paste sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "osc_type") == bType, "UNDO of the scene paste: B's oscillator 1 %s (%s)", get(s, "osc_type").c_str(),
+        bType.c_str());
+  Audio u;
+  note(s, 60, 100);
+  render(s, 4410, &u);
+  note(s, 60, 0);
+  render(s, 4410);
+  CHECK(u.finite && u.peak > 0.001, "after the UNDO it plays: peak %.4f", u.peak);
+  CHECK(mpcRedoPress(s), "REDO of the scene paste sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "osc_type") == "9", "REDO of the scene paste: %s", get(s, "osc_type").c_str());
+  CHECK(mpcRedoPress(s) && get(s, "volume") == vol, "REDO of Volume: %s", get(s, "volume").c_str());
+  reportedKeys(s, 130);
+  // a change MPC's history doesn't have (a MIDI controller's) to something the paste changed: its UNDO leaves it
+  seti(s, "osc_type", 4);
+  render(s, 256);
+  mpcUndoPress(s);                               // (Volume)
+  reportedKeys(s, 130);
+  mpcUndoPress(s);                               // (the paste: changed since)
+  reportedKeys(s, 130);
+  CHECK(get(s, "osc_type") == "4", "UNDO of a paste changed since: %s", get(s, "osc_type").c_str());
+  // an FX paste: UNDO gives the slot its effect back, REDO the pasted one
+  mpcUndo.clear(), mpcRedo.clear();
+  seti(s, "scene", 0);
+  seti(s, "fx_sel", 0);
+  seti(s, "fx_type", 3);
+  render(s, 256);
+  tap(s, "fx_copy");
+  seti(s, "fx_sel", 1);
+  seti(s, "fx_type", 6);
+  render(s, 256);
+  std::string a2 = get(s, "fx_type"), a2p = get(s, "fx_p1");
+  // a routing to it (S-LFO 1 > its first knob, in pick mode): Surge clears it with the paste, UNDO brings it back
+  std::string noRoute = modCount(s);
+  restartPick(s, "mod_start_6");
+  mpc_engine_popup(s, "mod_pick_src_6", 1);
+  mpcSeti(s, "mod_pick_src_6", 23);               // (S-LFO 1: a voice LFO can't modulate an effect)
+  mpc_engine_popup(s, "mod_pick_src_6", 0);
+  reportedKeys(s, 2);
+  mpcSeti(s, "mod_pick", P_MM_FX_P1 - P_MM_FIRST + 1);
+  reportedKeys(s, 130);
+  ptap(s, "mod_done");
+  std::string routed = modCount(s);
+  CHECK(routed != noRoute, "S-LFO 1 > A2's first knob: %s routings (%s before)", routed.c_str(), noRoute.c_str());
+  mpcUndo.clear(), mpcRedo.clear();
+  ptap(s, "fx_paste");
+  render(s, 256);
+  CHECK(get(s, "fx_type") == ftype && modCount(s) == noRoute, "FX pasted for UNDO: %s, %s routings",
+        get(s, "fx_type").c_str(), modCount(s).c_str());
+  CHECK(mpcUndoPress(s), "UNDO of the FX paste sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "fx_type") == a2 && get(s, "fx_p1") == a2p && modCount(s) == routed,
+        "UNDO of the FX paste: %s %s (%s %s), %s routings (%s)", get(s, "fx_type").c_str(), get(s, "fx_p1").c_str(),
+        a2.c_str(), a2p.c_str(), modCount(s).c_str(), routed.c_str());
+  CHECK(mpcRedoPress(s), "REDO of the FX paste sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "fx_type") == ftype, "REDO of the FX paste: %s", get(s, "fx_type").c_str());
+  // SWAP: UNDO swaps back
+  tap(s, "fx_copy");                             // (A2, the pasted one)
+  seti(s, "fx_sel", 0);
+  seti(s, "fx_type", 5);
+  render(s, 256);
+  ptap(s, "fx_swap");
+  render(s, 256);
+  CHECK(get(s, "fx_type") == ftype, "SWAP for UNDO: A1 %s", get(s, "fx_type").c_str());
+  CHECK(mpcUndoPress(s), "UNDO of SWAP sent nothing");
+  reportedKeys(s, 130);
+  CHECK(get(s, "fx_type") == other, "UNDO of SWAP: A1 %s (%s)", get(s, "fx_type").c_str(), other.c_str());
+  seti(s, "fx_sel", 1);
+  CHECK(get(s, "fx_type") == ftype, "UNDO of SWAP: A2 %s (%s)", get(s, "fx_type").c_str(), ftype.c_str());
+  seti(s, "fx_sel", 0);
+  set(s, "state", init.c_str());
+  render(s, 4410);
+  printf("ok   COPY / PASTE: an oscillator, an LFO, a scene (it plays), an FX slot twice, SWAP; PASTE lit only for "
+         "what was copied; the clipboard stays through a patch load; MPC's UNDO / REDO of a paste and SWAP, past a change made "
+         "after it, and none of one changed since\n");
+}
+
 void testModPresets(void *s, const std::string &init) {
   set(s, "state", init.c_str());
   render(s, 4410);
@@ -2831,6 +3039,7 @@ int main(int argc, char **argv) {
   testSceneRow(s, init);
   testTuning(s, init);
   testSaveAs(s, init);
+  testCopyPaste(s, init);
   testPickExclusive(s, init);
   testPresetNoControl(s, init);
   testFilmstripPurge();

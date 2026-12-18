@@ -172,6 +172,10 @@ def draw_art(d, item):
     elif kind == "line":
         _, x, y, w, h, colour = item
         d.rectangle((x * SS, y * SS, (x + w) * SS - 1, (y + h) * SS - 1), fill=colour)
+    elif kind == "dimbutton":            # a button's dimmed face (the button shown over it when it can be used)
+        _, x, y, w, h, t, fs = item
+        d.rounded_rectangle((x * SS, y * SS, (x + w) * SS - 1, (y + h) * SS - 1), radius=3 * SS, fill=DIM_FILL)
+        d.text(((x + w / 2) * SS, (y + h / 2) * SS), t, font=font(fs * SS), fill=DIM_INK, anchor="mm")
 
 
 def slider_geom(c):
@@ -1499,7 +1503,7 @@ def build_page(sk, t, sub=None):
     page = Image.new("RGBA", (panel.W * SS, panel.H * SS), BG + (255,))
     d = ImageDraw.Draw(page)
     for item in art_items:
-        if item[0] in ("frame", "lcd", "line", "band"):
+        if item[0] in ("frame", "lcd", "line", "band", "dimbutton"):
             draw_art(d, item)
     for c in cs:
         if c.get("vp"):

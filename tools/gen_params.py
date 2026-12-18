@@ -698,6 +698,19 @@ P += [trigger("tuning", "Tuning"), readout("tn_now", "Tuning Now"), trigger("tn_
 P += [trigger("patch_save_as", "Save Patch As")]
 P += [trigger("macro_%d_rename" % (i + 1), "Rename Macro %d" % (i + 1)) for i in range(8)]
 
+# Copy / paste (2026-12-18; src/engine.cpp, Copy / paste): COPY / PASTE on OSC (the oscillator), ENV / LFO (the LFO),
+# PATCH's VOICE (the edited scene), FX (the slot; SWAP with the slot copied). *_ok: PASTE / SWAP lit (what was copied fits).
+# PASTE and SWAP are MPC UNDO steps, as pick mode's taps (pick_trigger: their rests take turns)
+P += [trigger("osc_copy", "Copy Oscillator"), pick_trigger("osc_paste", "Paste Oscillator"),
+      trigger("lfo_copy", "Copy LFO"), pick_trigger("lfo_paste", "Paste LFO"),
+      trigger("scene_copy", "Copy Scene"), pick_trigger("scene_paste", "Paste Scene"),
+      trigger("fx_copy", "Copy FX"), pick_trigger("fx_paste", "Paste FX"), pick_trigger("fx_swap", "Swap FX"),
+      eng_opts("osc_paste_ok", "Oscillator Paste Ready", ["Off", "On"]),
+      eng_opts("lfo_paste_ok", "LFO Paste Ready", ["Off", "On"]),
+      eng_opts("scene_paste_ok", "Scene Paste Ready", ["Off", "On"]),
+      eng_opts("fx_paste_ok", "FX Paste Ready", ["Off", "On"]),
+      eng_opts("fx_swap_ok", "FX Swap Ready", ["Off", "On"])]
+
 # ---- checks --------------------------------------------------------------------------------------------------------
 keys = [p["key"] for p in P]
 assert len(keys) == len(set(keys)), "duplicate key"

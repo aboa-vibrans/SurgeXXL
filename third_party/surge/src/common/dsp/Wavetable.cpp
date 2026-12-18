@@ -146,8 +146,10 @@ void Wavetable::Copy(Wavetable *wt)
         allocPointers(wt->dataSizes);
     }
 
-    memcpy(TableF32Data, wt->TableF32Data, dataSizes * sizeof(float));
-    memcpy(TableI16Data, wt->TableI16Data, dataSizes * sizeof(short));
+    // SurgeXXL: as many as the source has (Surge copied this one's size: past the end of a smaller source, as when
+    // a scene is pasted onto one whose oscillator holds a bigger table)
+    memcpy(TableF32Data, wt->TableF32Data, wt->dataSizes * sizeof(float));
+    memcpy(TableI16Data, wt->TableI16Data, wt->dataSizes * sizeof(short));
 
     for (int i = 0; i < max_mipmap_levels; i++)
     {

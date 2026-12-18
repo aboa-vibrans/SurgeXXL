@@ -276,6 +276,17 @@ def dial_labels(tab, p, cx, cy, r, sweep, texts, size=26, colour=(255, 255, 255)
         text_ink(tab, cx + r * math.sin(a), cy - r * math.cos(a), s, size, colour)
 
 
+def dim_button(tab, x, y, w, h, s, fs=22):
+    """a button's dimmed face in the page's picture: under one shown only when it can be used (when=)"""
+    _art(tab, ("dimbutton", x, y, w, h, s, fs))
+
+
+def lit_when(tab, key, x, y, w, h, s, when, fs=22, style="dark"):
+    """a button shown only when it can be used (when), its dimmed face under it otherwise"""
+    dim_button(tab, x, y, w, h, s, fs)
+    return button(tab, key, x, y, w, h, s, style=style, fs=fs).update(when=when)
+
+
 def lcd(tab, x, y, w, h):
     _art(tab, ("lcd", x, y, w, h))
 
@@ -296,12 +307,15 @@ header(T, 36, 50, 222, "OSC")
 seg(T, "osc_sel", grid(36, 86, 70, 50, 3, 3), fs=30)
 header(T, 36, 150, 222, "TYPE")
 seg(T, "osc_type", grid(32, 186, 110, 36, 2, 12), fs=26)
-add(T, "ckss", "osc_keytrack", x=66, y=474, k=3)
-add(T, "ckss", "osc_retrig", x=182, y=474, k=3)
-text(T, 32, 446, 110, "ON", 22, (0xcf, 0xcf, 0xcf))
-text(T, 148, 446, 110, "ON", 22, (0xcf, 0xcf, 0xcf))
-text(T, 32, 544, 110, "Keytrack", 26)
-text(T, 148, 544, 110, "Retrigger", 26)
+add(T, "ckss", "osc_keytrack", x=66, y=460, k=3)
+add(T, "ckss", "osc_retrig", x=182, y=460, k=3)
+text(T, 32, 436, 110, "ON", 22, (0xcf, 0xcf, 0xcf))
+text(T, 148, 436, 110, "ON", 22, (0xcf, 0xcf, 0xcf))
+text(T, 32, 526, 110, "Keytrack", 26)
+text(T, 148, 526, 110, "Retrigger", 26)
+# the oscillator shown: COPY, PASTE (lit once an oscillator is copied)
+button(T, "osc_copy", 32, 568, 110, 38, "COPY", fs=24)
+lit_when(T, "osc_paste", 148, 568, 110, 38, "PASTE", "osc_paste_ok:On", fs=24)
 # the wavetable: name and folder, the live waveform, browsing
 lcd(T, 292, 52, 668, 140)
 readout(T, "wt_name", 302, 54, 380, 64, size=56)
@@ -459,6 +473,9 @@ for i, (k, lab) in enumerate((("lfo_rate", "Rate"), ("lfo_phase", "Phase"), ("lf
 # Rate's SYNC (in note lengths: Surge's Tempo Sync), right of its name. Touch only: the LFO's Q-Link groups are full
 add(T, "lit", "lfo_sync", x=LI + 362, y=252, size=28)
 text(T, LI + 394, 254, 64, "SYNC", 22, align="left")
+# the LFO shown: COPY, PASTE (lit once an LFO is copied), under its knobs
+button(T, "lfo_copy", LI + 250, 560, 100, 44, "COPY", fs=24)
+lit_when(T, "lfo_paste", LI + 356, 560, 100, 44, "PASTE", "lfo_paste_ok:On", fs=24)
 # right: the EG, last
 EG_X = 1250 - 276
 header(T, EG_X, 248, 276, "LFO EG")
@@ -590,7 +607,11 @@ frame(T, 480, 26, 788, 590, "EFFECT")
 # slot's effect (its type and ON over its 12 knobs, three rows of 4: the first Q-Link page, a row a group)
 for r, name in enumerate(("A INSERT", "B INSERT", "SEND", "GLOBAL")):
     text(T, 26, 68 + r * 70, 92, name, 22, DIM, align="left")
-seg(T, "fx_sel", grid(120, 52, 78, 56, 4, 16, gx=6, gy=14), fs=26)
+seg(T, "fx_sel", grid(120, 52, 62, 56, 4, 16, gx=6, gy=14), fs=26)
+# the selected slot: COPY, PASTE (lit once an effect is copied), SWAP (with the slot copied), right of the slots
+button(T, "fx_copy", 386, 52, 66, 56, "COPY", fs=22)
+lit_when(T, "fx_paste", 386, 122, 66, 56, "PASTE", "fx_paste_ok:On", fs=22)
+lit_when(T, "fx_swap", 386, 192, 66, 56, "SWAP", "fx_swap_ok:On", fs=22)
 text(T, 26, 336, 92, "FX CHAIN", 22, DIM, align="left")
 popup(T, "fx_bypass", 120, 326, 328, 46)
 header(T, 28, 384, 420, "SENDS (SCENE)")
@@ -640,6 +661,9 @@ header(T, 612, 448, 142, "CHARACTER")
 seg(T, "character", grid(612, 484, 142, 36, 1, 3), fs=24)
 header(T, 806, 50, 120, "SCENE")
 seg(T, "scene", [(806, 86, 60, 44), (872, 86, 60, 44)], fs=26)
+# the edited scene: COPY, PASTE (lit once a scene is copied): A copied, B shown, PASTE makes B the same
+button(T, "scene_copy", 806, 134, 70, 32, "COPY", fs=22)
+lit_when(T, "scene_paste", 882, 134, 70, 32, "PASTE", "scene_paste_ok:On", fs=22)
 header(T, 960, 50, 290, "SCENE MODE")
 seg(T, "scene_mode", grid(960, 86, 142, 38, 2, 4), ["Single", "Key Split", "Dual", "Ch. Split"], fs=26)
 header(T, 806, 172, 444, "PLAY MODE")
